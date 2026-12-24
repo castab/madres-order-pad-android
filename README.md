@@ -263,7 +263,7 @@ Ethernet (2026-12-24):
 | `LiveStationTest`: emulator app against the station on the computer | Passed: sign-in, order, preview, menu edits, reprint, resets, sign-out |
 | By hand on the emulator | A wrong station check sends nothing; the draft survives a force-stop and an offline restart; a station killed mid-print and a tablet cut off mid-print both end with a question, never a resend |
 | Real printer | Test slip, sign-in slip, two-plate order with customer copy, and its reprint, checked on paper |
-| Real printer with its cover open, DIP switch 2-1 ON | The station says the cover is open and refuses an order and a test slip; no order number used |
+| Real printer with its cover open, then with the roll out (DIP switch 2-1 ON) | The station says which, and refuses an order and a test slip; no order number used |
 | Lint | 0 errors |
 | Router package in an ARM64 Alpine container, with stand-ins for `uci` and `procd` | Install, reinstall, pairing, an order to the simulated printer, backup, and the printer-network script's apply and undo |
 
@@ -273,8 +273,8 @@ Not verified:
   power-on, and whether the printer gets its address if it powers up before the
   router is ready.
 - **The tablet:** anything on the real SM-P610, including Wi-Fi drops and battery.
-- **On the real printer:** out of paper, a cable pulled during a print, long
-  tickets.
+- **On the real printer:** paper running out or a cable pulled during a print, long
+  tickets, and a print since the switch was changed.
 - **Older Android.** The app targets Android 10 and up; only API 37 was tried.
 
 ## Known limits
