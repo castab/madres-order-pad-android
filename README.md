@@ -16,8 +16,9 @@ Tablet (builds the order)  --Wi-Fi, HTTPS-->  orderpadd on the router  --LAN por
 No prices, no accounts, no browser pages. The behavioral reference is
 [castab/madres-order-pad at 517679c](https://github.com/castab/madres-order-pad/tree/517679c3996a044cceef1b340bfa479507aac972).
 
-> **Neither the real tablet nor the router has run this yet.** The station has
-> printed on a real TM-T88V from a Windows computer. See
+> **The router has not run this yet.** The station has printed on a real TM-T88V
+> from a Windows computer, and the app runs on the real tablet against a station
+> there. See
 > [what has been verified](#what-has-been-verified) and the unchecked
 > [hardware test sheet](docs/HARDWARE_TEST_SHEET.md).
 
@@ -264,6 +265,7 @@ Ethernet (2026-12-24):
 | By hand on the emulator | A wrong station check sends nothing; the draft survives a force-stop and an offline restart; a station killed mid-print and a tablet cut off mid-print both end with a question, never a resend |
 | Real printer | Test slip, sign-in slip, two-plate order with customer copy, and its reprint, checked on paper |
 | Real printer with its cover open, then with the roll out (DIP switch 2-1 ON) | The station says which, and refuses an order and a test slip; no order number used. A test slip after reloading was confirmed by the printer and looked right on paper |
+| The release APK on the real SM-P610 (Android 13), against the ARM64 station build in a container on the computer | Installed, signed in over Wi-Fi, and looks much as it does on the emulator |
 | Lint | 0 errors |
 | Router package in an ARM64 Alpine container, with stand-ins for `uci` and `procd` | Install, reinstall, pairing, an order to the simulated printer, backup, and the printer-network script's apply and undo |
 
@@ -272,10 +274,11 @@ Not verified:
 - **The router:** the install, the printer network and its fence, start at
   power-on, and whether the printer gets its address if it powers up before the
   router is ready.
-- **The tablet:** anything on the real SM-P610, including Wi-Fi drops and battery.
+- **The tablet:** tickets printed from it, Wi-Fi drops, restarts and battery.
 - **On the real printer:** paper running out or a cable pulled during a print, long
   tickets.
-- **Older Android.** The app targets Android 10 and up; only API 37 was tried.
+- **Older Android.** The app targets Android 10 and up; only Android 13 (the
+  tablet) and API 37 (the emulator) were tried.
 
 ## Known limits
 
