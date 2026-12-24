@@ -322,6 +322,15 @@ func (s *Station) Preview(name *string, plates []order.Plate, customerCopy bool,
 	return ticket.Order(t, false, customerCopy), nil
 }
 
+// Paper is what one of the tablet's saved orders would print.
+func (s *Station) Paper(deviceID, ticketID string, reprint, customerCopy bool) (ticket.Job, error) {
+	t, err := s.Store.Ticket(deviceID, ticketID)
+	if err != nil {
+		return ticket.Job{}, err
+	}
+	return ticket.Order(t, reprint, customerCopy), nil
+}
+
 // View is everything one tablet shows.
 type View struct {
 	store.Snapshot

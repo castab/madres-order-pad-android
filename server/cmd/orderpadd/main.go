@@ -1,0 +1,93 @@
+// Command orderpadd is the order station: it owns the database and the receipt
+// printer and serves paired tablets over HTTPS.
+//
+//	orderpadd [serve] -printer HOST[:PORT]|sim [-listen ADDR] [-data DIR]
+//	orderpadd access mint [-n COUNT] [-no-print]
+//	orderpadd access status
+//	orderpadd access revoke DEVICE-ID|all
+//	orderpadd backup NEW-DIRECTORY
+//
+// The access and backup commands talk to the running service through a socket
+// in the data directory, so only someone on the station itself can use them.
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"strings"
+	_ "time/tzdata" // the router carries no zone files
+)
+
+// version is set when building.
+var version = "dev"
+
+const usage = `usage:
+  orderpadd [serve] -printer HOST[:PORT]|sim [-listen ADDR] [-data DIR]
+  orderpadd access mint [-n COUNT] [-no-print] [-data DIR]
+  orderpadd access status [-data DIR]
+  orderpadd access revoke [-data DIR] DEVICE-ID|all
+  orderpadd backup [-data DIR] NEW-DIRECTORY
+  orderpadd version`
+
+var errUsage = errors.New(usage)
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		if errors.Is(err, errUsage) {
+			os.Exit(2)
+		}
+		os.Exit(1)
+	}
+}
+
+// flags returns a flag set with the data directory every command takes.
+func flags(name string) (*flag.FlagSet, *string) {
+	set := flag.NewFlagSet(name, flag.ContinueOnError)
+	fallback := os.Getenv("ORDERPAD_DATA")
+	if fallback == "" {
+		fallback = "data"
+	}
+	return set, set.String("data", fallback, "directory holding the database and certificate")
+}
+
+func run(args []string) error {
+	command := "serve"
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		command, args = args[0], args[1:]
+	}
+	switch command {
+	case "serve":
+		set, data := flags("serve")
+		listen := set.String("listen", "127.0.0.1:8443", "address to serve tablets on; never a WAN address")
+		device := set.String("printer", "", "printer as HOST[:PORT], or sim")
+		if err := set.Parse(args); err != nil {
+			return err
+		}
+		if *device == "" || set.NArg() > 0 {
+			// No default: a station must never fall back to a pretend printer.
+			return errUsage
+		}
+		return serve(*data, *listen, *device)
+	case "access":
+		if len(args) == 0 {
+			return errUsage
+		}
+		return access(args[0], args[1:])
+	case "backup":
+		set, data := flags("backup")
+		if err := set.Parse(args); err != nil {
+			return err
+		}
+		if set.NArg() != 1 {
+			return errUsage
+		}
+		return backup(*data, set.Arg(0))
+	case "version":
+		fmt.Println(version)
+		return nil
+	}
+	return errUsage
+}
