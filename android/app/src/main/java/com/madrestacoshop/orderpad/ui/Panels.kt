@@ -1,21 +1,31 @@
 package com.madrestacoshop.orderpad.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,38 +49,65 @@ import com.madrestacoshop.orderpad.station.StationState
 import com.madrestacoshop.orderpad.ui.theme.Brand
 import kotlinx.coroutines.delay
 
-private const val NOTICE_MS = 6_000L
+private const val TOAST_MS = 6_000L
 
-/** The result of the last action. Problems stay until dismissed. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Problems take longer to read, and matter more if missed. */
+private const val PROBLEM_TOAST_MS = 10_000L
+
+/**
+ * The result of the last action, floating over the screen for a few seconds so nothing
+ * under it moves. Anything that still needs doing also has its own card.
+ */
 @Composable
-fun NoticeBar(notice: Notice, state: StationState, vm: OrderViewModel, modifier: Modifier = Modifier) {
+fun NoticeToast(state: StationState, vm: OrderViewModel, modifier: Modifier = Modifier) {
+    AnimatedContent(
+        targetState = state.notice,
+        modifier = modifier,
+        transitionSpec = {
+            (fadeIn() + slideInVertically { it / 2 }) togetherWith fadeOut() using SizeTransform(clip = false)
+        },
+        contentAlignment = Alignment.BottomCenter,
+        contentKey = { it?.id },
+        label = "toast",
+    ) { notice ->
+        if (notice != null) Toast(notice, state, vm)
+    }
+}
+
+@Composable
+private fun Toast(notice: Notice, state: StationState, vm: OrderViewModel) {
     LaunchedEffect(notice.id) {
-        if (notice.kind != NoticeKind.PROBLEM) {
-            delay(NOTICE_MS)
-            vm.station.dismissNotice(notice.id)
-        }
+        delay(if (notice.kind == NoticeKind.PROBLEM) PROBLEM_TOAST_MS else TOAST_MS)
+        vm.station.dismissNotice(notice.id)
     }
     val (accent, fill, symbol) = when (notice.kind) {
         NoticeKind.SUCCESS -> Triple(Brand.Success, Brand.Card, "✓")
-        NoticeKind.INFO -> Triple(Brand.GoldDark, Brand.GoldTint, "i")
+        NoticeKind.INFO -> Triple(Brand.GoldDark, Brand.GoldTint, "✓")
         NoticeKind.PROBLEM -> Triple(Brand.Exception, Brand.ExceptionTint, "!")
     }
     Surface(
-        modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-        shape = MaterialTheme.shapes.medium,
+        Modifier
+            .padding(12.dp)
+            .widthIn(max = 560.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        shape = MaterialTheme.shapes.extraLarge,
         color = fill,
         border = BorderStroke(2.dp, accent),
+        shadowElevation = 6.dp,
     ) {
-        Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(symbol, style = MaterialTheme.typography.titleLarge, color = accent, fontWeight = FontWeight.Bold)
-            Text(notice.message, Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp))
+            Text(notice.message, Modifier.weight(1f, fill = false).padding(horizontal = 12.dp, vertical = 8.dp))
             if (notice.offerReprint && state.lastTicket != null) {
-                SecondaryButton(
-                    "Reprint",
+                // Smaller than a screen button to suit the toast; the touch target stays 48 dp.
+                OutlinedButton(
                     onClick = { vm.reprint() },
                     enabled = !state.busy && state.unresolved == null && state.pending == null,
-                )
+                    modifier = Modifier.height(36.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                ) {
+                    Text("Reprint", style = MaterialTheme.typography.labelLarge)
+                }
             }
             IconButton(onClick = { vm.station.dismissNotice(notice.id) }, modifier = Modifier.size(48.dp)) {
                 Icon(painterResource(R.drawable.ic_close), "Dismiss")

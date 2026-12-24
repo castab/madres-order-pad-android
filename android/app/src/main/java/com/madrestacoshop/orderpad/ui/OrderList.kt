@@ -29,10 +29,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +53,7 @@ import com.madrestacoshop.orderpad.domain.changeQuantity
 import com.madrestacoshop.orderpad.domain.plateToppingState
 import com.madrestacoshop.orderpad.domain.removeLine
 import com.madrestacoshop.orderpad.domain.removePlate
+import com.madrestacoshop.orderpad.domain.selectPlate
 import com.madrestacoshop.orderpad.domain.setLineToppings
 import com.madrestacoshop.orderpad.domain.setPlateToppings
 import com.madrestacoshop.orderpad.domain.togglePlateTopping
@@ -70,7 +74,12 @@ private fun plateSummary(plate: Plate): String {
 
 /** The order as it stands. Read-only while it is saved, sending or unresolved. */
 @Composable
-fun OrderList(state: StationState, vm: OrderViewModel, modifier: Modifier = Modifier) {
+fun OrderList(
+    state: StationState,
+    vm: OrderViewModel,
+    modifier: Modifier = Modifier,
+    onPlateSelected: () -> Unit = {},
+) {
     val draft = state.draft
     val plates = draft.plates
     val multi = plates.size > 1
@@ -103,24 +112,46 @@ fun OrderList(state: StationState, vm: OrderViewModel, modifier: Modifier = Modi
                     color = Brand.BrownMuted,
                 )
             }
-            plates.forEachIndexed { index, plate -> PlateGroup(state, vm, index, plate, multi) }
+            plates.forEachIndexed { index, plate -> PlateGroup(state, vm, index, plate, multi, onPlateSelected) }
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PlateGroup(state: StationState, vm: OrderViewModel, index: Int, plate: Plate, multi: Boolean) {
+private fun PlateGroup(
+    state: StationState,
+    vm: OrderViewModel,
+    index: Int,
+    plate: Plate,
+    multi: Boolean,
+    onSelected: () -> Unit,
+) {
     val active = multi && index == state.draft.activePlate
     val open = vm.drawer == Drawer.WholePlate(plate.id)
+    // A lone plate has no box of its own. A shape here would clip the corners of the
+    // taco rows, which sit flush against its edges.
     Surface(
         Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = if (multi) Brand.Sunken else Brand.Page,
+        shape = if (multi) MaterialTheme.shapes.large else RectangleShape,
+        color = if (multi) Brand.Sunken else Color.Transparent,
         border = if (active) BorderStroke(2.dp, Brand.Gold) else if (multi) BorderStroke(1.dp, Brand.Tan) else null,
     ) {
+        // With several plates, tapping one makes it the plate being built. The buttons
+        // and taco rows inside keep their own taps.
+        val select = if (multi) {
+            Modifier
+                .clickable(enabled = state.canEdit, role = Role.Button, onClickLabel = "Edit plate ${index + 1}") {
+                    vm.splitOne = false
+                    vm.station.edit { it.selectPlate(index) }
+                    onSelected()
+                }
+                .semantics { selected = active }
+        } else {
+            Modifier
+        }
         Column(
-            Modifier.padding(if (multi) 10.dp else 0.dp),
+            select.padding(if (multi) 10.dp else 0.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (multi) {

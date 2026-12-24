@@ -4,7 +4,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -26,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -43,9 +48,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -78,9 +91,30 @@ import com.madrestacoshop.orderpad.station.PrinterLink
 import com.madrestacoshop.orderpad.station.PrinterState
 import com.madrestacoshop.orderpad.station.StationState
 import com.madrestacoshop.orderpad.ui.theme.Brand
+import kotlinx.coroutines.launch
 
 /** Width, in dp per unit of font scale, from which the two-pane layout fits. */
 private const val WIDE_DP = 720
+
+/** Where the name field is and whether it has focus, so a tap elsewhere can leave it. */
+private class NameFocus {
+    var focused = false
+    var bounds = Rect.Zero
+}
+
+/**
+ * A tap outside the name field drops its focus, which puts the keyboard away. The tap still
+ * reaches whatever it landed on, and scrolling doesn't count. Acting on release keeps a
+ * button from moving out from under the finger as the keyboard closes.
+ */
+private fun Modifier.leaveNameOnOutsideTap(name: NameFocus, focus: FocusManager): Modifier =
+    pointerInput(name, focus) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val up = waitForUpOrCancellation(PointerEventPass.Initial)
+            if (up != null && name.focused && down.position !in name.bounds) focus.clearFocus()
+        }
+    }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -100,76 +134,84 @@ fun OrderScreen(vm: OrderViewModel) {
 
     val imeVisible = WindowInsets.isImeVisible
     val fontScale = LocalDensity.current.fontScale
+    val focus = LocalFocusManager.current
+    val name = remember { NameFocus() }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Page)) {
+    // This fills the window, so its touch positions and the field's bounds share an origin.
+    BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Page).leaveNameOnOutsideTap(name, focus)) {
         val wide = maxWidth.value / maxOf(1f, fontScale) >= WIDE_DP
         val cramped = imeVisible && maxHeight < 900.dp
         val rightWidth = (maxWidth * 0.42f).coerceIn(340.dp, 480.dp)
 
         Column(Modifier.fillMaxSize()) {
             Header(state, printer, vm)
-            Column(
-                Modifier
-                    .weight(1f)
-                    .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-                    ),
-            ) {
-                VariantBanner(printer.kind)
-                if (!cramped) TallyBar(state, vm)
-                state.notice?.let {
-                    NoticeBar(it, state, vm, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                }
-
-                if (wide) {
-                    Row(Modifier.weight(1f)) {
+            // Toasts float over the tallies, clear of the order tools and the print button.
+            Box(Modifier.weight(1f)) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                        ),
+                ) {
+                    VariantBanner(printer.kind)
+                    if (!cramped) TallyBar(state, vm)
+                    if (wide) {
+                        val builderScroll = rememberScrollState()
+                        val scope = rememberCoroutineScope()
+                        Row(Modifier.weight(1f)) {
+                            Column(
+                                Modifier.weight(1f).fillMaxHeight().verticalScroll(builderScroll).padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                StorageNotice(state, vm)
+                                PrinterNotice(printer, vm)
+                                UnansweredReprint(state, vm)
+                                MainCard(state, vm)
+                                OrderTools(state, printer, vm)
+                            }
+                            Surface(Modifier.width(rightWidth).fillMaxHeight(), color = Brand.Card) {
+                                Column {
+                                    Column(
+                                        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+                                    ) {
+                                        // A plate picked here is brought into view in the builder.
+                                        OrderList(state, vm, Modifier.testTag("order-list")) {
+                                            scope.launch { builderScroll.animateScrollTo(0) }
+                                        }
+                                    }
+                                    HorizontalDivider()
+                                    Column(
+                                        Modifier.padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        NameField(state, vm, name)
+                                        PrintControls(state, printer, vm, compact = cramped)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
                         Column(
-                            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
+                            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             StorageNotice(state, vm)
                             PrinterNotice(printer, vm)
                             UnansweredReprint(state, vm)
                             MainCard(state, vm)
+                            OrderList(state, vm, Modifier.testTag("order-list"))
+                            NameField(state, vm, name)
                             OrderTools(state, printer, vm)
                         }
-                        Surface(Modifier.width(rightWidth).fillMaxHeight(), color = Brand.Card) {
-                            Column {
-                                Column(
-                                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-                                ) {
-                                    OrderList(state, vm, Modifier.testTag("order-list"))
-                                }
-                                HorizontalDivider()
-                                Column(
-                                    Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    NameField(state, vm)
-                                    PrintControls(state, printer, vm, compact = cramped)
-                                }
+                        Surface(color = Brand.Card, shadowElevation = 8.dp) {
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                PrintControls(state, printer, vm, compact = cramped)
                             }
                         }
                     }
-                } else {
-                    Column(
-                        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        StorageNotice(state, vm)
-                        PrinterNotice(printer, vm)
-                        UnansweredReprint(state, vm)
-                        MainCard(state, vm)
-                        OrderList(state, vm, Modifier.testTag("order-list"))
-                        NameField(state, vm)
-                        OrderTools(state, printer, vm)
-                    }
-                    Surface(color = Brand.Card, shadowElevation = 8.dp) {
-                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                            PrintControls(state, printer, vm, compact = cramped)
-                        }
-                    }
                 }
+                NoticeToast(state, vm, Modifier.align(Alignment.TopCenter))
             }
         }
     }
@@ -213,7 +255,7 @@ private fun Header(state: StationState, printer: PrinterState, vm: OrderViewMode
                 textAlign = TextAlign.End,
             )
         }
-        PrinterChip(printer) { vm.station.checkPrinter() }
+        PrinterChip(printer, state.checking) { vm.station.checkPrinter() }
         IconButton(
             onClick = { vm.reprint() },
             enabled = state.lastTicket != null && !state.busy && state.unresolved == null && state.pending == null,
@@ -246,8 +288,8 @@ private fun shortStatus(printer: PrinterState): Pair<String, Boolean> {
 }
 
 @Composable
-private fun PrinterChip(printer: PrinterState, onClick: () -> Unit) {
-    val (label, fine) = shortStatus(printer)
+private fun PrinterChip(printer: PrinterState, checking: Boolean, onClick: () -> Unit) {
+    val (label, fine) = if (checking) "Checking printer" to true else shortStatus(printer)
     Surface(
         Modifier
             .heightIn(min = 48.dp)
@@ -263,7 +305,13 @@ private fun PrinterChip(printer: PrinterState, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(if (fine) "●" else "!", fontWeight = FontWeight.Bold)
+            if (fine) {
+                // Green only for a confirmed ready printer, not while it is being asked.
+                val light = if (!checking && printer.link == PrinterLink.READY) Brand.ReadyLight else Brand.BrownLine
+                Box(Modifier.size(14.dp).background(light, CircleShape))
+            } else {
+                Text("!", fontWeight = FontWeight.Bold)
+            }
             Text(label, style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -372,7 +420,7 @@ private fun TallyButton(
 }
 
 @Composable
-private fun NameField(state: StationState, vm: OrderViewModel) {
+private fun NameField(state: StationState, vm: OrderViewModel, name: NameFocus) {
     val focus = LocalFocusManager.current
     val fallback = state.lockedTicket?.let { "Order #${it.reference}" } ?: "Order #${formatReference(state.nextNumber)}"
     // The field owns the text while a draft is open. Copying the collected state back
@@ -406,7 +454,11 @@ private fun NameField(state: StationState, vm: OrderViewModel) {
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-        modifier = Modifier.fillMaxWidth().testTag("customer-name"),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("customer-name")
+            .onFocusChanged { name.focused = it.isFocused }
+            .onGloballyPositioned { name.bounds = it.boundsInRoot() },
     )
 }
 

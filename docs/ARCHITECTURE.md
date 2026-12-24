@@ -146,7 +146,7 @@ database, on paper, and on the tablet in its draft and cached state.
 
 ## Brand assets
 
-The logo and launcher art are copied from the web reference (`static/logo-white.png`,
-`static/icon-maskable-512.png`). The font is the Latin subset of Jost from the
+The header logo is copied from the web reference (`static/logo-white.png`). The launcher
+icon is the white wordmark (`madres_white_text_only.png`) on the header brown. The font is the Latin subset of Jost from the
 `@fontsource/jost` package, converted from WOFF to TTF, under the SIL Open Font
 License ([android/licenses/Jost-OFL.txt](../android/licenses/Jost-OFL.txt)).

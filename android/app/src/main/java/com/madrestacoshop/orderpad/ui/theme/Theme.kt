@@ -31,6 +31,9 @@ object Brand {
     val Exception = Color(0xFF8C3B2A)
     val ExceptionTint = Color(0xFFF4E2DC)
     val Success = Color(0xFF4B6C3F)
+
+    /** The ready light, bright enough to stand out on brown. */
+    val ReadyLight = Color(0xFF6FDB5A)
 }
 
 private val colors = lightColorScheme(

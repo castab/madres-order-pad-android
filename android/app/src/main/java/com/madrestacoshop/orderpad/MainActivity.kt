@@ -18,7 +18,7 @@ import com.madrestacoshop.orderpad.ui.theme.OrderPadTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val REFRESH_MS = 30_000L
+private const val REFRESH_MS = 10_000L
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

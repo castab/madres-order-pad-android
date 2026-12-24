@@ -34,6 +34,8 @@ data class StationState(
     val latestAttempt: Attempt? = null,
     val today: Tally = Tally(),
     val printer: PrinterState = PrinterState.CHECKING,
+    /** Someone asked for a printer check and it is still showing. */
+    val checking: Boolean = false,
     /** A print, or another exclusive action, is in progress. */
     val busy: Boolean = false,
     /** What is being sent right now, for the progress message. */

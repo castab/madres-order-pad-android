@@ -41,6 +41,9 @@ private const val CODE_SIMULATED = "SIMULATED"
 /** How soon to ask again while the station is still printing our request. */
 private const val STILL_PRINTING_MS = 2_000L
 
+/** The least time an asked-for printer check shows. */
+private const val CHECK_SHOWN_MS = 800L
+
 /** Paper the station laid out, or why it can't be shown. */
 sealed interface PaperAnswer {
     data class Ready(val job: PaperJob) : PaperAnswer
@@ -492,12 +495,18 @@ class Station(
             settlePending()
             return
         }
+        if (state.value.checking) return
+        mutableState.update { it.copy(checking = true) }
+        // The answer shows where the printer's status already is, so there is no notice.
         scope.launch {
-            refreshFrom(current)
-            if (link !== current) return@launch
-            val printer = state.value.printer
-            val kind = if (printer.blocker == null) NoticeKind.INFO else NoticeKind.PROBLEM
-            notify(kind, printer.blocker ?: printer.message)
+            try {
+                // A nearby station answers at once, too fast to see that anything happened.
+                val shown = launch { delay(CHECK_SHOWN_MS) }
+                refreshFrom(current)
+                shown.join()
+            } finally {
+                mutableState.update { it.copy(checking = false) }
+            }
         }
     }
 

@@ -79,6 +79,18 @@ class StationTest {
     }
 
     @Test
+    fun aPrinterCheckShowsInTheStatusAndAnnouncesNothing() = runTest {
+        val station = open()
+
+        station.checkPrinter()
+        assertTrue(station.now.checking)
+
+        advanceTimeBy(1_000)
+        assertFalse(station.now.checking)
+        assertNull(station.now.notice)
+    }
+
+    @Test
     fun theRequestIsOnDiskBeforeItLeaves() = runTest {
         val station = open()
         station.tap()

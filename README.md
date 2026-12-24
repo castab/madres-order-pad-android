@@ -259,7 +259,7 @@ Ethernet (2026-12-24):
 | Check | Result |
 | --- | --- |
 | Station tests (`go test`), including a fake port-9100 printer | All passed |
-| App unit tests (`testDebugUnitTest`) | 49 passed |
+| App unit tests (`testDebugUnitTest`) | 50 passed |
 | App screen and rotation tests on the emulator | 6 passed |
 | `LiveStationTest`: emulator app against the station on the computer | Passed: sign-in, order, preview, menu edits, reprint, resets, sign-out |
 | By hand on the emulator | A wrong station check sends nothing; the draft survives a force-stop and an offline restart; a station killed mid-print and a tablet cut off mid-print both end with a question, never a resend |
