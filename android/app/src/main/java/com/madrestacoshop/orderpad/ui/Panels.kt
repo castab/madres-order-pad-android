@@ -30,9 +30,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.madrestacoshop.orderpad.R
-import com.madrestacoshop.orderpad.data.AttemptStatus
-import com.madrestacoshop.orderpad.printing.PrinterLink
-import com.madrestacoshop.orderpad.printing.PrinterState
+import com.madrestacoshop.orderpad.station.AttemptStatus
+import com.madrestacoshop.orderpad.station.PrinterLink
+import com.madrestacoshop.orderpad.station.PrinterState
 import com.madrestacoshop.orderpad.station.Notice
 import com.madrestacoshop.orderpad.station.NoticeKind
 import com.madrestacoshop.orderpad.station.StationState
@@ -66,7 +66,11 @@ fun NoticeBar(notice: Notice, state: StationState, vm: OrderViewModel, modifier:
             Text(symbol, style = MaterialTheme.typography.titleLarge, color = accent, fontWeight = FontWeight.Bold)
             Text(notice.message, Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp))
             if (notice.offerReprint && state.lastTicket != null) {
-                SecondaryButton("Reprint", onClick = { vm.reprint() }, enabled = !state.busy && state.unresolved == null)
+                SecondaryButton(
+                    "Reprint",
+                    onClick = { vm.reprint() },
+                    enabled = !state.busy && state.unresolved == null && state.pending == null,
+                )
             }
             IconButton(onClick = { vm.station.dismissNotice(notice.id) }, modifier = Modifier.size(48.dp)) {
                 Icon(painterResource(R.drawable.ic_close), "Dismiss")
@@ -80,12 +84,13 @@ fun PrinterNotice(printer: PrinterState, vm: OrderViewModel) {
     val blocker = printer.blocker
     if (printer.link != PrinterLink.CHECKING && blocker != null) {
         SectionCard(color = Brand.ExceptionTint, borderColor = Brand.Exception) {
-            Text("Printer needs attention", style = MaterialTheme.typography.titleMedium)
-            Text(blocker)
-            SecondaryButton(
-                if (printer.link == PrinterLink.PERMISSION_NEEDED) "Allow USB access" else "Check printer",
-                onClick = { vm.station.checkPrinter() },
+            val away = printer.link == PrinterLink.UNREACHABLE
+            Text(
+                if (away) "Can't reach the station" else "Printer needs attention",
+                style = MaterialTheme.typography.titleMedium,
             )
+            Text(blocker)
+            SecondaryButton(if (away) "Try again" else "Check printer", onClick = { vm.station.checkPrinter() })
         }
     } else if (printer.paperLow) {
         SectionCard(color = Brand.GoldTint, borderColor = Brand.Gold) {
@@ -114,14 +119,40 @@ fun SendingCard(state: StationState) {
     }
 }
 
+private const val NOT_HEARD =
+    "It was sent, but no answer came back, so it may have printed. Nothing will be sent again."
+
+/** A submitted order whose answer hasn't arrived. It stays locked until the station says. */
+@Composable
+fun WaitingPanel(state: StationState, vm: OrderViewModel) {
+    SectionCard(color = Brand.ExceptionTint, borderColor = Brand.Exception) {
+        Heading("Waiting to hear from the station")
+        Text(NOT_HEARD)
+        Text("The order stays here until the station says what happened.", fontWeight = FontWeight.Bold)
+        SecondaryButton("Ask again", onClick = { vm.station.checkPrinter() }, enabled = !state.busy)
+    }
+}
+
+/** The same for a reprint, which doesn't involve the order being built. */
+@Composable
+fun UnansweredReprint(state: StationState, vm: OrderViewModel) {
+    val ticket = state.pending?.ticket ?: return
+    if (state.busy) return
+    SectionCard(color = Brand.ExceptionTint, borderColor = Brand.Exception) {
+        Text("Waiting to hear about the reprint of #${ticket.reference}", style = MaterialTheme.typography.titleMedium)
+        Text(NOT_HEARD)
+        SecondaryButton("Ask again", onClick = { vm.station.checkPrinter() })
+    }
+}
+
 /** An unknown outcome. Nothing else prints until staff say they looked. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RecoveryPanel(state: StationState, vm: OrderViewModel) {
     val attempt = state.unresolved ?: return
     val ticket = state.lastTicket ?: return
-    val locked = state.lockedTicketId != null
-    val ready = vm.outputChecked && !state.busy
+    val locked = state.lockedTicket != null
+    val ready = vm.outputChecked && !state.busy && state.pending == null
     SectionCard(color = Brand.ExceptionTint, borderColor = Brand.Exception) {
         Heading("Outcome unknown · check the printer before continuing")
         Text(
@@ -162,7 +193,8 @@ fun RecoveryPanel(state: StationState, vm: OrderViewModel) {
 @Composable
 fun SavedOrderPanel(state: StationState, vm: OrderViewModel) {
     val ticket = state.lockedTicket ?: return
-    val last = state.lastTicketAttempts.lastOrNull()
+    val last = state.lastTicketAttempts.lastOrNull { it.ticketId == ticket.id }
+    val free = !state.busy && state.pending == null
     SectionCard(color = Brand.GoldTint, borderColor = Brand.GoldDark) {
         Heading(
             if (last?.status == AttemptStatus.FAILED) {
@@ -174,11 +206,11 @@ fun SavedOrderPanel(state: StationState, vm: OrderViewModel) {
         last?.message?.let { Text(it) }
         Text("The ticket is kept. Reprint it once the printer is ready, or start a new order.")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PrimaryButton("Reprint saved order", onClick = { vm.reprint() }, enabled = !state.busy)
+            PrimaryButton("Reprint saved order", onClick = { vm.reprint() }, enabled = free)
             SecondaryButton(
                 "New order",
                 onClick = { vm.confirmation = Confirmation.LeaveSavedOrder },
-                enabled = !state.busy,
+                enabled = free,
             )
         }
     }

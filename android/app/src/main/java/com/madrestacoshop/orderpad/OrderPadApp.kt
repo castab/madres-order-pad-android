@@ -1,10 +1,11 @@
 package com.madrestacoshop.orderpad
 
 import android.app.Application
-import com.madrestacoshop.orderpad.data.OrderDatabase
-import com.madrestacoshop.orderpad.data.OrderStore
-import com.madrestacoshop.orderpad.printing.PrinterFactory
+import androidx.annotation.VisibleForTesting
+import com.madrestacoshop.orderpad.station.DeviceFiles
+import com.madrestacoshop.orderpad.station.KeystoreSecrets
 import com.madrestacoshop.orderpad.station.Station
+import com.madrestacoshop.orderpad.station.StationPairing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -13,11 +14,18 @@ class OrderPadApp : Application() {
     /** Outlives every screen, so a print is never cancelled or restarted by one. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    val station: Station by lazy {
-        Station(
-            store = OrderStore(OrderDatabase.open(this)),
-            printer = PrinterFactory.create(this, scope),
+    private var created: Station? = null
+
+    var station: Station
+        get() = created ?: Station(
+            pairing = StationPairing(filesDir, KeystoreSecrets()),
+            files = DeviceFiles(filesDir),
             scope = scope,
-        ).also { it.start() }
-    }
+        ).also {
+            created = it
+            it.start()
+        }
+        @VisibleForTesting set(value) {
+            created = value
+        }
 }

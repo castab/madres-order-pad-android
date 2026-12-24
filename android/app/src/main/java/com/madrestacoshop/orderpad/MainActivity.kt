@@ -35,13 +35,12 @@ class MainActivity : ComponentActivity() {
 
         setContent { OrderPadTheme { OrderScreen(viewModel) } }
 
-        // While on screen: keep Today right across 4 AM and the printer status current.
-        // Neither ever prints.
+        // While on screen: keep Today right across 4 AM and the printer status current, and
+        // ask about a print whose answer was lost. None of this ever prints.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (true) {
                     station.refresh()
-                    station.refreshPrinter()
                     delay(REFRESH_MS)
                 }
             }

@@ -1,28 +1,20 @@
 package com.madrestacoshop.orderpad.station
 
-import com.madrestacoshop.orderpad.data.AttemptStatus
-import com.madrestacoshop.orderpad.data.OrderStore
-import com.madrestacoshop.orderpad.data.PendingSend
 import com.madrestacoshop.orderpad.domain.ChoiceCategory
 import com.madrestacoshop.orderpad.domain.Menu
 import com.madrestacoshop.orderpad.domain.OrderDraft
 import com.madrestacoshop.orderpad.domain.OrderTicket
 import com.madrestacoshop.orderpad.domain.RuleViolation
+import com.madrestacoshop.orderpad.domain.businessDayStart
 import com.madrestacoshop.orderpad.domain.orderedBy
 import com.madrestacoshop.orderpad.domain.printablePlates
-import com.madrestacoshop.orderpad.domain.submittedCustomerName
-import com.madrestacoshop.orderpad.printing.FailureCode
 import com.madrestacoshop.orderpad.printing.PaperJob
-import com.madrestacoshop.orderpad.printing.PrinterLink
-import com.madrestacoshop.orderpad.printing.ReceiptPrinter
-import com.madrestacoshop.orderpad.printing.SendResult
-import com.madrestacoshop.orderpad.printing.TicketFormatter
-import java.time.Instant
-import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,61 +23,182 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+import java.util.UUID
 
-private const val SAVE_PROBLEM = "The order couldn't be saved. Printing is paused until it is."
-private const val RESULT_PROBLEM =
-    "The print result couldn't be saved. Check the printer, then tap Retry saving. Nothing will be sent again."
-private const val OPEN_PROBLEM = "Saved orders couldn't be opened. Nothing can print."
+private const val SAVE_PROBLEM = "The order couldn't be saved on this tablet. Printing is paused until it is."
+private const val DRAFT_UNREADABLE =
+    "The order saved on this tablet couldn't be read, so it was set aside. Check the printer before taking it again."
+private const val OFFLINE = "Can't reach the station. The order stays on this tablet."
 private const val CHECK_FIRST = "Check the printed output first."
+private const val OTHER_STATION =
+    "This tablet is now signed in to a different station. Check the printer: the order may have printed."
+private const val SIGNED_OUT = "This tablet was signed out by the station. Sign in again; the order is still here."
+private const val CODE_SIMULATED = "SIMULATED"
+
+/** How soon to ask again while the station is still printing our request. */
+private const val STILL_PRINTING_MS = 2_000L
+
+/** Paper the station laid out, or why it can't be shown. */
+sealed interface PaperAnswer {
+    data class Ready(val job: PaperJob) : PaperAnswer
+
+    data class Unavailable(val message: String) : PaperAnswer
+}
 
 /**
- * The one owner of the draft, the durable records and the printer. It lives as
- * long as the process, so rotating or leaving the screen never cancels, repeats
- * or starts a print: only [submit], [reprint] and [testPrint] send anything.
+ * The one owner of the draft on this tablet and of every exchange with the
+ * station. It lives as long as the process, so rotating or leaving the screen
+ * never cancels, repeats or starts a print: only [submit], [reprint],
+ * [testPrint] and [printCode] put anything on paper.
+ *
+ * A print request is recorded on the tablet before it is sent. If no answer
+ * comes, the station is asked what became of it; it is never sent again.
  *
  * Call it from the main thread.
  */
 class Station(
-    private val store: OrderStore,
-    val printer: ReceiptPrinter,
+    private val pairing: Pairing,
+    private val files: DeviceFiles,
     private val scope: CoroutineScope,
     private val now: () -> Instant = Instant::now,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val newId: () -> String = { UUID.randomUUID().toString() },
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val mutableState = MutableStateFlow(StationState())
     val state: StateFlow<StationState> = mutableState.asStateFlow()
 
-    /** Serializes durable writes in the order they were asked for. */
+    /** Serializes writes of the draft file. */
     private val writes = Mutex()
 
-    /** Held for the whole of one print, so a second tap does nothing. */
+    /** Held for the whole of one print or other exclusive action, so a second tap does nothing. */
     private val exclusive = Mutex()
-    private val ready = CompletableDeferred<Unit>()
-    private var unsaved: Pair<PendingSend, SendResult>? = null
+    private var link: Link? = null
     private var noticeCount = 0L
+
+    /** Counts changes to what the station told us, so a slow, older answer is dropped. */
+    private var generation = 0L
+    private var menuGeneration = 0L
 
     /** Call exactly once per process. */
     fun start() {
         scope.launch {
-            if (load()) printer.check()
+            load()
+            refresh()
         }
     }
 
-    private suspend fun load(): Boolean = try {
-        writes.withLock {
-            store.seedIfEmpty()
-            // Unfinished attempts become "unknown"; nothing is resent.
-            store.recover(now())
+    private suspend fun load() {
+        var problem: String? = null
+        val stored = withContext(io) {
+            try {
+                files.readDraft()
+            } catch (e: IOException) {
+                files.setDraftAside()
+                problem = DRAFT_UNREADABLE
+                null
+            }
         }
-        reload()
-        mutableState.update { it.copy(loading = false, storageProblem = null) }
-        ready.complete(Unit)
-        true
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        mutableState.update { it.copy(storageProblem = OPEN_PROBLEM) }
-        false
+        val cache = withContext(io) {
+            try {
+                files.readCache()
+            } catch (e: IOException) {
+                null
+            }
+        }
+        link = pairing.current()
+        val draft = stored ?: DeviceDraft(newId())
+        val since = businessDayStart(now(), zone()).toEpochMilli()
+        mutableState.update {
+            it.copy(
+                loading = false,
+                paired = link != null,
+                address = link?.address.orEmpty(),
+                draftId = draft.draftId,
+                draft = draft.draft,
+                customerCopy = draft.customerCopy,
+                lockedTicket = draft.locked,
+                pending = draft.pending,
+                menu = cache?.menu ?: Menu(),
+                nextNumber = cache?.nextNumber ?: 1,
+                lastTicket = cache?.lastTicket,
+                lastTicketAttempts = cache?.lastTicketAttempts.orEmpty(),
+                latestAttempt = cache?.latestAttempt,
+                today = cache?.takeIf { saved -> saved.todaySince == since }?.today ?: it.today,
+            )
+        }
+        problem?.let { notify(NoticeKind.PROBLEM, it) }
+        if (stored == null) persist()
+    }
+
+    // --- Signing in ---
+
+    fun signIn(address: String, check: String, code: String, deviceName: String) {
+        if (state.value.loading || !exclusive.tryLock()) return
+        mutableState.update { it.copy(busy = true, signInProblem = null, notice = null) }
+        scope.launch {
+            try {
+                val next = pairing.pair(address, check, code, deviceName)
+                link = next
+                mutableState.update {
+                    it.copy(paired = true, address = next.address, printer = PrinterState.CHECKING)
+                }
+                // A request left over from an earlier sign-in is settled first.
+                resolve(next)
+                refreshFrom(next)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: StationError) {
+                mutableState.update { it.copy(signInProblem = e.message) }
+            } catch (e: Exception) {
+                mutableState.update { it.copy(signInProblem = "Signing in didn't work. Try again.") }
+            } finally {
+                release()
+            }
+        }
+    }
+
+    fun signOut() = exclusively { current ->
+        if (state.value.pending != null) {
+            notify(NoticeKind.PROBLEM, "Wait for the station to answer about the last print first.")
+            return@exclusively
+        }
+        try {
+            current.api.unpair()
+        } catch (e: StationError.NoAnswer) {
+            notify(
+                NoticeKind.PROBLEM,
+                "Signed out on this tablet only. The station lists it until it is revoked on the router.",
+            )
+        } catch (e: StationError.SignedOut) {
+            // It already didn't know this tablet.
+        }
+        leave()
+    }
+
+    /** Back to the sign-in screen. The draft and any unanswered request are kept. */
+    private suspend fun leave() {
+        link = null
+        generation++
+        pairing.forget()
+        withContext(io) { files.clearCache() }
+        mutableState.update {
+            it.copy(
+                paired = false,
+                lastTicket = null,
+                lastTicketAttempts = emptyList(),
+                latestAttempt = null,
+                printer = PrinterState.CHECKING,
+            )
+        }
+    }
+
+    private suspend fun signedOutByStation() {
+        leave()
+        mutableState.update { it.copy(signInProblem = SIGNED_OUT) }
     }
 
     // --- The draft ---
@@ -102,277 +215,486 @@ class Station(
             return
         }
         if (next == current.draft) return
-        val revision = current.revision + 1
-        mutableState.update { it.copy(draft = next, revision = revision) }
-        write { store.saveDraft(current.draftId, revision, next) }
+        mutableState.update { it.copy(draft = next) }
+        persistSoon()
     }
 
     fun setCustomerCopy(value: Boolean) {
         val current = state.value
-        if (current.loading || current.busy) return
+        if (current.loading || current.busy || current.awaiting) return
         mutableState.update { it.copy(customerCopy = value) }
-        write { store.setCustomerCopy(value) }
+        persistSoon()
     }
 
-    /** The ticket the draft would become, or null while it has no tacos. */
-    fun previewTicket(): OrderTicket? = try {
-        ticketFor(state.value)
-    } catch (e: RuleViolation) {
-        null
-    }
-
-    private fun ticketFor(current: StationState): OrderTicket {
-        val instant = now()
-        val zoneId = zone()
-        return OrderTicket(
-            id = "00000000-0000-0000-0000-000000000000",
-            number = current.nextNumber,
-            createdAtMillis = instant.toEpochMilli(),
-            zoneId = zoneId.id,
-            utcOffsetSeconds = zoneId.rules.getOffset(instant).totalSeconds,
-            customerName = submittedCustomerName(current.draft.name),
-            plates = current.draft.printablePlates(current.menu),
+    /** Writes the draft as it is now; returns once it is on disk. */
+    private suspend fun persist(): Boolean = writes.withLock {
+        val current = state.value
+        val record = DeviceDraft(
+            current.draftId,
+            current.draft,
+            current.customerCopy,
+            current.lockedTicket,
+            current.pending,
         )
+        try {
+            withContext(io) { files.writeDraft(record) }
+            mutableState.update { it.copy(storageProblem = null) }
+            true
+        } catch (e: IOException) {
+            mutableState.update { it.copy(storageProblem = SAVE_PROBLEM) }
+            false
+        }
+    }
+
+    private fun persistSoon() {
+        scope.launch { persist() }
+    }
+
+    fun retrySaving() {
+        scope.launch { persist() }
+    }
+
+    private fun startOver() {
+        mutableState.update {
+            it.copy(
+                draftId = newId(),
+                draft = OrderDraft(),
+                customerCopy = false,
+                lockedTicket = null,
+                pending = null,
+            )
+        }
+    }
+
+    private fun clearPending() {
+        mutableState.update { it.copy(pending = null) }
+        persistSoon()
     }
 
     // --- Printing ---
 
-    /** Saves the draft as a numbered ticket and sends it once. */
-    fun submit() = exclusively {
-        val current = state.value
-        if (current.lockedTicketId != null || current.unresolved != null) return@exclusively
-        // Refuse an unprintable order before involving the printer.
-        TicketFormatter.requirePrintable(ticketFor(current))
-        if (!printerReady()) return@exclusively
-        val pending = writes.withLock {
-            store.submit(current.draftId, current.revision, now(), zone(), printer.kind)
+    /** Asks the station to number, save and print the draft, once. */
+    fun submit() = exclusively { current ->
+        val before = state.value
+        if (before.lockedTicket != null || before.unresolved != null || before.pending != null) return@exclusively
+        // Refuse an unprintable order before involving the station.
+        val plates = before.draft.printablePlates(before.menu)
+        val pending = PendingPrint(newId(), reprint = false, station = current.station)
+        if (!record(pending)) return@exclusively
+        val clock = clock()
+        mutableState.update { it.copy(sending = "the order") }
+        deliver(current) {
+            current.api.submit(
+                SubmitRequest(
+                    before.draftId,
+                    pending.attemptId,
+                    before.draft.name,
+                    plates,
+                    before.customerCopy,
+                    clock.at,
+                    clock.zone,
+                    clock.utcOffsetSeconds,
+                ),
+            )
         }
-        send(pending)
     }
 
     /** A new attempt for the last saved order: same number, ticket and labels. */
-    fun reprint(checkedOutput: Boolean = false) = exclusively {
-        val current = state.value
-        val ticket = current.lastTicket
+    fun reprint(checkedOutput: Boolean = false) = exclusively { current ->
+        val before = state.value
+        if (before.pending != null) return@exclusively
+        val ticket = before.lastTicket ?: before.lockedTicket
         if (ticket == null) {
             notify(NoticeKind.PROBLEM, "There's no order to reprint yet.")
             return@exclusively
         }
-        if (current.unresolved != null && !checkedOutput) {
+        if (before.unresolved != null && !checkedOutput) {
             notify(NoticeKind.PROBLEM, CHECK_FIRST)
             return@exclusively
         }
-        if (!printerReady()) return@exclusively
-        val pending = writes.withLock { store.reprint(ticket.id, checkedOutput, now(), printer.kind) }
-        send(pending)
-    }
-
-    /** A slip marked "do not prepare": no number, tally or last-order change. */
-    fun testPrint() = exclusively {
-        if (!printerReady()) return@exclusively
-        val instant = now()
-        val job = TicketFormatter.testSlip(instant.toEpochMilli(), zone().rules.getOffset(instant).totalSeconds)
-        mutableState.update { it.copy(sending = "the test slip") }
-        when (val result = transmit(job)) {
-            is SendResult.Accepted -> notify(
-                NoticeKind.SUCCESS,
-                if (result.simulated) "Simulated test slip. Nothing is on paper." else "Test slip sent to the printer.",
-            )
-            is SendResult.Failed -> notify(NoticeKind.PROBLEM, "No test slip. ${result.message}")
-            is SendResult.Unknown -> notify(NoticeKind.PROBLEM, "Test slip uncertain. ${result.message}")
+        val pending = PendingPrint(newId(), reprint = true, ticket, current.station)
+        if (!record(pending)) return@exclusively
+        mutableState.update { it.copy(sending = "order #${ticket.reference}") }
+        deliver(current) {
+            current.api.reprint(ticket.id, ReprintRequest(pending.attemptId, checkedOutput, before.customerCopy))
         }
     }
 
-    /** Probes the printer and asks for USB access if needed. Never prints. */
-    fun checkPrinter() {
-        scope.launch {
-            var status = printer.check()
-            if (status.link == PrinterLink.PERMISSION_NEEDED) {
-                printer.requestAccess()
-                status = printer.check()
-            }
-            val kind = if (status.blocker == null) NoticeKind.INFO else NoticeKind.PROBLEM
-            notify(kind, status.message)
-        }
-    }
-
-    private suspend fun printerReady(): Boolean {
-        val status = printer.check()
-        if (status.link == PrinterLink.PERMISSION_NEEDED) {
-            // Granting access never continues the print; staff press Print again.
-            if (printer.requestAccess()) {
-                notify(NoticeKind.INFO, "Printer access allowed. Press Print again.")
-            } else {
-                notify(NoticeKind.PROBLEM, "Printer access wasn't allowed. Nothing changed.")
-            }
-            return false
-        }
-        val blocker = status.blocker ?: return true
-        notify(NoticeKind.PROBLEM, "$blocker Nothing changed.")
+    /** The request is on disk before it can leave, so it is never forgotten. */
+    private suspend fun record(pending: PendingPrint): Boolean {
+        mutableState.update { it.copy(pending = pending) }
+        if (persist()) return true
+        mutableState.update { it.copy(pending = null) }
+        notify(NoticeKind.PROBLEM, "Nothing was sent. $SAVE_PROBLEM")
         return false
     }
 
-    private suspend fun send(pending: PendingSend): Unit = withContext(NonCancellable) {
-        val claimed = try {
-            writes.withLock { store.claim(pending.attemptId, now()) }
-        } catch (e: Exception) {
-            unsaved = pending to SendResult.Failed(FailureCode.TRANSPORT, "Saving failed, so nothing was sent.")
-            record()
-            return@withContext
-        }
-        if (!claimed) return@withContext
-        mutableState.update { it.copy(sending = "order #${pending.ticket.reference}") }
-        refreshQuietly()
-        unsaved = pending to transmit(TicketFormatter.job(pending.ticket, pending.reprint, pending.customerCopy))
-        record()
-    }
-
-    private suspend fun transmit(job: PaperJob): SendResult = try {
-        printer.send(job)
-    } catch (e: Exception) {
-        SendResult.Unknown(FailureCode.TRANSPORT, "The printer connection failed. The ticket may have printed.")
-    }
-
-    /** Stores the held result. It can be retried; the printer is never involved again. */
-    private suspend fun record() {
-        val (pending, result) = unsaved ?: return
-        val status = when (result) {
-            is SendResult.Accepted -> AttemptStatus.ACCEPTED
-            is SendResult.Failed -> AttemptStatus.FAILED
-            is SendResult.Unknown -> AttemptStatus.UNKNOWN
-        }
-        val code = when (result) {
-            is SendResult.Accepted -> if (result.simulated) "SIMULATED" else null
-            is SendResult.Failed -> result.code.name
-            is SendResult.Unknown -> result.code.name
-        }
+    private suspend fun deliver(current: Link, send: suspend () -> Printed): Unit = withContext(NonCancellable) {
         try {
-            writes.withLock { store.finish(pending.attemptId, status, code, result.message, now()) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            mutableState.update { it.copy(storageProblem = RESULT_PROBLEM) }
-            return
+            val printed = send()
+            val attempt = printed.attempt?.takeIf { it.id.isNotEmpty() } ?: Attempt(
+                id = state.value.pending?.attemptId.orEmpty(),
+                ticketId = printed.ticket.id,
+                createdAtMillis = now().toEpochMilli(),
+                reprint = state.value.pending?.reprint == true,
+                customerCopy = state.value.customerCopy,
+            )
+            val outcome = printed.outcome
+            settle(printed.ticket, attempt.copy(status = outcome.status, message = outcome.message), outcome)
+            printed.problem?.let { notify(NoticeKind.PROBLEM, it) }
+        } catch (e: StationError.Refused) {
+            clearPending()
+            notify(NoticeKind.PROBLEM, e.message.orEmpty())
+        } catch (e: StationError.SignedOut) {
+            // Turned away at the door, so nothing happened.
+            clearPending()
+            signedOutByStation()
+            return@withContext
+        } catch (e: StationError.NoAnswer) {
+            if (e.sent) {
+                resolve(current)
+            } else {
+                clearPending()
+                offline()
+                notify(NoticeKind.PROBLEM, "${e.message} Nothing was sent. The order is still here.")
+            }
         }
-        unsaved = null
-        mutableState.update { it.copy(storageProblem = null) }
-        refreshQuietly()
-        announce(pending, result)
+        refreshFrom(current)
     }
 
-    private fun announce(pending: PendingSend, result: SendResult) {
-        val order = "#${pending.ticket.reference}"
-        when (result) {
-            is SendResult.Accepted -> {
+    /** Takes in what became of the pending request. */
+    private suspend fun settle(ticket: OrderTicket, attempt: Attempt, outcome: Outcome) {
+        val before = state.value
+        val pending = before.pending ?: return
+        val accepted = outcome.status == AttemptStatus.ACCEPTED
+        generation++
+        mutableState.update {
+            it.copy(
+                lastTicket = ticket,
+                lastTicketAttempts = if (it.lastTicket?.id == ticket.id) {
+                    it.lastTicketAttempts.filterNot { each -> each.id == attempt.id } + attempt
+                } else {
+                    listOf(attempt)
+                },
+                latestAttempt = attempt,
+                pending = null,
+            )
+        }
+        when {
+            // Only the draft this ticket came from is cleared; another one is kept.
+            accepted && (!pending.reprint || before.lockedTicket?.id == ticket.id) -> startOver()
+            accepted -> mutableState.update { it.copy(customerCopy = false) }
+            !pending.reprint -> mutableState.update { it.copy(lockedTicket = ticket) }
+        }
+        persist()
+        announce(ticket, outcome)
+    }
+
+    private fun announce(ticket: OrderTicket, outcome: Outcome) {
+        val order = "#${ticket.reference}"
+        when (outcome.status) {
+            AttemptStatus.ACCEPTED -> {
                 val message = when {
-                    result.simulated -> "Simulated print of $order. Nothing is on paper."
-                    result.confirmed -> "Sent $order to the printer."
+                    outcome.simulated -> "Simulated print of $order. Nothing is on paper."
+                    outcome.confirmed -> "Sent $order to the printer."
                     else -> "Sent $order. Check the paper: the printer doesn't report status."
                 }
                 notify(NoticeKind.SUCCESS, message, offerReprint = true)
             }
-            is SendResult.Failed -> notify(NoticeKind.PROBLEM, "$order was not printed. ${result.message}")
+            AttemptStatus.FAILED -> notify(NoticeKind.PROBLEM, "$order was not printed. ${outcome.message}")
             // The recovery panel explains an unknown outcome and stays until checked.
-            is SendResult.Unknown -> Unit
+            AttemptStatus.UNKNOWN, null -> Unit
         }
+    }
+
+    /** Asks the station about a request whose answer never arrived. Never prints. */
+    private suspend fun resolve(current: Link) {
+        val pending = state.value.pending ?: return
+        if (pending.station != current.station) {
+            clearPending()
+            notify(NoticeKind.PROBLEM, OTHER_STATION)
+            return
+        }
+        try {
+            val answer = current.api.resolve(pending.attemptId)
+            val attempt = answer.attempt
+            val ticket = answer.ticket
+            when {
+                !answer.found -> {
+                    clearPending()
+                    notify(
+                        NoticeKind.PROBLEM,
+                        "The station never received it, so nothing printed." +
+                            if (pending.reprint) "" else " The order is still here.",
+                    )
+                }
+                attempt == null || ticket == null -> Unit
+                attempt.status == null -> {
+                    // Still on the printer; ask again shortly.
+                    scope.launch {
+                        delay(STILL_PRINTING_MS)
+                        settlePending()
+                    }
+                }
+                else -> settle(
+                    ticket,
+                    attempt,
+                    Outcome(
+                        attempt.status,
+                        attempt.code.orEmpty(),
+                        attempt.message.orEmpty(),
+                        confirmed = attempt.status == AttemptStatus.ACCEPTED,
+                        simulated = attempt.code == CODE_SIMULATED,
+                    ),
+                )
+            }
+        } catch (e: StationError.NoAnswer) {
+            offline()
+        } catch (e: StationError.SignedOut) {
+            signedOutByStation()
+        } catch (e: StationError.Refused) {
+            notify(NoticeKind.PROBLEM, e.message.orEmpty())
+        }
+    }
+
+    /** Settles an unanswered request, then reads the station. */
+    private fun settlePending() = exclusively(quiet = true) { current ->
+        resolve(current)
+        refreshFrom(current)
+    }
+
+    /** A slip marked "do not prepare": no number, tally or last-order change. */
+    fun testPrint() = exclusively { current ->
+        mutableState.update { it.copy(sending = "the test slip") }
+        val outcome = current.api.testPrint(clock())
+        when (outcome.status) {
+            AttemptStatus.ACCEPTED -> notify(
+                NoticeKind.SUCCESS,
+                if (outcome.simulated) "Simulated test slip. Nothing is on paper." else "Test slip sent to the printer.",
+            )
+            AttemptStatus.FAILED -> notify(NoticeKind.PROBLEM, "No test slip. ${outcome.message}")
+            else -> notify(NoticeKind.PROBLEM, "Test slip uncertain. ${outcome.message}")
+        }
+    }
+
+    /** Prints a sign-in code for another tablet. The code is never shown here. */
+    fun printCode() = exclusively { current ->
+        mutableState.update { it.copy(sending = "a sign-in code") }
+        current.api.printCodes(1)
+        notify(NoticeKind.SUCCESS, "Sign-in code printed. It works once, for an hour.")
+    }
+
+    /** Reads the station and reports on the printer. Never prints. */
+    fun checkPrinter() {
+        val current = link ?: return
+        if (state.value.pending != null) {
+            // Settling it announces its own result.
+            settlePending()
+            return
+        }
+        scope.launch {
+            refreshFrom(current)
+            if (link !== current) return@launch
+            val printer = state.value.printer
+            val kind = if (printer.blocker == null) NoticeKind.INFO else NoticeKind.PROBLEM
+            notify(kind, printer.blocker ?: printer.message)
+        }
+    }
+
+    fun simulate(mode: SimulatedMode) = exclusively { current ->
+        current.api.simulate(mode)
+        refreshFrom(current)
     }
 
     // --- Recovery and housekeeping ---
 
-    fun retrySaving() {
-        if (!exclusive.tryLock()) return
-        mutableState.update { it.copy(busy = true) }
-        scope.launch {
-            try {
-                when {
-                    state.value.loading -> load()
-                    unsaved != null -> record()
-                    else -> {
-                        val current = state.value
-                        writes.withLock {
-                            store.saveDraft(current.draftId, current.revision, current.draft)
-                            store.setCustomerCopy(current.customerCopy)
-                        }
-                        mutableState.update { it.copy(storageProblem = null) }
-                        refreshQuietly()
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                mutableState.update { it.copy(storageProblem = SAVE_PROBLEM) }
-            } finally {
-                mutableState.update { it.copy(busy = false) }
-                exclusive.unlock()
-            }
-        }
-    }
-
     /** Releases a locked order, or discards the draft. Confirmed by the screen first. */
-    fun newOrder(checkedOutput: Boolean = false) = exclusively {
-        writes.withLock { store.newOrder(checkedOutput, now()) }
-        reload()
+    fun newOrder(checkedOutput: Boolean = false) = exclusively { current ->
+        if (state.value.pending != null) return@exclusively
+        if (!checked(current, checkedOutput)) return@exclusively
+        startOver()
+        persist()
+        refreshFrom(current)
     }
 
     /** Staff checked an unknown outcome and keep working on the current draft. */
-    fun acknowledge(checkedOutput: Boolean) = exclusively {
-        writes.withLock { store.acknowledge(checkedOutput, now()) }
-        reload()
+    fun acknowledge(checkedOutput: Boolean) = exclusively { current ->
+        if (checked(current, checkedOutput)) refreshFrom(current)
     }
 
-    fun resetTally() = exclusively {
-        writes.withLock { store.resetTally(now()) }
-        reload()
-        notify(NoticeKind.INFO, "Today's tally was reset.")
+    /** Tells the station an unknown outcome was looked at. False when it wasn't. */
+    private suspend fun checked(current: Link, checkedOutput: Boolean): Boolean {
+        val unresolved = state.value.unresolved ?: return true
+        if (!checkedOutput) {
+            notify(NoticeKind.PROBLEM, CHECK_FIRST)
+            return false
+        }
+        current.api.acknowledge(unresolved.id, true)
+        generation++
+        mutableState.update { it.copy(latestAttempt = unresolved.copy(acknowledged = true)) }
+        return true
     }
 
-    fun resetNumbers() = exclusively {
-        writes.withLock { store.resetNumbers() }
-        reload()
-        notify(NoticeKind.INFO, "Order numbers were reset. The next order is #0001.")
+    fun resetTally() = housekeeping("Today's tally was reset.") { it.resetTally() }
+
+    fun resetNumbers() = housekeeping("Order numbers were reset. The next order is #0001.") { it.resetNumbers() }
+
+    private fun housekeeping(done: String, work: suspend (StationApi) -> Unit) = exclusively { current ->
+        val before = state.value
+        // The station can't see this tablet's draft, so the lock is held here.
+        if (before.lockedTicket != null || before.pending != null) {
+            notify(NoticeKind.PROBLEM, "Finish the saved order first: reprint it or start a new order.")
+            return@exclusively
+        }
+        work(current.api)
+        refreshFrom(current)
+        notify(NoticeKind.INFO, done)
     }
 
     fun addChoice(category: ChoiceCategory, name: String) =
-        editMenu("Added ${name.trim()} to ${category.many.lowercase()}.") { it.add(category, name, store.newMenuId()) }
+        editMenu("Added ${name.trim()} to ${category.many.lowercase()}.") { it.addChoice(category, name) }
 
-    fun renameChoice(id: String, name: String) = editMenu("Renamed to ${name.trim()}.") { it.rename(id, name) }
+    fun renameChoice(id: String, name: String) =
+        editMenu("Renamed to ${name.trim()}.") { it.renameChoice(id, name) }
 
-    fun removeChoice(id: String) = editMenu("Removed from the menu.") { it.remove(id) }
+    fun removeChoice(id: String) = editMenu("Removed from the menu.") { it.removeChoice(id) }
 
-    fun moveChoice(id: String, offset: Int) = editMenu(null) { it.move(id, offset) }
+    fun moveChoice(id: String, offset: Int) = editMenu(null) { it.moveChoice(id, offset) }
 
-    private fun editMenu(done: String?, change: (Menu) -> Menu) {
+    private fun editMenu(done: String?, change: suspend (StationApi) -> Menu) {
+        val current = link ?: return
         if (state.value.loading || state.value.busy) return
         scope.launch {
             try {
-                writes.withLock { store.editMenu(change) }
-                reload()
+                val menu = change(current.api)
+                if (link !== current) return@launch
+                menuGeneration++
+                mutableState.update { it.copy(menu = menu) }
                 if (done != null) notify(NoticeKind.INFO, done)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: RuleViolation) {
-                notify(NoticeKind.PROBLEM, e.message.orEmpty())
-            } catch (e: Exception) {
-                notify(NoticeKind.PROBLEM, "The menu change couldn't be saved.")
+            } catch (e: StationError) {
+                report(e)
             }
         }
     }
 
-    /** The screen came back, or time passed: Today may have rolled over at 4 AM. */
+    // --- Reading the station ---
+
+    /** The screen came back, or time passed: Today may have rolled over at 4 AM. Never prints. */
     fun refresh() {
+        val current = link ?: return
         if (state.value.loading) return
-        scope.launch { refreshQuietly() }
+        if (state.value.pending != null) {
+            settlePending()
+        } else {
+            scope.launch { refreshFrom(current) }
+        }
     }
 
-    fun refreshPrinter() {
-        scope.launch { printer.check() }
+    private suspend fun refreshFrom(current: Link) {
+        if (link !== current) return
+        val asked = ++generation
+        val askedMenu = menuGeneration
+        val clock = clock()
+        try {
+            val view = current.api.state(clock)
+            // Something newer was learned while this was on its way.
+            if (asked != generation || link !== current) return
+            val since = businessDayStart(Instant.ofEpochMilli(clock.at), ZoneId.of(clock.zone)).toEpochMilli()
+            mutableState.update {
+                it.copy(
+                    menu = if (askedMenu == menuGeneration) view.menu else it.menu,
+                    nextNumber = view.nextNumber,
+                    lastTicket = view.lastTicket,
+                    lastTicketAttempts = view.lastTicketAttempts,
+                    latestAttempt = view.latestAttempt,
+                    today = view.today,
+                    printer = view.printer,
+                )
+            }
+            view.problem?.let { notify(NoticeKind.PROBLEM, it) }
+            val cache = StationCache(
+                state.value.menu,
+                view.nextNumber,
+                view.lastTicket,
+                view.lastTicketAttempts,
+                view.latestAttempt,
+                view.today,
+                since,
+            )
+            withContext(io) {
+                try {
+                    files.writeCache(cache)
+                } catch (e: IOException) {
+                    // Only a convenience for when the station is away.
+                }
+            }
+        } catch (e: StationError.NoAnswer) {
+            if (asked == generation) offline(e.message)
+        } catch (e: StationError.SignedOut) {
+            if (link === current) signedOutByStation()
+        } catch (e: StationError.Refused) {
+            notify(NoticeKind.PROBLEM, e.message.orEmpty())
+        }
     }
 
-    /** Waits for writes already asked for, so tests can look at storage. */
-    internal suspend fun settle() = writes.withLock {}
+    private fun offline(message: String? = null) {
+        val text = if (message == null || message == StationError.UNREACHABLE) OFFLINE else message
+        mutableState.update {
+            it.copy(printer = PrinterState(PrinterLink.UNREACHABLE, text, kind = it.printer.kind))
+        }
+    }
+
+    // --- Paper on screen ---
+
+    /** What the draft would print. The station keeps nothing from it. */
+    suspend fun preview(): PaperAnswer {
+        val current = state.value
+        val plates = try {
+            current.draft.printablePlates(current.menu)
+        } catch (e: RuleViolation) {
+            return PaperAnswer.Unavailable("Add a taco to see the ticket.")
+        }
+        val clock = clock()
+        return paper { api ->
+            api.preview(
+                PreviewRequest(
+                    current.draft.name,
+                    plates,
+                    current.customerCopy,
+                    clock.at,
+                    clock.zone,
+                    clock.utcOffsetSeconds,
+                ),
+            )
+        }
+    }
+
+    suspend fun receipt(ticketId: String): PaperAnswer =
+        paper { it.paper(ticketId, reprint = false, customerCopy = false) }
+
+    private suspend fun paper(ask: suspend (StationApi) -> PaperJob): PaperAnswer {
+        val current = link ?: return PaperAnswer.Unavailable(OFFLINE)
+        return try {
+            PaperAnswer.Ready(ask(current.api))
+        } catch (e: StationError.NoAnswer) {
+            PaperAnswer.Unavailable("${e.message} There's no preview until it answers.")
+        } catch (e: StationError) {
+            PaperAnswer.Unavailable(e.message.orEmpty())
+        }
+    }
+
+    // --- Plumbing ---
 
     fun dismissNotice(id: Long) {
         mutableState.update { if (it.notice?.id == id) it.copy(notice = null) else it }
+    }
+
+    private fun clock(): Clock {
+        val instant = now()
+        val zoneId = zone()
+        return Clock(instant.toEpochMilli(), zoneId.id, zoneId.rules.getOffset(instant).totalSeconds)
     }
 
     private fun notify(kind: NoticeKind, message: String, offerReprint: Boolean = false) {
@@ -380,68 +702,44 @@ class Station(
         mutableState.update { it.copy(notice = Notice(noticeCount, kind, message, offerReprint)) }
     }
 
-    private fun exclusively(work: suspend () -> Unit) {
-        if (!exclusive.tryLock()) return
-        mutableState.update { it.copy(busy = true, notice = null) }
+    private suspend fun report(e: StationError) {
+        when (e) {
+            is StationError.Refused -> notify(NoticeKind.PROBLEM, e.message.orEmpty())
+            is StationError.SignedOut -> signedOutByStation()
+            is StationError.NoAnswer -> {
+                offline(e.message)
+                notify(
+                    NoticeKind.PROBLEM,
+                    "${e.message} " + if (e.sent) "It isn't known whether that was done." else "Nothing changed.",
+                )
+            }
+        }
+    }
+
+    private fun release() {
+        mutableState.update { it.copy(busy = false, sending = null) }
+        exclusive.unlock()
+    }
+
+    /** One thing at a time. [quiet] keeps the current notice, for work nobody asked for. */
+    private fun exclusively(quiet: Boolean = false, work: suspend (Link) -> Unit) {
+        val current = link ?: return
+        if (state.value.loading || !exclusive.tryLock()) return
+        mutableState.update { it.copy(busy = true, notice = if (quiet) it.notice else null) }
         scope.launch {
             try {
-                ready.await()
-                if (state.value.storageProblem == null) work()
+                if (state.value.storageProblem == null || persist()) work(current)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: RuleViolation) {
                 notify(NoticeKind.PROBLEM, e.message.orEmpty())
+            } catch (e: StationError) {
+                report(e)
             } catch (e: Exception) {
-                mutableState.update { it.copy(storageProblem = SAVE_PROBLEM) }
+                notify(NoticeKind.PROBLEM, "Something went wrong. Check the printer before continuing.")
             } finally {
-                mutableState.update { it.copy(busy = false, sending = null) }
-                exclusive.unlock()
+                release()
             }
-        }
-    }
-
-    private fun write(block: suspend () -> Unit) {
-        scope.launch {
-            try {
-                writes.withLock { block() }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                mutableState.update { it.copy(storageProblem = SAVE_PROBLEM) }
-            }
-        }
-    }
-
-    private suspend fun refreshQuietly() {
-        try {
-            reload()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            mutableState.update { it.copy(storageProblem = SAVE_PROBLEM) }
-        }
-    }
-
-    private suspend fun reload() {
-        val before = state.value
-        val snapshot = writes.withLock { store.snapshot(now(), zone()) }
-        mutableState.update { current ->
-            // Anything typed while this was being read is newer than what was read.
-            val edited = current.draftId == snapshot.draft.draftId && current.revision != before.revision
-            val toggled = current.customerCopy != before.customerCopy
-            current.copy(
-                draftId = snapshot.draft.draftId,
-                revision = if (edited) current.revision else snapshot.draft.revision,
-                draft = if (edited) current.draft else snapshot.draft.draft,
-                customerCopy = if (toggled) current.customerCopy else snapshot.draft.customerCopy,
-                lockedTicketId = snapshot.draft.lockedTicketId,
-                menu = snapshot.menu,
-                nextNumber = snapshot.nextNumber,
-                lastTicket = snapshot.lastTicket,
-                lastTicketAttempts = snapshot.lastTicketAttempts,
-                latestAttempt = snapshot.latestAttempt,
-                today = snapshot.today,
-            )
         }
     }
 }

@@ -1,13 +1,18 @@
 package com.madrestacoshop.orderpad.domain
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 enum class ChoiceCategory(val one: String, val many: String) {
     PROTEIN("protein", "Proteins"),
     SIDE("side", "Sides"),
 }
 
+@Serializable
 data class MenuChoice(val id: String, val category: ChoiceCategory, val name: String)
 
 /** Proteins and sides in builder and print order. Toppings are fixed and not listed. */
+@Serializable
 data class Menu(
     val proteins: List<MenuChoice> = emptyList(),
     val sides: List<MenuChoice> = emptyList(),

@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,16 +32,27 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.madrestacoshop.orderpad.BuildConfig
 import com.madrestacoshop.orderpad.R
-import com.madrestacoshop.orderpad.data.AttemptStatus
+import com.madrestacoshop.orderpad.station.AttemptStatus
 import com.madrestacoshop.orderpad.domain.ChoiceCategory
 import com.madrestacoshop.orderpad.domain.MenuChoice
 import com.madrestacoshop.orderpad.domain.RuleViolation
-import com.madrestacoshop.orderpad.printing.PrinterState
-import com.madrestacoshop.orderpad.printing.SimulatedMode
-import com.madrestacoshop.orderpad.printing.SimulationControls
-import com.madrestacoshop.orderpad.printing.TicketFormatter
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import com.madrestacoshop.orderpad.station.PaperAnswer
+import com.madrestacoshop.orderpad.station.PrinterKind
+import com.madrestacoshop.orderpad.station.PrinterState
+import com.madrestacoshop.orderpad.station.SimulatedMode
 import com.madrestacoshop.orderpad.station.StationState
 import com.madrestacoshop.orderpad.ui.theme.Brand
+
+private val PRINTED_TIME = DateTimeFormatter.ofPattern("EEE MM/dd h:mm a", Locale.US)
+
+/** The local time at the moment of submission, as the ticket prints it: "THU 12/23 3:05 PM". */
+private fun localTime(createdAtMillis: Long, utcOffsetSeconds: Int): String =
+    PRINTED_TIME.format(Instant.ofEpochMilli(createdAtMillis).atOffset(ZoneOffset.ofTotalSeconds(utcOffsetSeconds)))
+        .uppercase(Locale.US)
 
 /** Everything that isn't part of taking an order, closed until asked for. */
 @Composable
@@ -53,10 +65,11 @@ fun OrderTools(state: StationState, printer: PrinterState, vm: OrderViewModel, m
         )
         if (vm.toolsOpen) {
             PrinterCard(state, printer, vm)
-            if (state.lockedTicketId == null) DraftPreviewCard(state, vm)
-            LastOrderCard(state)
+            if (state.lockedTicket == null) DraftPreviewCard(state, vm)
+            LastOrderCard(state, vm)
             MenuCard(state, vm)
             HousekeepingCard(state, vm)
+            StationCard(state, vm)
         }
     }
 }
@@ -67,7 +80,9 @@ private fun PrinterCard(state: StationState, printer: PrinterState, vm: OrderVie
     SectionCard {
         Heading("Printer")
         Text(printer.message)
-        printer.device?.let { Text("Device: $it", style = MaterialTheme.typography.bodyMedium) }
+        if (printer.device.isNotEmpty()) {
+            Text("Device: ${printer.device}", style = MaterialTheme.typography.bodyMedium)
+        }
         printer.hardware?.let {
             Text(
                 "Cover ${if (it.coverOpen) "open" else "closed"} · Paper " +
@@ -83,8 +98,9 @@ private fun PrinterCard(state: StationState, printer: PrinterState, vm: OrderVie
             SecondaryButton("Check printer", onClick = { vm.station.checkPrinter() }, enabled = !state.busy)
             SecondaryButton("Print test slip", onClick = { vm.station.testPrint() }, enabled = !state.busy)
         }
-        (vm.station.printer as? SimulationControls)?.let { simulation ->
-            var mode by remember { mutableStateOf(simulation.mode) }
+        if (printer.kind == PrinterKind.SIMULATED) {
+            // The station doesn't say which rehearsal is on, so this is the last one asked for.
+            var mode by rememberSaveable { mutableStateOf<SimulatedMode?>(null) }
             Text("Simulated printer behaves as:", style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SimulatedMode.entries.forEach { each ->
@@ -92,8 +108,7 @@ private fun PrinterCard(state: StationState, printer: PrinterState, vm: OrderVie
                         selected = mode == each,
                         onClick = {
                             mode = each
-                            simulation.mode = each
-                            vm.station.refreshPrinter()
+                            vm.station.simulate(each)
                         },
                         label = { Text(each.label) },
                         modifier = Modifier.heightIn(min = 48.dp),
@@ -114,18 +129,25 @@ private fun DraftPreviewCard(state: StationState, vm: OrderViewModel) {
             modifier = Modifier.fillMaxWidth(),
         )
         if (shown) {
-            val ticket = vm.station.previewTicket()
-            if (ticket == null) {
-                Text("Add a taco to see the ticket.")
-            } else {
-                PaperPreview(TicketFormatter.job(ticket, false, state.customerCopy), "Ticket preview")
-            }
+            var answer by remember { mutableStateOf<PaperAnswer?>(null) }
+            LaunchedEffect(state.draft, state.menu, state.customerCopy) { answer = vm.station.preview() }
+            Paper(answer, "Ticket preview")
         }
     }
 }
 
+/** Paper laid out by the station, once it arrives. */
 @Composable
-private fun LastOrderCard(state: StationState) {
+private fun Paper(answer: PaperAnswer?, label: String) {
+    when (answer) {
+        null -> Text("Laying out the ticket…")
+        is PaperAnswer.Ready -> PaperPreview(answer.job, label)
+        is PaperAnswer.Unavailable -> Text(answer.message)
+    }
+}
+
+@Composable
+private fun LastOrderCard(state: StationState, vm: OrderViewModel) {
     val ticket = state.lastTicket ?: return
     var receipt by rememberSaveable { mutableStateOf(false) }
     var attempts by rememberSaveable { mutableStateOf(false) }
@@ -135,7 +157,7 @@ private fun LastOrderCard(state: StationState) {
         val title = ticket.customerName?.let { "#${ticket.reference} · $it" } ?: ticket.displayName
         Text("$title · ${plural(ticket.tacoCount, "taco")}")
         Text(
-            TicketFormatter.localTime(ticket.createdAtMillis, ticket.utcOffsetSeconds),
+            localTime(ticket.createdAtMillis, ticket.utcOffsetSeconds),
             style = MaterialTheme.typography.bodyMedium,
         )
         SecondaryButton(
@@ -143,7 +165,11 @@ private fun LastOrderCard(state: StationState) {
             onClick = { receipt = !receipt },
             modifier = Modifier.fillMaxWidth(),
         )
-        if (receipt) PaperPreview(TicketFormatter.job(ticket, false, false), "Last submitted ticket")
+        if (receipt) {
+            var answer by remember(ticket.id) { mutableStateOf<PaperAnswer?>(null) }
+            LaunchedEffect(ticket.id) { answer = vm.station.receipt(ticket.id) }
+            Paper(answer, "Last submitted ticket")
+        }
         SecondaryButton(
             "Print attempts (${state.lastTicketAttempts.size})",
             onClick = { attempts = !attempts },
@@ -164,7 +190,7 @@ private fun LastOrderCard(state: StationState) {
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    TicketFormatter.localTime(attempt.createdAtMillis, ticket.utcOffsetSeconds),
+                    localTime(attempt.createdAtMillis, ticket.utcOffsetSeconds),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 attempt.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
@@ -313,19 +339,19 @@ private fun RenameDialog(state: StationState, vm: OrderViewModel, choice: MenuCh
 
 @Composable
 private fun HousekeepingCard(state: StationState, vm: OrderViewModel) {
-    val idle = !state.busy && state.unresolved == null
-    val settled = idle && state.lockedTicketId == null
+    val idle = !state.busy && state.unresolved == null && state.pending == null
+    val settled = idle && state.lockedTicket == null
     SectionCard {
         Heading("Order and counters")
         SecondaryButton(
             "New order",
             onClick = {
                 vm.confirmation = when {
-                    state.lockedTicketId != null -> Confirmation.LeaveSavedOrder
+                    state.lockedTicket != null -> Confirmation.LeaveSavedOrder
                     else -> Confirmation.DiscardDraft
                 }
             },
-            enabled = idle && (state.lockedTicketId != null || !state.draft.isBlank || state.draft.plates.size > 1),
+            enabled = idle && (state.lockedTicket != null || !state.draft.isBlank || state.draft.plates.size > 1),
             modifier = Modifier.fillMaxWidth(),
         )
         SecondaryButton(
@@ -343,10 +369,36 @@ private fun HousekeepingCard(state: StationState, vm: OrderViewModel) {
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            "Orders are saved on this tablet only and are kept until the app's data is cleared. " +
-                "Uninstalling the app deletes them. Version ${BuildConfig.VERSION_NAME}.",
+            "Orders are saved on the station. The order being built stays on this tablet. " +
+                "Version ${BuildConfig.VERSION_NAME}.",
             style = MaterialTheme.typography.bodySmall,
             color = Brand.BrownMuted,
+        )
+    }
+}
+
+@Composable
+private fun StationCard(state: StationState, vm: OrderViewModel) {
+    SectionCard {
+        Heading("Station")
+        Text(state.address)
+        SecondaryButton(
+            "Print a sign-in code",
+            onClick = { vm.station.printCode() },
+            enabled = !state.busy,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            "Prints a slip that signs in one more tablet. The code is never shown on screen.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Brand.BrownMuted,
+        )
+        SecondaryButton(
+            "Sign out of this station",
+            onClick = { vm.confirmation = Confirmation.SignOut },
+            enabled = !state.busy && state.pending == null,
+            danger = true,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

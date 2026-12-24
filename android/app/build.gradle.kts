@@ -4,7 +4,6 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.ksp)
 }
 
 android {
@@ -16,27 +15,9 @@ android {
         applicationId = "com.madrestacoshop.orderpad"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
-
-    // The printer is chosen at build time so a production APK can never fall back to a fake.
-    flavorDimensions += "printer"
-    productFlavors {
-        create("usb") {
-            dimension = "printer"
-        }
-        create("sim") {
-            dimension = "printer"
-            applicationIdSuffix = ".sim"
-            versionNameSuffix = "-sim"
-        }
-        create("bridge") {
-            dimension = "printer"
-            applicationIdSuffix = ".bridge"
-            versionNameSuffix = "-bridge"
-        }
     }
 
     buildTypes {
@@ -57,10 +38,10 @@ android {
         buildConfig = true
     }
 
+    // The fake station serves both the JVM tests and the screen tests.
     sourceSets {
-        getByName("androidTest") {
-            assets.srcDir("$projectDir/schemas")
-        }
+        getByName("test") { kotlin.srcDir("src/sharedTest/java") }
+        getByName("androidTest") { kotlin.srcDir("src/sharedTest/java") }
     }
 
     lint {
@@ -77,18 +58,6 @@ kotlin {
     }
 }
 
-androidComponents {
-    // Only the real USB printer has a release build.
-    beforeVariants(selector().withBuildType("release")) { variant ->
-        if (variant.productFlavors.any { it.second != "usb" }) variant.enable = false
-    }
-}
-
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
-    arg("room.generateKotlin", "true")
-}
-
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -100,17 +69,17 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
+    implementation(libs.okhttp)
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)
-    ksp(libs.room.compiler)
 
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.okhttp.tls)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
@@ -118,6 +87,5 @@ dependencies {
     androidTestImplementation(libs.androidx.test.espresso)
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.test.junit)
-    androidTestImplementation(libs.room.testing)
     androidTestImplementation(libs.coroutines.test)
 }

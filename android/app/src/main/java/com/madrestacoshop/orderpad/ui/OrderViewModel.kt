@@ -27,6 +27,8 @@ sealed interface Confirmation {
     data object ResetTally : Confirmation
 
     data object ResetNumbers : Confirmation
+
+    data object SignOut : Confirmation
 }
 
 private const val REPRINT_DEBOUNCE_MS = 1_500L

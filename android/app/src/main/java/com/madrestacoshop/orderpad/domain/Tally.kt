@@ -1,5 +1,6 @@
 package com.madrestacoshop.orderpad.domain
 
+import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -17,6 +18,7 @@ fun businessDayStart(now: Instant, zone: ZoneId): Instant {
     return if (start.isAfter(now)) today.minusDays(1).atTime(BUSINESS_DAY_START).atZone(zone).toInstant() else start
 }
 
+@Serializable
 data class Tally(val tacos: Int = 0, val byProtein: List<ProteinCount> = emptyList())
 
 /** Largest count first, then by name. */

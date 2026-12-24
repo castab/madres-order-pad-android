@@ -73,9 +73,9 @@ import com.madrestacoshop.orderpad.domain.rename
 import com.madrestacoshop.orderpad.domain.sortedByCount
 import com.madrestacoshop.orderpad.domain.tacosByProtein
 import com.madrestacoshop.orderpad.domain.typedCustomerName
-import com.madrestacoshop.orderpad.printing.PrinterKind
-import com.madrestacoshop.orderpad.printing.PrinterLink
-import com.madrestacoshop.orderpad.printing.PrinterState
+import com.madrestacoshop.orderpad.station.PrinterKind
+import com.madrestacoshop.orderpad.station.PrinterLink
+import com.madrestacoshop.orderpad.station.PrinterState
 import com.madrestacoshop.orderpad.station.StationState
 import com.madrestacoshop.orderpad.ui.theme.Brand
 
@@ -86,7 +86,11 @@ private const val WIDE_DP = 720
 @Composable
 fun OrderScreen(vm: OrderViewModel) {
     val state by vm.station.state.collectAsStateWithLifecycle()
-    val printer by vm.station.printer.state.collectAsStateWithLifecycle()
+    val printer = state.printer
+    if (!state.loading && !state.paired) {
+        PairScreen(state, vm)
+        return
+    }
 
     // A drawer or confirmation can't outlive the draft it belongs to.
     LaunchedEffect(state.draftId) {
@@ -111,7 +115,7 @@ fun OrderScreen(vm: OrderViewModel) {
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                     ),
             ) {
-                VariantBanner(vm.station.printer.kind)
+                VariantBanner(printer.kind)
                 if (!cramped) TallyBar(state, vm)
                 state.notice?.let {
                     NoticeBar(it, state, vm, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
@@ -125,6 +129,7 @@ fun OrderScreen(vm: OrderViewModel) {
                         ) {
                             StorageNotice(state, vm)
                             PrinterNotice(printer, vm)
+                            UnansweredReprint(state, vm)
                             MainCard(state, vm)
                             OrderTools(state, printer, vm)
                         }
@@ -153,6 +158,7 @@ fun OrderScreen(vm: OrderViewModel) {
                     ) {
                         StorageNotice(state, vm)
                         PrinterNotice(printer, vm)
+                        UnansweredReprint(state, vm)
                         MainCard(state, vm)
                         OrderList(state, vm, Modifier.testTag("order-list"))
                         NameField(state, vm)
@@ -176,9 +182,10 @@ fun OrderScreen(vm: OrderViewModel) {
 private fun MainCard(state: StationState, vm: OrderViewModel) {
     when {
         state.loading -> SectionCard { Heading("Loading your order…") }
-        state.busy && state.lockedTicketId != null -> SendingCard(state)
+        state.busy && state.sending != null && (state.awaiting || state.lockedTicket != null) -> SendingCard(state)
+        state.awaiting -> WaitingPanel(state, vm)
         state.unresolved != null -> RecoveryPanel(state, vm)
-        state.lockedTicketId != null -> SavedOrderPanel(state, vm)
+        state.lockedTicket != null -> SavedOrderPanel(state, vm)
         else -> BuilderCard(state, vm)
     }
 }
@@ -209,7 +216,7 @@ private fun Header(state: StationState, printer: PrinterState, vm: OrderViewMode
         PrinterChip(printer) { vm.station.checkPrinter() }
         IconButton(
             onClick = { vm.reprint() },
-            enabled = state.lastTicket != null && !state.busy && state.unresolved == null,
+            enabled = state.lastTicket != null && !state.busy && state.unresolved == null && state.pending == null,
             modifier = Modifier.size(52.dp),
             colors = IconButtonDefaults.iconButtonColors(
                 contentColor = Brand.Page,
@@ -226,10 +233,8 @@ private fun shortStatus(printer: PrinterState): Pair<String, Boolean> {
     return when (printer.link) {
         PrinterLink.CHECKING -> "Checking printer" to true
         PrinterLink.NOT_CONNECTED -> "No printer" to false
-        PrinterLink.PERMISSION_NEEDED -> "Allow USB access" to false
-        PrinterLink.MULTIPLE -> "Too many printers" to false
-        PrinterLink.UNSUPPORTED -> "Unsupported printer" to false
         PrinterLink.UNAVAILABLE -> "Printer unavailable" to false
+        PrinterLink.UNREACHABLE -> "Can't reach station" to false
         PrinterLink.READY -> when {
             hardware?.coverOpen == true -> "Cover open" to false
             hardware?.paperOut == true -> "Out of paper" to false
@@ -264,16 +269,12 @@ private fun PrinterChip(printer: PrinterState, onClick: () -> Unit) {
     }
 }
 
-/** A build that doesn't print over USB says so on every screen. */
+/** A station that only pretends to print says so on every screen. */
 @Composable
-private fun VariantBanner(kind: PrinterKind) {
-    val text = when (kind) {
-        PrinterKind.USB -> return
-        PrinterKind.SIMULATED -> "SIMULATED PRINTER — nothing is printed"
-        PrinterKind.BRIDGE -> "EMULATOR BRIDGE — prints through your computer"
-    }
+private fun VariantBanner(kind: PrinterKind?) {
+    if (kind != PrinterKind.SIMULATED) return
     Text(
-        text,
+        "SIMULATED PRINTER — nothing is printed",
         Modifier.fillMaxWidth().background(Brand.Gold).padding(vertical = 4.dp, horizontal = 12.dp),
         color = Brand.Ink,
         style = MaterialTheme.typography.labelLarge,
@@ -418,14 +419,18 @@ private fun PrintControls(state: StationState, printer: PrinterState, vm: OrderV
             .heightIn(min = 52.dp)
             .toggleable(
                 value = state.customerCopy,
-                enabled = !state.loading && !state.busy,
+                enabled = !state.loading && !state.busy && !state.awaiting,
                 role = Role.Checkbox,
                 onValueChange = { vm.station.setCustomerCopy(it) },
             ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Checkbox(checked = state.customerCopy, onCheckedChange = null, enabled = !state.loading && !state.busy)
+        Checkbox(
+            checked = state.customerCopy,
+            onCheckedChange = null,
+            enabled = !state.loading && !state.busy && !state.awaiting,
+        )
         Column {
             Text("Customer copy", style = MaterialTheme.typography.titleMedium)
             if (!compact) {
@@ -448,7 +453,7 @@ private fun PrintControls(state: StationState, printer: PrinterState, vm: OrderV
             else -> "Print order · ${plural(tacos, "taco")}"
         },
         onClick = { vm.print() },
-        enabled = state.canEdit && tacos > 0 && state.storageProblem == null,
+        enabled = state.canEdit && tacos > 0 && state.storageProblem == null && state.pending == null,
         modifier = Modifier.fillMaxWidth().testTag("print-order"),
     )
 }
@@ -478,6 +483,11 @@ private fun Confirmations(vm: OrderViewModel) {
             "The next order will be #0001. Saved orders and Today's tally are kept.",
             "Reset numbers",
         )
+        Confirmation.SignOut -> Triple(
+            "Sign out of this station?",
+            "You'll need a new sign-in code to use this tablet again: print one on the router or from another signed-in tablet.",
+            "Sign out",
+        )
     }
     ConfirmDialog(
         title = title,
@@ -490,6 +500,7 @@ private fun Confirmations(vm: OrderViewModel) {
                 Confirmation.DiscardDraft, Confirmation.LeaveSavedOrder -> vm.newOrder()
                 Confirmation.ResetTally -> vm.station.resetTally()
                 Confirmation.ResetNumbers -> vm.station.resetNumbers()
+                Confirmation.SignOut -> vm.station.signOut()
             }
         },
         onDismiss = close,

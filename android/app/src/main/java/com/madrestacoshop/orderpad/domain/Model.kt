@@ -79,6 +79,7 @@ fun tacosByProtein(plates: List<Plate>): List<ProteinCount> {
     return counts.map { ProteinCount(it.key, it.value) }
 }
 
+@Serializable
 data class ProteinCount(val protein: String, val count: Int)
 
 /** The order being built. A new draft has one empty plate and no protein chosen. */
