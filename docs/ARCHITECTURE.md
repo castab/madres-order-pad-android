@@ -1,96 +1,152 @@
 # Architecture
 
-One `:app` module under `android/app/src/main/java/com/madrestacoshop/orderpad/`.
+Two programs. The **station** owns everything that must be true once: the
+database, order numbers, the menu, Today's tally, the ticket layout and the
+printer. The **tablet** owns the order being built, and nothing else that lasts.
 
-| Package | Holds | Depends on Android? |
-| --- | --- | --- |
-| `domain` | Menu, draft edits, limits, names, tally, the 04:00 business day | No |
-| `printing` | Ticket formatting, ESC/POS encoding, the send/confirm session | No (only `printing/usb/AndroidUsbPrinter`) |
-| `data` | Room tables and `OrderStore`, where every durable rule is a transaction | Yes |
-| `station` | `Station`, the one owner of the working draft and the print protocol | No UI |
-| `ui` | Compose screens that show `StationState` and call `Station` | Yes |
+## Station (`server/`)
 
-`Station` lives as long as the process, so rotating or recreating the screen
-never interrupts or repeats a print. Recomposition and Flow collection never send
-anything; only a button press does.
+| Package | Holds |
+| --- | --- |
+| `cmd/orderpadd` | The service, and the `access` and `backup` commands |
+| `internal/order` | Menu rules, limits, names, validation, tally, the 04:00 business day |
+| `internal/ticket` | Ticket and slip layout, paper lines, ESC/POS bytes |
+| `internal/printer` | The network printer and the simulated one |
+| `internal/store` | SQLite, where every durable rule is a transaction |
+| `internal/station` | The print protocol: one printer job at a time |
+| `internal/auth` | Codes, the station's certificate and check, rate limits |
+| `internal/api` | The HTTPS endpoints |
 
-## Printers
+It is one static binary with no C code (`modernc.org/sqlite`), so it is built for
+the router from Windows. The database uses write-ahead logging with
+`synchronous=FULL`, so a committed order is on storage before the first byte goes
+to the printer.
 
-The printer is picked at build time, so the tablet build cannot fall back to a
-fake one.
+The `access` and `backup` commands reach the running service through a Unix socket
+in its data directory, so only someone with a shell on the station can use them.
+The socket also stops a second station from using the same data.
 
-| Flavor | Printer | App ID |
-| --- | --- | --- |
-| `usb` | `AndroidUsbPrinter`, the tablet's USB port | `com.madrestacoshop.orderpad` |
-| `sim` | `SimulatedPrinter`, prints nothing | `...orderpad.sim` |
-| `bridge` | `BridgePrinter`, relays to `tools/print-bridge.ps1` | `...orderpad.bridge` |
+## Tablet (`android/`)
 
-`usb` and `bridge` both run `EscPosSession`, so the emulator bridge exercises the
-same protocol code as the tablet, over a different pipe. Only `bridge` has the
-internet permission.
+| Package | Holds |
+| --- | --- |
+| `domain` | Menu, draft edits, limits, names, tally (no Android) |
+| `station` | `Station`, the one owner of the draft and of the talk with the station; the HTTPS client, pinning, sign-in and the files on the tablet |
+| `printing` | Only the paper lines the station sends back for previews |
+| `ui` | Compose screens that show `StationState` and call `Station` |
 
-Epson's ePOS SDK is not used. It requires accepting Epson's license and
-downloading binaries that cannot be committed here, so the app speaks raw
-ESC/POS through Android's USB host API.
+`Station` lives as long as the process, so rotating or recreating the screen never
+interrupts or repeats a print. Only a button press sends a print.
 
-## Transaction boundaries
+On the tablet, in the app's private files:
 
-Printing is never done inside a database transaction. One press of **Print order**
-goes:
+| File | Holds |
+| --- | --- |
+| `draft.json` | The order being built, and the print request waiting for an answer |
+| `station-cache.json` | The last menu and state, so the order can be edited while disconnected |
+| `station-link.json` | The station's address and pinned key, and the token, encrypted with an Android Keystore key |
 
-1. **Before anything is saved:** check the ticket fits the length limits, then
-   check the printer (access, connection, cover, paper). A problem here leaves the
-   draft editable and uses no order number.
-2. **Transaction 1, `submit`:** verify the draft revision, take the next number,
-   write the immutable ticket (with its tally sequence), lock the draft and add a
-   *pending* attempt. All of it commits, or none of it.
-3. **Transaction 2, `claim`:** mark that attempt as claimed, once. Only the caller
-   that wins the claim may send.
-4. **Send**, outside any transaction, holding the printer lock.
-5. **Transaction 3, `finish`:** write the single terminal result. `accepted`
-   clears the draft locked to that ticket; `failed` and `unknown` leave it locked.
-   A second or late result changes nothing.
+Each is written beside and then renamed. A damaged draft is set aside, and the app
+says so.
 
-If step 5 cannot be saved, the app holds the result in memory, blocks further
-printing and offers **Retry saving**. Retrying never resends.
+## API
 
-On a new process, `recover` turns every attempt still pending into `unknown`
-before anything can be sent. Nothing is ever resent automatically.
+HTTPS under `/v1`. Every request except `health` and `pair` carries
+`Authorization: Bearer <token>`. Errors are
+`{"error":{"code","message"}}`: `invalid` (400), `unauthorized` (401), `bad_code`
+(403), `refused` (409), `limited` (429), `problem` (500).
 
-The database uses a rollback journal (`TRUNCATE`) rather than write-ahead logging,
-so a committed order is on storage before the first byte goes to the printer. The
-schema is exported to `app/schemas`; there is no destructive migration fallback.
-It is still version 1, so there is no migration to test yet. A schema change needs
-a migration and a test for it.
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /health` | Alive and version |
+| `POST /pair`, `POST /unpair` | Spend a code for a token; sign this tablet out |
+| `POST /codes` | Print new sign-in slips |
+| `GET /state` | Menu, next number, Today, this tablet's last order and attempts, printer |
+| `POST /orders` | Save, number and print once |
+| `POST /orders/resolve` | What became of a request that got no answer |
+| `POST /orders/{id}/reprint`, `POST /attempts/{id}/acknowledge` | Reprint; "I checked the output" |
+| `POST /preview`, `GET /orders/{id}/paper` | Paper lines for the screen |
+| `POST /printer/test` | Test slip |
+| `/menu/choices…`, `POST /tally/reset`, `POST /numbers/reset` | Menu edits and resets |
+| `POST /sim` | Printer faults, only with the simulated printer |
+
+## Never print twice
+
+One press of **Print order**:
+
+1. **Tablet:** writes the draft ID and attempt ID to `draft.json`. If that fails,
+   nothing is sent.
+2. **Station:** checks the ticket fits, then that the printer is ready. A problem
+   here uses no order number.
+3. **Transaction `submit`:** takes the next number, writes the immutable ticket and
+   a *pending* attempt.
+4. **Transaction `claim`:** marks that attempt claimed, once. Only the winner sends.
+5. **Send**, outside any transaction. A print that has started is finished even if
+   the tablet disconnects.
+6. **Transaction `finish`:** records `accepted`, `failed` or `unknown`, once.
+
+A repeated draft ID or attempt ID returns the stored result and sends nothing. When
+the station starts, any attempt still pending becomes `unknown`.
+
+When an answer is lost, the tablet locks the order and calls `resolve` with the
+attempt ID. If the station never received it, `resolve` **voids** that ID in the
+same transaction, so a copy of the request still travelling can never print later,
+and the draft is unlocked. Otherwise the tablet shows the stored result.
 
 ## What "Sent to printer" means
 
 | Situation | Result |
 | --- | --- |
-| All bytes transferred, then the printer answers `GS r 1` with paper present | `accepted` |
-| All bytes transferred, printer has no readable status | `accepted`, shown as "check the paper" |
-| Cover open, paper out or printer error before sending | refused or `failed`, nothing sent |
-| Any transfer fails, times out, or no confirmation arrives | `unknown` |
+| All bytes sent, then the printer answers `GS r 1` with paper present | `accepted` |
+| All bytes sent, printer has no readable status | `accepted`, shown as "check the paper" |
+| Not ready before sending, or the connection fails before any byte | refused or `failed`, nothing sent |
+| A send fails or times out, or no confirmation arrives | `unknown` |
 
 The printer answers `GS r 1` only after processing what came before it. That is
 good evidence, but it is not proof of what is on the paper.
+
+## Trust on a shared Wi-Fi
+
+- **The printer is fenced off.** Its port 9100 and settings page accept anyone, so
+  on the router it sits alone on the LAN port, with nothing forwarded to it.
+- **HTTPS, pinned.** The station makes its own key and certificate on first start.
+  The person types the station check from the slip (8 characters derived from the
+  key with 600,000 rounds of PBKDF2). The app reads the station's key, compares,
+  and only then sends the code. From then on it accepts that key and no other. The
+  certificate's dates are fixed far apart, because the router has no clock of its
+  own.
+- **Codes** are 10 characters, single use, good for an hour by the station's
+  uptime, at most 5 per request and 10 unused, and are forgotten on restart.
+- **Tokens** do not expire. The station stores only their hashes.
+- **Guessing** is limited to 5 failed sign-ins per address, and 100 in all, per 15
+  minutes. Requests are limited to 64 KiB and have timeouts.
+- The station listens on one address, by default the router's LAN address.
+
+Orders and attempts are recorded under the tablet that made them. Order numbers,
+the menu and Today are shared.
+
+## Time
+
+The router's clock cannot be trusted at an event with no internet. Order times and
+Today (which starts at 4:00 AM) come from the **tablet's** clock and time zone,
+sent with each request.
 
 ## Text on paper
 
 Code page WPC1252, so José, Muñoz and Peña print directly. A character the code
 page lacks loses its accent if that leaves a printable letter, and otherwise prints
 as `?`. Control and invisible characters are removed, so a name cannot send printer
-commands. The on-screen preview is built from the same data as the printed job.
+commands.
 
 ## Records and retention
 
-Orders, attempts, the menu and the draft stay in the app's private storage on the
-tablet. Nothing is deleted automatically, backed up to a cloud or written to logs.
-Uninstalling the app or clearing its data erases them.
+Orders, attempts and the menu stay in the station's database. Nothing is deleted
+automatically, sent to a cloud or written to logs. Customer names are in that
+database, on paper, and on the tablet in its draft and cached state.
 
 ## Brand assets
 
 The logo and launcher art are copied from the web reference (`static/logo-white.png`,
 `static/icon-maskable-512.png`). The font is the Latin subset of Jost from the
 `@fontsource/jost` package, converted from WOFF to TTF, under the SIL Open Font
-License ([licenses/Jost-OFL.txt](../licenses/Jost-OFL.txt)).
+License ([android/licenses/Jost-OFL.txt](../android/licenses/Jost-OFL.txt)).

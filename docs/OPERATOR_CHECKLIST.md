@@ -1,28 +1,31 @@
 # Operator checklist
 
-For the tablet at an event.
+For an event. The router runs the order station; the tablet takes orders.
 
 ## Before leaving
 
-- [ ] Tablet charged. Printer, its power supply, USB cable and OTG adapter packed.
+- [ ] Router and its power supply or power bank, printer and its power supply, and
+      an Ethernet cable packed.
 - [ ] Spare 80 mm paper rolls packed.
-- [ ] Tablet set to the correct date, time and time zone.
+- [ ] Tablet charged, and set to the correct date, time and time zone (tickets and
+      **Today** follow the tablet's clock).
 - [ ] Screen timeout set long enough for service (Settings > Display).
+- [ ] If the tablet has never signed in, or was signed out: a sign-in code.
 
 ## At the table
 
-1. Power the printer and load paper.
-2. Connect tablet > OTG adapter > USB cable > the printer's USB-B port.
-3. Open **Madres Order Pad**. Allow USB access if Android asks, and choose to
-   always allow it if offered.
-4. The chip at the top right should say **Printer ready**.
+1. Cable the printer to the router's **LAN** port. Load paper.
+2. Power the router, wait about a minute, then power the printer.
+3. Join the tablet to the router's Wi-Fi and stay on it, even though it says there
+   is no internet.
+4. Open **Madres Order Pad**. The chip at the top right should say **Printer ready**.
 5. Open **Order tools** > **Print test slip**. It says **TEST — DO NOT PREPARE**.
    Check that it printed and cut.
 6. If this is a new event: **Reset Today's tally** and, if you want to start at
    #0001 again, **Reset order numbers**. The two are separate.
 
-There must be no yellow bar under the header. A bar saying *SIMULATED PRINTER* or
-*EMULATOR BRIDGE* means the wrong app is open.
+A yellow **SIMULATED PRINTER** bar means the station is running without a real
+printer: nothing will print.
 
 ## Each order
 
@@ -36,17 +39,20 @@ There must be no yellow bar under the header. A bar saying *SIMULATED PRINTER* o
 
 | On screen | Do this |
 | --- | --- |
-| **No printer**, or "Allow USB access" | Check power and cable, then **Check printer**. Nothing was saved or sent. |
-| Cover open / out of paper | Fix it, then **Check printer**, then **Print order** again. |
+| **Can't reach station** | Check the tablet is on the router's Wi-Fi and the router has power. **Try again**. The order stays on the tablet. |
+| "The printer didn't answer…", or the printer isn't ready | Check the printer's power, cable, cover and paper. Then **Check printer**, then **Print order** again. |
+| **Waiting to hear from the station** | The order may have printed. Look at the paper. Leave the order; the tablet asks again, or tap **Ask again**. |
 | **"#NNNN is saved but was not printed"** | Fix the printer, then **Reprint saved order**. **New order** drops it from the screen; the tacos stay in Today. |
 | **"Outcome unknown"** | **Look at the printer first.** Tick **I checked the output**. If the ticket is missing or cut off, **Reprint**; if it is complete, choose **New order** or **Continue without reprinting**. |
 | Customer or cook lost a ticket | Printer icon at the top right reprints the last order, marked **REPRINT**. |
-| "Saving failed" / **Retry saving** | Tap **Retry saving**. It does not print again. |
+| "Saving needs attention" / **Retry saving** | The tablet couldn't save the order being built. Tap **Retry saving**. |
+| The sign-in screen | The station signed this tablet out. Sign in with a new code; the order is still there. |
 
-The app never prints anything by itself: not after reconnecting, restarting or
-rebooting.
+Nothing prints by itself: not after reconnecting, restarting or rebooting.
 
 ## After the event
 
 - Note the **Today** totals if you want them; they restart at 4:00 AM.
-- Do not uninstall the app or clear its storage unless you mean to erase the orders.
+- Orders are on the router. A factory reset erases them; back it up first if you
+  want to keep them (see the README).
+- Unplug the printer before the router, or leave both off.

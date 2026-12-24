@@ -1,22 +1,37 @@
-# Hardware test sheet: SM-P610 + TM-T88V
+# Hardware test sheet: SM-P610 + GL-MT3000 + TM-T88V
 
-**Nothing here has been run.** No check on this sheet may be marked from the
-emulator, the simulated printer or the bridge's dry run.
+**Nothing here has been run on this set of equipment.** No check may be marked from
+the emulator, the simulated printer, the container test or a station running on a
+computer.
 
 | | |
 | --- | --- |
 | Tester / date | |
 | Tablet Android version | |
-| APK installed (`usbRelease` or `usbDebug`) and version | |
+| APK installed and version | |
+| Router firmware (`cat /etc/glversion`) | |
+| Station version (`orderpad version`) | |
+| Printer DIP switch 2-1 (OFF as delivered) | |
 | Paper width (assumed 80 mm) | |
 
-## Connection
+## Router install
 
-- [ ] Plugging in the printer offers USB access (or to open the app), and allowing it shows **Printer ready**.
-- [ ] Denying access leaves the draft editable and uses no order number.
-- [ ] **Check printer** reports status (cover, paper), not "doesn't report status".
-- [ ] The tablet shows charging while the printer is connected, as in the owner's earlier test.
-- [ ] Airplane mode, cold boot: the app opens and prints.
+- [ ] `install.sh` finishes and prints the station check.
+- [ ] `printer-network.sh` shows its plan; `apply`, then reboot.
+- [ ] The tablet and a laptop still join the Wi-Fi and reach `192.168.8.1`.
+- [ ] The printer gets `192.168.192.168` (`ping` it from the router).
+- [ ] From a laptop on the Wi-Fi, `192.168.192.168` port 9100 and its settings page **cannot** be reached.
+- [ ] From the same laptop, `https://192.168.8.1:8443/v1/state` is refused without a sign-in.
+- [ ] From the internet side of the router (WAN), port 8443 cannot be reached.
+- [ ] Router powered off and on: the station is running again without anyone signing in to the router.
+- [ ] Router and printer powered on at the same moment: the printer is reachable.
+
+## Sign-in
+
+- [ ] `orderpad access mint` prints a slip with a code and station check.
+- [ ] A wrong station check is refused and the code still works afterwards.
+- [ ] The tablet signs in, and stays signed in after a reboot of both.
+- [ ] `orderpad access revoke` sends the tablet back to sign-in with its order intact.
 
 ## Paper
 
@@ -47,13 +62,14 @@ use whatever number is next and write it here: ______
 
 After each, confirm **nothing printed by itself**.
 
-- [ ] Cover open before printing: refused with the cover message, draft kept.
-- [ ] Out of paper before printing: refused with the paper message, draft kept.
-- [ ] Paper runs out between the pickup slip and the ticket: **Outcome unknown**.
-- [ ] Cable pulled during a long print: **Outcome unknown**, and it survives an app restart.
-- [ ] Unplug and replug: the printer is ready again without reinstalling or rebooting.
-- [ ] App force-closed during a print: **Outcome unknown** on reopening.
-- [ ] Tablet rebooted: draft, menu, numbers and tally are as they were; USB access still works or is re-offered.
+- [ ] Cover open before printing: refused, order kept, no number used. Closing the cover prints nothing.
+- [ ] Out of paper before printing: refused, order kept, no number used.
+- [ ] Paper runs out during a long print: **Outcome unknown** or a clear warning to check the paper.
+- [ ] Printer cable pulled during a long print: **Outcome unknown**.
+- [ ] Tablet's Wi-Fi turned off during a print: **Waiting to hear**, then the saved result.
+- [ ] Router unplugged during a print: the same, and **Outcome unknown** once it is back.
+- [ ] App force-closed during a print: the order comes back with the result.
+- [ ] Tablet rebooted with an order half built: the order is still there.
 
 ## Endurance
 
