@@ -374,7 +374,7 @@ func (s *Server) preview(_ http.ResponseWriter, r *http.Request, _ string) (any,
 }
 
 // resolve settles a print request whose reply was lost.
-func (s *Server) resolve(_ http.ResponseWriter, r *http.Request, deviceID string) (any, error) {
+func (s *Server) resolve(_ http.ResponseWriter, r *http.Request, _ string) (any, error) {
 	var in struct {
 		AttemptID string `json:"attemptId"`
 	}
@@ -387,7 +387,7 @@ func (s *Server) resolve(_ http.ResponseWriter, r *http.Request, deviceID string
 	if err := s.Station.Flush(); err != nil {
 		return nil, err
 	}
-	attempt, ticket, err := s.Store.Resolve(deviceID, in.AttemptID, time.Now())
+	attempt, ticket, err := s.Store.Resolve(in.AttemptID, time.Now())
 	if err != nil {
 		return nil, err
 	}

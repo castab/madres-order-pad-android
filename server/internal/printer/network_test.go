@@ -118,7 +118,7 @@ func TestNothingIsSentToABlockedPrinter(t *testing.T) {
 		"cover open": {status: [3]byte{0x1E, 0x16, 0x12}, code: CodeCoverOpen, message: "The printer cover is open. Nothing was sent."},
 		"paper out":  {status: [3]byte{0x1E, 0x32, 0x72}, code: CodePaperOut, message: "The printer is out of paper. Nothing was sent."},
 		"offline":    {status: [3]byte{0x1E, 0x12, 0x12}, code: CodePrinterError, message: "The printer is offline. Nothing was sent."},
-		"silent":     {silent: true, code: CodePrinterError, message: "The printer didn't answer the status check. Nothing was sent."},
+		"silent":     {silent: true, code: CodePrinterError, message: "The printer didn't answer. Check that its cover is closed and it has paper. Nothing was sent."},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := &fake{status: c.status, silent: c.silent}

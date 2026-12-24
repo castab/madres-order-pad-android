@@ -268,6 +268,12 @@ func TestAnUnknownOutcomeAndALostRequest(t *testing.T) {
 	if found.body["found"] != true {
 		t.Fatal(found.raw)
 	}
+	// Signed in again, the tablet is a new device and must still hear the truth.
+	r.pair()
+	again := r.want(200, "POST", "/v1/orders/resolve", map[string]string{"attemptId": "attempt-1"})
+	if again.body["found"] != true {
+		t.Fatal(again.raw)
+	}
 }
 
 func TestBadRequestsAreRefused(t *testing.T) {

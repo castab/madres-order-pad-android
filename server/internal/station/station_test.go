@@ -210,7 +210,7 @@ func TestARestartMakesAnUnfinishedAttemptUnknown(t *testing.T) {
 
 func TestResolvingALostRequestStopsItArrivingLater(t *testing.T) {
 	r := newRig(t)
-	attempt, _, err := r.store.Resolve(r.tablet, "attempt-1", noon)
+	attempt, _, err := r.store.Resolve("attempt-1", noon)
 	if attempt != nil || err != nil {
 		t.Fatal(attempt, err)
 	}
@@ -224,7 +224,7 @@ func TestResolvingALostRequestStopsItArrivingLater(t *testing.T) {
 	if printed := r.submit("draft-1", "attempt-2"); printed.Outcome.Status != printer.Accepted {
 		t.Fatalf("got %+v", printed)
 	}
-	attempt, ticket, err := r.store.Resolve(r.tablet, "attempt-2", noon)
+	attempt, ticket, err := r.store.Resolve("attempt-2", noon)
 	if err != nil || attempt == nil || ticket.Number != 1 {
 		t.Fatal(attempt, ticket, err)
 	}

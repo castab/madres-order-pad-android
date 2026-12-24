@@ -399,9 +399,17 @@ func attemptByID(tx *sql.Tx, deviceID, attemptID string) (*Attempt, *order.Ticke
 // Resolve answers a tablet that lost the reply to a print request. When the
 // station never saw the attempt, it is voided in the same transaction, so a
 // request still on its way can't print after the tablet was told it didn't.
-func (s *Store) Resolve(deviceID, attemptID string, now time.Time) (attempt *Attempt, t *order.Ticket, err error) {
+//
+// It looks past the device: a tablet that signed in again while waiting is a
+// new device, and must not be told an order it sent never arrived. The attempt
+// ID is random and known only to its sender.
+func (s *Store) Resolve(attemptID string, now time.Time) (attempt *Attempt, t *order.Ticket, err error) {
 	err = s.tx(func(tx *sql.Tx) error {
-		if attempt, t, err = attemptByID(tx, deviceID, attemptID); err != nil || attempt != nil {
+		if attempt, err = oneAttempt(tx, "WHERE id = ?", attemptID); err != nil {
+			return err
+		}
+		if attempt != nil {
+			t, err = oneTicket(tx, "WHERE id = ?", attempt.TicketID)
 			return err
 		}
 		_, err = tx.Exec("INSERT OR IGNORE INTO voided_attempt (id, voided_at) VALUES (?, ?)", attemptID, now.UnixMilli())

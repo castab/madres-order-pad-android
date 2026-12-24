@@ -53,7 +53,9 @@ func (n *Network) dial() (net.Conn, error) {
 
 const (
 	unreachable = "The station can't reach the printer."
-	silent      = "The printer didn't answer the status check."
+	// A TM-T88V with DIP switch 2-1 off (the factory setting) stops reading while
+	// its cover is open or its paper is out, so silence usually means one of those.
+	silent = "The printer didn't answer. Check that its cover is closed and it has paper."
 )
 
 // Check asks the printer for its status.
