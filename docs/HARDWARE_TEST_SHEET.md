@@ -11,7 +11,7 @@ computer.
 | APK installed and version | |
 | Router firmware (`cat /etc/glversion`) | |
 | Station version (`orderpad version`) | |
-| Printer DIP switch 2-1 (OFF as delivered) | |
+| Printer DIP switch 2-1 (must be ON; OFF as delivered) | |
 | Paper width (assumed 80 mm) | |
 
 ## Router install

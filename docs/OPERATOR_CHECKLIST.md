@@ -40,6 +40,7 @@ printer: nothing will print.
 | On screen | Do this |
 | --- | --- |
 | **Can't reach station** | Check the tablet is on the router's Wi-Fi and the router has power. **Try again**. The order stays on the tablet. |
+| **Cover open** or **Out of paper** | Fix it, **Check printer**, then **Print order** again. |
 | "The printer didn't answer…", or the printer isn't ready | Check the printer's power, cable, cover and paper. Then **Check printer**, then **Print order** again. |
 | **Waiting to hear from the station** | The order may have printed. Look at the paper. Leave the order; the tablet asks again, or tap **Ask again**. |
 | **"#NNNN is saved but was not printed"** | Fix the printer, then **Reprint saved order**. **New order** drops it from the screen; the tacos stay in Today. |
@@ -48,7 +49,9 @@ printer: nothing will print.
 | "Saving needs attention" / **Retry saving** | The tablet couldn't save the order being built. Tap **Retry saving**. |
 | The sign-in screen | The station signed this tablet out. Sign in with a new code; the order is still there. |
 
-Nothing prints by itself: not after reconnecting, restarting or rebooting.
+The tablet and station never send a print again by themselves. The printer can
+still finish one it was already given: if the cover is opened or the paper runs out
+**during** a print, the rest may come out once you fix it. Look before reprinting.
 
 ## After the event
 

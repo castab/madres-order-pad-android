@@ -43,6 +43,15 @@ Android versions are in [libs.versions.toml](android/gradle/libs.versions.toml):
 Gradle 9.7.1, Android Gradle Plugin 9.5.3, Kotlin 2.4.20, Compose BOM 2026.09.00,
 OkHttp 5.5.1; `minSdk` 29 (Android 10), `targetSdk` 36, `compileSdk` 37.
 
+## Set up the printer
+
+**Turn the TM-T88V's DIP switch 2-1 ON**, once, with the power off; the switches are
+under a cover on its base. As delivered (OFF) the printer says nothing over
+Ethernet while its cover is open or its paper is out, so the station can only report
+that it didn't answer. Epson's
+[technical reference](https://files.support.epson.com/pdf/pos/bulk/tm-t88v_trg_en_revf.pdf)
+describes the switch on pages 55, 60 and 62.
+
 ## Try it on this computer
 
 The same station that goes on the router runs on Windows.
@@ -254,7 +263,7 @@ Ethernet (2026-12-24):
 | `LiveStationTest`: emulator app against the station on the computer | Passed: sign-in, order, preview, menu edits, reprint, resets, sign-out |
 | By hand on the emulator | A wrong station check sends nothing; the draft survives a force-stop and an offline restart; a station killed mid-print and a tablet cut off mid-print both end with a question, never a resend |
 | Real printer | Test slip, sign-in slip, two-plate order with customer copy, and its reprint, checked on paper |
-| Real printer with its cover open | Refused without using an order number (see below) |
+| Real printer with its cover open, DIP switch 2-1 ON | The station says the cover is open and refuses an order and a test slip; no order number used |
 | Lint | 0 errors |
 | Router package in an ARM64 Alpine container, with stand-ins for `uci` and `procd` | Install, reinstall, pairing, an order to the simulated printer, backup, and the printer-network script's apply and undo |
 
@@ -270,13 +279,9 @@ Not verified:
 
 ## Known limits
 
-- **A printer with its cover open or out of paper does not answer over Ethernet**
-  as it was set here, so the station cannot say which it is: it reports that the
-  printer didn't answer and asks you to check both. Epson's
-  [technical reference](https://files.support.epson.com/pdf/pos/bulk/tm-t88v_trg_en_revf.pdf)
-  (pages 55, 60 and 62) describes DIP switch 2-1, under a cover on the base: OFF is
-  the factory setting, and ON should keep the printer answering. Change it only
-  with the power off. Not tried.
+- **A ticket interrupted by an open cover may finish printing later.** Epson's guide
+  says printing recovers by itself when the cover is closed. The station reports such
+  a print as unknown, so look at the paper before reprinting.
 - Every print needs the router. There is no offline queue.
 - A numbered order that was never printed still counts in **Today**.
 - There is no export of past orders, and no screen listing older ones; only the
