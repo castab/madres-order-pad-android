@@ -16,7 +16,7 @@ prices. The behavioral reference is
 
 ## Which APK
 
-All paths are under `app\build\outputs\apk\`.
+All paths are under `android\app\build\outputs\apk\`.
 
 | APK | Use it for | Printer | Banner in the app |
 | --- | --- | --- | --- |
@@ -39,11 +39,11 @@ the tablet app.
 
 Pinned versions: Gradle 9.7.1 (wrapper), Android Gradle Plugin 9.5.3, Kotlin
 2.4.20, Compose BOM 2026.09.00, Room 2.8.5. `minSdk` 29 (Android 10), `targetSdk`
-36, `compileSdk` 37. All versions are in [gradle/libs.versions.toml](gradle/libs.versions.toml).
+36, `compileSdk` 37. All versions are in [gradle/libs.versions.toml](android/gradle/libs.versions.toml).
 
 ## Build, test and lint
 
-Run these from the repository folder in PowerShell.
+Run these, and the commands further down, from the `android` folder in PowerShell.
 
 Clean build of every APK:
 
@@ -120,7 +120,7 @@ fail or break mid-send, to practice recovery.
 ## Print from the emulator on the real printer
 
 The emulator does not get the computer's USB devices. Instead the `bridge` app
-sends the same printer bytes to [tools/print-bridge.ps1](tools/print-bridge.ps1),
+sends the same printer bytes to [tools/print-bridge.ps1](android/tools/print-bridge.ps1),
 which passes them to the printer on your computer.
 
 **Once: give Windows a driver the script can use.** This changes a driver on your

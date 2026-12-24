@@ -1,0 +1,4980 @@
+{
+    "toppingNotes": [
+        {
+            "without": [],
+            "note": ""
+        },
+        {
+            "without": [
+                "CILANTRO"
+            ],
+            "note": "No cilantro"
+        },
+        {
+            "without": [
+                "CABBAGE"
+            ],
+            "note": "No cabbage"
+        },
+        {
+            "without": [
+                "CILANTRO",
+                "CABBAGE"
+            ],
+            "note": "No cilantro, no cabbage"
+        },
+        {
+            "without": [
+                "ONION"
+            ],
+            "note": "No onion"
+        },
+        {
+            "without": [
+                "CILANTRO",
+                "ONION"
+            ],
+            "note": "No cilantro, no onion"
+        },
+        {
+            "without": [
+                "CABBAGE",
+                "ONION"
+            ],
+            "note": "No cabbage, no onion"
+        },
+        {
+            "without": [
+                "CILANTRO",
+                "CABBAGE",
+                "ONION"
+            ],
+            "note": "Plain"
+        },
+        {
+            "without": [
+                "ONION",
+                "CILANTRO"
+            ],
+            "note": "No cilantro, no onion"
+        },
+        {
+            "without": [
+                "ONION",
+                "ONION"
+            ],
+            "note": "No onion, no onion"
+        }
+    ],
+    "names": [
+        {
+            "in": "",
+            "clean": "",
+            "typed": "",
+            "submitted": null
+        },
+        {
+            "in": "   ",
+            "clean": "   ",
+            "typed": "   ",
+            "submitted": null
+        },
+        {
+            "in": "maria",
+            "clean": "maria",
+            "typed": "Maria",
+            "submitted": "Maria"
+        },
+        {
+            "in": "  ana  ",
+            "clean": "  ana  ",
+            "typed": "  ana  ",
+            "submitted": "Ana"
+        },
+        {
+            "in": "élan",
+            "clean": "élan",
+            "typed": "Élan",
+            "submitted": "Élan"
+        },
+        {
+            "in": "ǆ",
+            "clean": "ǆ",
+            "typed": "Ǆ",
+            "submitted": "Ǆ"
+        },
+        {
+            "in": "ß sharp",
+            "clean": "ß sharp",
+            "typed": "ß sharp",
+            "submitted": "ß sharp"
+        },
+        {
+            "in": "a\u0000b\u001bc",
+            "clean": "abc",
+            "typed": "Abc",
+            "submitted": "Abc"
+        },
+        {
+            "in": "x y",
+            "clean": "xy",
+            "typed": "Xy",
+            "submitted": "Xy"
+        },
+        {
+            "in": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+            "clean": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+            "typed": "Éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+            "submitted": "Éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+        },
+        {
+            "in": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+            "clean": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+            "typed": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+            "submitted": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+        },
+        {
+            "in": " bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "clean": " bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "typed": " bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "submitted": "Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+            "in": "\tjo\n",
+            "clean": "jo",
+            "typed": "Jo",
+            "submitted": "Jo"
+        },
+        {
+            "in": " nbsp ",
+            "clean": " nbsp ",
+            "typed": " nbsp ",
+            "submitted": "Nbsp"
+        },
+        {
+            "in": "ﬁrst",
+            "clean": "ﬁrst",
+            "typed": "ﬁrst",
+            "submitted": "ﬁrst"
+        }
+    ],
+    "choiceNames": [
+        {
+            "in": "Asada",
+            "out": "Asada"
+        },
+        {
+            "in": "  Lengua  ",
+            "out": "Lengua"
+        },
+        {
+            "in": "",
+            "error": "Names must be 1–40 printable characters."
+        },
+        {
+            "in": "   ",
+            "error": "Names must be 1–40 printable characters."
+        },
+        {
+            "in": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "out": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        {
+            "in": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "error": "Names must be 1–40 printable characters."
+        },
+        {
+            "in": "a\u0000b",
+            "error": "Names must be 1–40 printable characters."
+        },
+        {
+            "in": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+            "out": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+        },
+        {
+            "in": " ",
+            "error": "Names must be 1–40 printable characters."
+        }
+    ],
+    "menuSteps": [
+        {
+            "op": "add",
+            "category": "PROTEIN",
+            "id": "n1",
+            "name": "Lengua",
+            "offset": 0,
+            "menu": {
+                "proteins": [
+                    {
+                        "id": "p0",
+                        "category": "PROTEIN",
+                        "name": "Asada"
+                    },
+                    {
+                        "id": "p1",
+                        "category": "PROTEIN",
+                        "name": "Chicken"
+                    },
+                    {
+                        "id": "p2",
+                        "category": "PROTEIN",
+                        "name": "Chorizo"
+                    },
+                    {
+                        "id": "p3",
+                        "category": "PROTEIN",
+                        "name": "Adobada"
+                    },
+                    {
+                        "id": "n1",
+                        "category": "PROTEIN",
+                        "name": "Lengua"
+                    }
+                ],
+                "sides": [
+                    {
+                        "id": "s0",
+                        "category": "SIDE",
+                        "name": "Grilled onions"
+                    },
+                    {
+                        "id": "s1",
+                        "category": "SIDE",
+                        "name": "Grilled peppers"
+                    }
+                ]
+            }
+        },
+        {
+            "op": "add",
+            "category": "PROTEIN",
+            "id": "n2",
+            "name": "  asada ",
+            "offset": 0,
+            "error": "“asada” is already a protein. Nothing changed."
+        },
+        {
+            "op": "add",
+            "category": "SIDE",
+            "id": "n3",
+            "name": "Asada",
+            "offset": 0,
+            "menu": {
+                "proteins": [
+                    {
+                        "id": "p0",
+                        "category": "PROTEIN",
+                        "name": "Asada"
+                    },
+                    {
+                        "id": "p1",
+                        "category": "PROTEIN",
+                        "name": "Chicken"
+                    },
+                    {
+                        "id": "p2",
+                        "category": "PROTEIN",
+                        "name": "Chorizo"
+                    },
+                    {
+                        "id": "p3",
+                        "category": "PROTEIN",
+                        "name": "Adobada"
+                    },
+                    {
+                        "id": "n1",
+                        "category": "PROTEIN",
+                        "name": "Lengua"
+                    }
+                ],
+                "sides": [
+                    {
+                        "id": "s0",
+                        "category": "SIDE",
+                        "name": "Grilled onions"
+                    },
+                    {
+                        "id": "s1",
+                        "category": "SIDE",
+                        "name": "Grilled peppers"
+                    },
+                    {
+                        "id": "n3",
+                        "category": "SIDE",
+                        "name": "Asada"
+                    }
+                ]
+            }
+        },
+        {
+            "op": "add",
+            "category": "SIDE",
+            "id": "n4",
+            "name": "",
+            "offset": 0,
+            "error": "Names must be 1–40 printable characters."
+        },
+        {
+            "op": "rename",
+            "id": "p1",
+            "name": "CHORIZO",
+            "offset": 0,
+            "error": "“CHORIZO” is already a protein. Nothing changed."
+        },
+        {
+            "op": "rename",
+            "id": "p1",
+            "name": "chicken",
+            "offset": 0,
+            "menu": {
+                "proteins": [
+                    {
+                        "id": "p0",
+                        "category": "PROTEIN",
+                        "name": "Asada"
+                    },
+                    {
+                        "id": "p1",
+                        "category": "PROTEIN",
+                        "name": "chicken"
+                    },
+                    {
+                        "id": "p2",
+                        "category": "PROTEIN",
+                        "name": "Chorizo"
+                    },
+                    {
+                        "id": "p3",
+                        "category": "PROTEIN",
+                        "name": "Adobada"
+                    },
+                    {
+                        "id": "n1",
+                        "category": "PROTEIN",
+                        "name": "Lengua"
+                    }
+                ],
+                "sides": [
+                    {
+                        "id": "s0",
+                        "category": "SIDE",
+                        "name": "Grilled onions"
+                    },
+                    {
+                        "id": "s1",
+                        "category": "SIDE",
+                        "name": "Grilled peppers"
+                    },
+                    {
+                        "id": "n3",
+                        "category": "SIDE",
+                        "name": "Asada"
+                    }
+                ]
+            }
+        },
+        {
+            "op": "rename",
+            "id": "p1",
+            "name": "Pollo",
+            "offset": 0,
+            "menu": {
+                "proteins": [
+                    {
+                        "id": "p0",
+                        "category": "PROTEIN",
+                        "name": "Asada"
+                    },
+                    {
+                        "id": "p1",
+                        "category": "PROTEIN",
+                        "name": "Pollo"
+                    },
+                    {
+                        "id": "p2",
+                        "category": "PROTEIN",
+                        "name": "Chorizo"
+                    },
+                    {
+                        "id": "p3",
+                        "category": "PROTEIN",
+                        "name": "Adobada"
+                    },
+                    {
+                        "id": "n1",
+                        "category": "PROTEIN",
+                        "name": "Lengua"
+                    }
+                ],
+                "sides": [
+                    {
+                        "id": "s0",
+                        "category": "SIDE",
+                        "name": "Grilled onions"
+                    },
+                    {
+                        "id": "s1",
+                        "category": "SIDE",
+                        "name": "Grilled peppers"
+                    },
+                    {
+                        "id": "n3",
+                        "category": "SIDE",
+                        "name": "Asada"
+                    }
+                ]
+            }
+        },
+        {
+            "op": "rename",
+            "id": "missing",
+            "name": "x",
+            "offset": 0,
+            "error": "That choice is no longer on the menu. Nothing changed."
+        },
+        {
+            "op": "move",
+            "id": "p0",
+            "offset": -1,
+            "error": "“Asada” is already first. Nothing changed."
+        },
+        {
+            "op": "move",
+            "id": "p0",
+            "offset": 1,
+            "menu": {
+                "proteins": [
+                    {
+                        "id": "p1",
+                        "category": "PROTEIN",
+                        "name": "Pollo"
+                    },
+                    {
+                        "id": "p0",
+                        "category": "PROTEIN",
+                        "name": "Asada"
+                    },
+                    {
+                        "id": "p2",
+                        "category": "PROTEIN",
+                        "name": "Chorizo"
+                    },
+                    {
+                        "id": "p3",
+                        "category": "PROTEIN",
+                        "name": "Adobada"
+                    },
+                    {
+                        "id": "n1",
+                        "category": "PROTEIN",
+                        "name": "Lengua"
+                    }
+                ],
+                "sides": [
+                    {
+                        "id": "s0",
+                        "category": "SIDE",
+                        "name": "Grilled onions"
+                    },
+                    {
+                        "id": "s1",
+                        "category": "SIDE",
+                        "name": "Grilled peppers"
+                    },
+                    {
+                        "id": "n3",
+                        "category": "SIDE",
+                        "name": "Asada"
+                    }
+                ]
+            }
+        },
+        {
+            "op": "move",
+            "id": "s1",
+            "offset": -1,
+            "menu": {
+                "proteins": [
+                    {
+                        "id": "p1",
+                        "category": "PROTEIN",
+                        "name": "Pollo"
+                    },
+                    {
+                        "id": "p0",
+                        "category": "PROTEIN",
+                        "name": "Asada"
+                    },
+                    {
+                        "id": "p2",
+                        "category": "PROTEIN",
+                        "name": "Chorizo"
+                    },
+                    {
+                        "id": "p3",
+                        "category": "PROTEIN",
+                        "name": "Adobada"
+                    },
+                    {
+                        "id": "n1",
+                        "category": "PROTEIN",
+                        "name": "Lengua"
+                    }
+                ],
+                "sides": [
+                    {
+                        "id": "s1",
+                        "category": "SIDE",
+                        "name": "Grilled peppers"
+                    },
+                    {
+                        "id": "s0",
+                        "category": "SIDE",
+                        "name": "Grilled onions"
+                    },
+                    {
+                        "id": "n3",
+                        "category": "SIDE",
+                        "name": "Asada"
+                    }
+                ]
+            }
+        },
+        {
+            "op": "move",
+            "id": "n3",
+            "offset": 1,
+            "error": "“Asada” is already last. Nothing changed."
+        },
+        {
+            "op": "remove",
+            "id": "s0",
+            "offset": 0,
+            "menu": {
+                "proteins": [
+                    {
+                        "id": "p1",
+                        "category": "PROTEIN",
+                        "name": "Pollo"
+                    },
+                    {
+                        "id": "p0",
+                        "category": "PROTEIN",
+                        "name": "Asada"
+                    },
+                    {
+                        "id": "p2",
+                        "category": "PROTEIN",
+                        "name": "Chorizo"
+                    },
+                    {
+                        "id": "p3",
+                        "category": "PROTEIN",
+                        "name": "Adobada"
+                    },
+                    {
+                        "id": "n1",
+                        "category": "PROTEIN",
+                        "name": "Lengua"
+                    }
+                ],
+                "sides": [
+                    {
+                        "id": "s1",
+                        "category": "SIDE",
+                        "name": "Grilled peppers"
+                    },
+                    {
+                        "id": "n3",
+                        "category": "SIDE",
+                        "name": "Asada"
+                    }
+                ]
+            }
+        },
+        {
+            "op": "remove",
+            "id": "missing",
+            "offset": 0,
+            "error": "That choice is no longer on the menu. Nothing changed."
+        },
+        {
+            "op": "remove",
+            "id": "p0",
+            "offset": 0,
+            "menu": {
+                "proteins": [
+                    {
+                        "id": "p1",
+                        "category": "PROTEIN",
+                        "name": "Pollo"
+                    },
+                    {
+                        "id": "p2",
+                        "category": "PROTEIN",
+                        "name": "Chorizo"
+                    },
+                    {
+                        "id": "p3",
+                        "category": "PROTEIN",
+                        "name": "Adobada"
+                    },
+                    {
+                        "id": "n1",
+                        "category": "PROTEIN",
+                        "name": "Lengua"
+                    }
+                ],
+                "sides": [
+                    {
+                        "id": "s1",
+                        "category": "SIDE",
+                        "name": "Grilled peppers"
+                    },
+                    {
+                        "id": "n3",
+                        "category": "SIDE",
+                        "name": "Asada"
+                    }
+                ]
+            }
+        },
+        {
+            "op": "remove",
+            "id": "p1",
+            "offset": 0,
+            "menu": {
+                "proteins": [
+                    {
+                        "id": "p2",
+                        "category": "PROTEIN",
+                        "name": "Chorizo"
+                    },
+                    {
+                        "id": "p3",
+                        "category": "PROTEIN",
+                        "name": "Adobada"
+                    },
+                    {
+                        "id": "n1",
+                        "category": "PROTEIN",
+                        "name": "Lengua"
+                    }
+                ],
+                "sides": [
+                    {
+                        "id": "s1",
+                        "category": "SIDE",
+                        "name": "Grilled peppers"
+                    },
+                    {
+                        "id": "n3",
+                        "category": "SIDE",
+                        "name": "Asada"
+                    }
+                ]
+            }
+        },
+        {
+            "op": "remove",
+            "id": "p2",
+            "offset": 0,
+            "menu": {
+                "proteins": [
+                    {
+                        "id": "p3",
+                        "category": "PROTEIN",
+                        "name": "Adobada"
+                    },
+                    {
+                        "id": "n1",
+                        "category": "PROTEIN",
+                        "name": "Lengua"
+                    }
+                ],
+                "sides": [
+                    {
+                        "id": "s1",
+                        "category": "SIDE",
+                        "name": "Grilled peppers"
+                    },
+                    {
+                        "id": "n3",
+                        "category": "SIDE",
+                        "name": "Asada"
+                    }
+                ]
+            }
+        },
+        {
+            "op": "remove",
+            "id": "p3",
+            "offset": 0,
+            "menu": {
+                "proteins": [
+                    {
+                        "id": "n1",
+                        "category": "PROTEIN",
+                        "name": "Lengua"
+                    }
+                ],
+                "sides": [
+                    {
+                        "id": "s1",
+                        "category": "SIDE",
+                        "name": "Grilled peppers"
+                    },
+                    {
+                        "id": "n3",
+                        "category": "SIDE",
+                        "name": "Asada"
+                    }
+                ]
+            }
+        },
+        {
+            "op": "remove",
+            "id": "n1",
+            "offset": 0,
+            "error": "Keep at least one protein so orders can be built. Nothing changed."
+        }
+    ],
+    "seedMenu": {
+        "proteins": [
+            {
+                "id": "p0",
+                "category": "PROTEIN",
+                "name": "Asada"
+            },
+            {
+                "id": "p1",
+                "category": "PROTEIN",
+                "name": "Chicken"
+            },
+            {
+                "id": "p2",
+                "category": "PROTEIN",
+                "name": "Chorizo"
+            },
+            {
+                "id": "p3",
+                "category": "PROTEIN",
+                "name": "Adobada"
+            }
+        ],
+        "sides": [
+            {
+                "id": "s0",
+                "category": "SIDE",
+                "name": "Grilled onions"
+            },
+            {
+                "id": "s1",
+                "category": "SIDE",
+                "name": "Grilled peppers"
+            }
+        ]
+    },
+    "plates": [
+        {
+            "name": "sorted by menu",
+            "plates": [
+                {
+                    "lines": [
+                        {
+                            "protein": "Chorizo",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Asada",
+                            "quantity": 2,
+                            "without": [
+                                "ONION"
+                            ]
+                        },
+                        {
+                            "protein": "Retired B",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Retired A",
+                            "quantity": 1,
+                            "without": [
+                                "ONION"
+                            ]
+                        },
+                        {
+                            "protein": "Retired B",
+                            "quantity": 1,
+                            "without": [
+                                "CILANTRO"
+                            ]
+                        },
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": [
+                                "CILANTRO"
+                            ]
+                        }
+                    ],
+                    "sides": [
+                        "Old side",
+                        "Grilled peppers",
+                        "Grilled onions"
+                    ],
+                    "id": 7
+                },
+                {
+                    "lines": [],
+                    "sides": [],
+                    "id": 8
+                }
+            ],
+            "ordered": [
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": [
+                                "CILANTRO"
+                            ]
+                        },
+                        {
+                            "protein": "Asada",
+                            "quantity": 2,
+                            "without": [
+                                "ONION"
+                            ]
+                        },
+                        {
+                            "protein": "Chorizo",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Retired B",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Retired B",
+                            "quantity": 1,
+                            "without": [
+                                "CILANTRO"
+                            ]
+                        },
+                        {
+                            "protein": "Retired A",
+                            "quantity": 1,
+                            "without": [
+                                "ONION"
+                            ]
+                        }
+                    ],
+                    "sides": [
+                        "Grilled onions",
+                        "Grilled peppers",
+                        "Old side"
+                    ],
+                    "id": 7
+                },
+                {
+                    "lines": [],
+                    "sides": [],
+                    "id": 8
+                }
+            ],
+            "printable": [
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": [
+                                "CILANTRO"
+                            ]
+                        },
+                        {
+                            "protein": "Asada",
+                            "quantity": 2,
+                            "without": [
+                                "ONION"
+                            ]
+                        },
+                        {
+                            "protein": "Chorizo",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Retired B",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Retired B",
+                            "quantity": 1,
+                            "without": [
+                                "CILANTRO"
+                            ]
+                        },
+                        {
+                            "protein": "Retired A",
+                            "quantity": 1,
+                            "without": [
+                                "ONION"
+                            ]
+                        }
+                    ],
+                    "sides": [
+                        "Grilled onions",
+                        "Grilled peppers",
+                        "Old side"
+                    ],
+                    "id": 0
+                }
+            ]
+        },
+        {
+            "name": "nothing",
+            "plates": [
+                {
+                    "lines": [],
+                    "sides": [],
+                    "id": 1
+                }
+            ],
+            "ordered": [
+                {
+                    "lines": [],
+                    "sides": [],
+                    "id": 1
+                }
+            ],
+            "error": "Tap a protein to start your order."
+        },
+        {
+            "name": "too many of a line",
+            "plates": [
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 51,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                }
+            ],
+            "ordered": [
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 51,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                }
+            ],
+            "error": "Taco quantities must be from 1 to 50."
+        },
+        {
+            "name": "zero of a line",
+            "plates": [
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 0,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                }
+            ],
+            "ordered": [
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 0,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                }
+            ],
+            "error": "Taco quantities must be from 1 to 50."
+        },
+        {
+            "name": "duplicate line",
+            "plates": [
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                }
+            ],
+            "ordered": [
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                }
+            ],
+            "error": "A plate lists the same taco twice."
+        },
+        {
+            "name": "too many tacos",
+            "plates": [
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 40,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 40,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 40,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                }
+            ],
+            "ordered": [
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 40,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 40,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 40,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                }
+            ],
+            "error": "An order can contain at most 100 tacos."
+        },
+        {
+            "name": "too many lines",
+            "plates": [
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                }
+            ],
+            "ordered": [
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        },
+                        {
+                            "protein": "Chicken",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                }
+            ],
+            "error": "An order can contain at most 30 taco lines."
+        },
+        {
+            "name": "too many plates",
+            "plates": [
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                }
+            ],
+            "ordered": [
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                },
+                {
+                    "lines": [
+                        {
+                            "protein": "Asada",
+                            "quantity": 1,
+                            "without": []
+                        }
+                    ],
+                    "sides": [],
+                    "id": 0
+                }
+            ],
+            "error": "An order can contain at most 20 plates."
+        }
+    ],
+    "businessDays": [
+        {
+            "zone": "America/Chicago",
+            "now": 1798131600000,
+            "start": 1798106400000,
+            "offsetSeconds": -21600
+        },
+        {
+            "zone": "America/Chicago",
+            "now": 1798106399000,
+            "start": 1798020000000,
+            "offsetSeconds": -21600
+        },
+        {
+            "zone": "America/Chicago",
+            "now": 1798106400000,
+            "start": 1798106400000,
+            "offsetSeconds": -21600
+        },
+        {
+            "zone": "America/Chicago",
+            "now": 1805043600000,
+            "start": 1805014800000,
+            "offsetSeconds": -18000
+        },
+        {
+            "zone": "America/Chicago",
+            "now": 1805013000000,
+            "start": 1804932000000,
+            "offsetSeconds": -18000
+        },
+        {
+            "zone": "America/Chicago",
+            "now": 1793521800000,
+            "start": 1793437200000,
+            "offsetSeconds": -21600
+        },
+        {
+            "zone": "America/Santiago",
+            "now": 1806854400000,
+            "start": 1806825600000,
+            "offsetSeconds": -14400
+        },
+        {
+            "zone": "Asia/Kolkata",
+            "now": 1798742400000,
+            "start": 1798669800000,
+            "offsetSeconds": 19800
+        },
+        {
+            "zone": "UTC",
+            "now": 1798776000000,
+            "start": 1798776000000,
+            "offsetSeconds": 0
+        }
+    ],
+    "tallies": [
+        {
+            "tickets": [
+                {
+                    "schema": 1,
+                    "id": "6f1d2c3b-0000-4000-8000-000000000043",
+                    "number": 43,
+                    "createdAtMillis": 1797805500000,
+                    "zoneId": "America/Chicago",
+                    "utcOffsetSeconds": -21600,
+                    "customerName": "José",
+                    "plates": [
+                        {
+                            "lines": [
+                                {
+                                    "protein": "Asada",
+                                    "quantity": 2,
+                                    "without": []
+                                },
+                                {
+                                    "protein": "Asada",
+                                    "quantity": 1,
+                                    "without": [
+                                        "ONION"
+                                    ]
+                                }
+                            ],
+                            "sides": [
+                                "Grilled onions"
+                            ],
+                            "id": 0
+                        },
+                        {
+                            "lines": [
+                                {
+                                    "protein": "Chicken",
+                                    "quantity": 2,
+                                    "without": [
+                                        "CILANTRO",
+                                        "CABBAGE",
+                                        "ONION"
+                                    ]
+                                }
+                            ],
+                            "sides": [],
+                            "id": 0
+                        }
+                    ]
+                },
+                {
+                    "schema": 1,
+                    "id": "6f1d2c3b-0000-4000-8000-000000000043",
+                    "number": 43,
+                    "createdAtMillis": 1797805500000,
+                    "zoneId": "America/Chicago",
+                    "utcOffsetSeconds": -21600,
+                    "customerName": "José",
+                    "plates": [
+                        {
+                            "lines": [
+                                {
+                                    "protein": "Chicken",
+                                    "quantity": 1,
+                                    "without": []
+                                },
+                                {
+                                    "protein": "Adobada",
+                                    "quantity": 4,
+                                    "without": []
+                                }
+                            ],
+                            "sides": [],
+                            "id": 0
+                        }
+                    ]
+                }
+            ],
+            "tacos": 10,
+            "byProtein": [
+                {
+                    "protein": "Adobada",
+                    "count": 4
+                },
+                {
+                    "protein": "Asada",
+                    "count": 3
+                },
+                {
+                    "protein": "Chicken",
+                    "count": 3
+                }
+            ]
+        }
+    ],
+    "statuses": [
+        {
+            "bytes": [
+                18,
+                18,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": null
+            }
+        },
+        {
+            "bytes": [
+                18,
+                18,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": null
+            }
+        },
+        {
+            "bytes": [
+                18,
+                18,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                18,
+                18,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                18,
+                22,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                18,
+                22,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                18,
+                22,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                18,
+                22,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                18,
+                50,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                18,
+                50,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                18,
+                50,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                18,
+                50,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                18,
+                82,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": true,
+                "blocker": "The printer reports an error. Turn it off and on, then check it."
+            }
+        },
+        {
+            "bytes": [
+                18,
+                82,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": true,
+                "blocker": "The printer reports an error. Turn it off and on, then check it."
+            }
+        },
+        {
+            "bytes": [
+                18,
+                82,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": true,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                18,
+                82,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": true,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                22,
+                18,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": null
+            }
+        },
+        {
+            "bytes": [
+                22,
+                18,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": null
+            }
+        },
+        {
+            "bytes": [
+                22,
+                18,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                22,
+                18,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                22,
+                22,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                22,
+                22,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                22,
+                22,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                22,
+                22,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                22,
+                50,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                22,
+                50,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                22,
+                50,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                22,
+                50,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                22,
+                82,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": true,
+                "blocker": "The printer reports an error. Turn it off and on, then check it."
+            }
+        },
+        {
+            "bytes": [
+                22,
+                82,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": true,
+                "blocker": "The printer reports an error. Turn it off and on, then check it."
+            }
+        },
+        {
+            "bytes": [
+                22,
+                82,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": true,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                22,
+                82,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": true,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                26,
+                18,
+                18
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is offline."
+            }
+        },
+        {
+            "bytes": [
+                26,
+                18,
+                30
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is offline."
+            }
+        },
+        {
+            "bytes": [
+                26,
+                18,
+                114
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                26,
+                18,
+                126
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                26,
+                22,
+                18
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": true,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                26,
+                22,
+                30
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": true,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                26,
+                22,
+                114
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": true,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                26,
+                22,
+                126
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": true,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                26,
+                50,
+                18
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                26,
+                50,
+                30
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                26,
+                50,
+                114
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                26,
+                50,
+                126
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                26,
+                82,
+                18
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": true,
+                "blocker": "The printer reports an error. Turn it off and on, then check it."
+            }
+        },
+        {
+            "bytes": [
+                26,
+                82,
+                30
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": true,
+                "blocker": "The printer reports an error. Turn it off and on, then check it."
+            }
+        },
+        {
+            "bytes": [
+                26,
+                82,
+                114
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": true,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                26,
+                82,
+                126
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": true,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                50,
+                18,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": null
+            }
+        },
+        {
+            "bytes": [
+                50,
+                18,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": null
+            }
+        },
+        {
+            "bytes": [
+                50,
+                18,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                50,
+                18,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                50,
+                22,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                50,
+                22,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                50,
+                22,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                50,
+                22,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                50,
+                50,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                50,
+                50,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                50,
+                50,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                50,
+                50,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                50,
+                82,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": true,
+                "blocker": "The printer reports an error. Turn it off and on, then check it."
+            }
+        },
+        {
+            "bytes": [
+                50,
+                82,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": true,
+                "blocker": "The printer reports an error. Turn it off and on, then check it."
+            }
+        },
+        {
+            "bytes": [
+                50,
+                82,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": true,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                50,
+                82,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": true,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                82,
+                18,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": null
+            }
+        },
+        {
+            "bytes": [
+                82,
+                18,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": null
+            }
+        },
+        {
+            "bytes": [
+                82,
+                18,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                82,
+                18,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                82,
+                22,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                82,
+                22,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                82,
+                22,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                82,
+                22,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                82,
+                50,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                82,
+                50,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                82,
+                50,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                82,
+                50,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                82,
+                82,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": true,
+                "blocker": "The printer reports an error. Turn it off and on, then check it."
+            }
+        },
+        {
+            "bytes": [
+                82,
+                82,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": true,
+                "blocker": "The printer reports an error. Turn it off and on, then check it."
+            }
+        },
+        {
+            "bytes": [
+                82,
+                82,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": true,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                82,
+                82,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": true,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                114,
+                18,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": null
+            }
+        },
+        {
+            "bytes": [
+                114,
+                18,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": null
+            }
+        },
+        {
+            "bytes": [
+                114,
+                18,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                114,
+                18,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                114,
+                22,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                114,
+                22,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                114,
+                22,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                114,
+                22,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": true,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                114,
+                50,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                114,
+                50,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                114,
+                50,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                114,
+                50,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                114,
+                82,
+                18
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": true,
+                "blocker": "The printer reports an error. Turn it off and on, then check it."
+            }
+        },
+        {
+            "bytes": [
+                114,
+                82,
+                30
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": true,
+                "blocker": "The printer reports an error. Turn it off and on, then check it."
+            }
+        },
+        {
+            "bytes": [
+                114,
+                82,
+                114
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": true,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                114,
+                82,
+                126
+            ],
+            "status": {
+                "online": true,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": true,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                126,
+                18,
+                18
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is offline."
+            }
+        },
+        {
+            "bytes": [
+                126,
+                18,
+                30
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is offline."
+            }
+        },
+        {
+            "bytes": [
+                126,
+                18,
+                114
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                126,
+                18,
+                126
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                126,
+                22,
+                18
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": true,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                126,
+                22,
+                30
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": true,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                126,
+                22,
+                114
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": true,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                126,
+                22,
+                126
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": true,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                126,
+                50,
+                18
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                126,
+                50,
+                30
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                126,
+                50,
+                114
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                126,
+                50,
+                126
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                126,
+                82,
+                18
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": true,
+                "blocker": "The printer reports an error. Turn it off and on, then check it."
+            }
+        },
+        {
+            "bytes": [
+                126,
+                82,
+                30
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": true,
+                "blocker": "The printer reports an error. Turn it off and on, then check it."
+            }
+        },
+        {
+            "bytes": [
+                126,
+                82,
+                114
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": true,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                126,
+                82,
+                126
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": true,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                30,
+                18,
+                18
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is offline."
+            }
+        },
+        {
+            "bytes": [
+                30,
+                18,
+                30
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is offline."
+            }
+        },
+        {
+            "bytes": [
+                30,
+                18,
+                114
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                30,
+                18,
+                126
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                30,
+                22,
+                18
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": true,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                30,
+                22,
+                30
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": true,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                30,
+                22,
+                114
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": true,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                30,
+                22,
+                126
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": true,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer cover is open."
+            }
+        },
+        {
+            "bytes": [
+                30,
+                50,
+                18
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                30,
+                50,
+                30
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                30,
+                50,
+                114
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                30,
+                50,
+                126
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": false,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                30,
+                82,
+                18
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": false,
+                "error": true,
+                "blocker": "The printer reports an error. Turn it off and on, then check it."
+            }
+        },
+        {
+            "bytes": [
+                30,
+                82,
+                30
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": false,
+                "paperNearEnd": true,
+                "error": true,
+                "blocker": "The printer reports an error. Turn it off and on, then check it."
+            }
+        },
+        {
+            "bytes": [
+                30,
+                82,
+                114
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": false,
+                "error": true,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                30,
+                82,
+                126
+            ],
+            "status": {
+                "online": false,
+                "coverOpen": false,
+                "paperOut": true,
+                "paperNearEnd": true,
+                "error": true,
+                "blocker": "The printer is out of paper."
+            }
+        },
+        {
+            "bytes": [
+                0,
+                18,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                0,
+                18,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                0,
+                18,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                0,
+                18,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                0,
+                22,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                0,
+                22,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                0,
+                22,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                0,
+                22,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                0,
+                50,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                0,
+                50,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                0,
+                50,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                0,
+                50,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                0,
+                82,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                0,
+                82,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                0,
+                82,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                0,
+                82,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                255,
+                18,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                255,
+                18,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                255,
+                18,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                255,
+                18,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                255,
+                22,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                255,
+                22,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                255,
+                22,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                255,
+                22,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                255,
+                50,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                255,
+                50,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                255,
+                50,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                255,
+                50,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                255,
+                82,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                255,
+                82,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                255,
+                82,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                255,
+                82,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                16,
+                18,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                16,
+                18,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                16,
+                18,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                16,
+                18,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                16,
+                22,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                16,
+                22,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                16,
+                22,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                16,
+                22,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                16,
+                50,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                16,
+                50,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                16,
+                50,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                16,
+                50,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                16,
+                82,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                16,
+                82,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                16,
+                82,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                16,
+                82,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                2,
+                18,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                2,
+                18,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                2,
+                18,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                2,
+                18,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                2,
+                22,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                2,
+                22,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                2,
+                22,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                2,
+                22,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                2,
+                50,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                2,
+                50,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                2,
+                50,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                2,
+                50,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                2,
+                82,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                2,
+                82,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                2,
+                82,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                2,
+                82,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                146,
+                18,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                146,
+                18,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                146,
+                18,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                146,
+                18,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                146,
+                22,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                146,
+                22,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                146,
+                22,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                146,
+                22,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                146,
+                50,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                146,
+                50,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                146,
+                50,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                146,
+                50,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                146,
+                82,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                146,
+                82,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                146,
+                82,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                146,
+                82,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                19,
+                18,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                19,
+                18,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                19,
+                18,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                19,
+                18,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                19,
+                22,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                19,
+                22,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                19,
+                22,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                19,
+                22,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                19,
+                50,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                19,
+                50,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                19,
+                50,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                19,
+                50,
+                126
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                19,
+                82,
+                18
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                19,
+                82,
+                30
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                19,
+                82,
+                114
+            ],
+            "status": null
+        },
+        {
+            "bytes": [
+                19,
+                82,
+                126
+            ],
+            "status": null
+        }
+    ]
+}

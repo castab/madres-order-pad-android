@@ -1,0 +1,552 @@
+{
+    "sanitize": [
+        {
+            "in": "José",
+            "out": "José",
+            "bytes": "Sm9z6Q=="
+        },
+        {
+            "in": "Muñoz",
+            "out": "Muñoz",
+            "bytes": "TXXxb3o="
+        },
+        {
+            "in": "‘a’ “b” — … 😀",
+            "out": "'a' \"b\" - ... ?",
+            "bytes": "J2EnICJiIiAtIC4uLiA/"
+        },
+        {
+            "in": "ő",
+            "out": "o",
+            "bytes": "bw=="
+        },
+        {
+            "in": "a​b",
+            "out": "ab",
+            "bytes": "YWI="
+        },
+        {
+            "in": "a b•c",
+            "out": "a b·c",
+            "bytes": "YSBit2M="
+        },
+        {
+            "in": "tab\there\nnew",
+            "out": "tabherenew",
+            "bytes": "dGFiaGVyZW5ldw=="
+        },
+        {
+            "in": "€‚ƒ„†‡ˆ‰Š‹ŒŽ˜™š›œžŸ",
+            "out": "€‚ƒ„†‡ˆ‰Š‹ŒŽ˜™š›œžŸ",
+            "bytes": "gIKDhIaHiImKi4yOmJmam5yenw=="
+        },
+        {
+            "in": "Łódź ﬁ ½ ² ¡¿",
+            "out": "?ódz ? ½ ² ¡¿",
+            "bytes": "P/NkeiA/IL0gsiChvw=="
+        },
+        {
+            "in": "́alone",
+            "out": "alone",
+            "bytes": "YWxvbmU="
+        },
+        {
+            "in": "a b c",
+            "out": "abc",
+            "bytes": "YWJj"
+        },
+        {
+            "in": "ＡＢ",
+            "out": "??",
+            "bytes": "Pz8="
+        },
+        {
+            "in": "Ā Č ḗ",
+            "out": "A C e",
+            "bytes": "QSBDIGU="
+        },
+        {
+            "in": "汉字 ok",
+            "out": "?? ok",
+            "bytes": "Pz8gb2s="
+        },
+        {
+            "in": "x­y",
+            "out": "xy",
+            "bytes": "eHk="
+        },
+        {
+            "in": "  spaced   out  ",
+            "out": "  spaced   out  ",
+            "bytes": "ICBzcGFjZWQgICBvdXQgIA=="
+        }
+    ],
+    "wrap": [
+        {
+            "in": "",
+            "columns": 1,
+            "out": []
+        },
+        {
+            "in": "",
+            "columns": 3,
+            "out": []
+        },
+        {
+            "in": "",
+            "columns": 10,
+            "out": []
+        },
+        {
+            "in": "",
+            "columns": 21,
+            "out": []
+        },
+        {
+            "in": "one",
+            "columns": 1,
+            "out": [
+                "o",
+                "n",
+                "e"
+            ]
+        },
+        {
+            "in": "one",
+            "columns": 3,
+            "out": [
+                "one"
+            ]
+        },
+        {
+            "in": "one",
+            "columns": 10,
+            "out": [
+                "one"
+            ]
+        },
+        {
+            "in": "one",
+            "columns": 21,
+            "out": [
+                "one"
+            ]
+        },
+        {
+            "in": "one two three",
+            "columns": 1,
+            "out": [
+                "o",
+                "n",
+                "e",
+                "t",
+                "w",
+                "o",
+                "t",
+                "h",
+                "r",
+                "e",
+                "e"
+            ]
+        },
+        {
+            "in": "one two three",
+            "columns": 3,
+            "out": [
+                "one",
+                "two",
+                "thr",
+                "ee"
+            ]
+        },
+        {
+            "in": "one two three",
+            "columns": 10,
+            "out": [
+                "one two",
+                "three"
+            ]
+        },
+        {
+            "in": "one two three",
+            "columns": 21,
+            "out": [
+                "one two three"
+            ]
+        },
+        {
+            "in": "  lead and   trail  ",
+            "columns": 1,
+            "out": [
+                "l",
+                "e",
+                "a",
+                "d",
+                "a",
+                "n",
+                "d",
+                "t",
+                "r",
+                "a",
+                "i",
+                "l"
+            ]
+        },
+        {
+            "in": "  lead and   trail  ",
+            "columns": 3,
+            "out": [
+                "lea",
+                "d",
+                "and",
+                "tra",
+                "il"
+            ]
+        },
+        {
+            "in": "  lead and   trail  ",
+            "columns": 10,
+            "out": [
+                "lead and",
+                "trail"
+            ]
+        },
+        {
+            "in": "  lead and   trail  ",
+            "columns": 21,
+            "out": [
+                "lead and trail"
+            ]
+        },
+        {
+            "in": "abcdefghij",
+            "columns": 1,
+            "out": [
+                "a",
+                "b",
+                "c",
+                "d",
+                "e",
+                "f",
+                "g",
+                "h",
+                "i",
+                "j"
+            ]
+        },
+        {
+            "in": "abcdefghij",
+            "columns": 3,
+            "out": [
+                "abc",
+                "def",
+                "ghi",
+                "j"
+            ]
+        },
+        {
+            "in": "abcdefghij",
+            "columns": 10,
+            "out": [
+                "abcdefghij"
+            ]
+        },
+        {
+            "in": "abcdefghij",
+            "columns": 21,
+            "out": [
+                "abcdefghij"
+            ]
+        },
+        {
+            "in": "ab cdefghij kl",
+            "columns": 1,
+            "out": [
+                "a",
+                "b",
+                "c",
+                "d",
+                "e",
+                "f",
+                "g",
+                "h",
+                "i",
+                "j",
+                "k",
+                "l"
+            ]
+        },
+        {
+            "in": "ab cdefghij kl",
+            "columns": 3,
+            "out": [
+                "ab",
+                "cde",
+                "fgh",
+                "ij",
+                "kl"
+            ]
+        },
+        {
+            "in": "ab cdefghij kl",
+            "columns": 10,
+            "out": [
+                "ab",
+                "cdefghij",
+                "kl"
+            ]
+        },
+        {
+            "in": "ab cdefghij kl",
+            "columns": 21,
+            "out": [
+                "ab cdefghij kl"
+            ]
+        },
+        {
+            "in": "a b c d e f g",
+            "columns": 1,
+            "out": [
+                "a",
+                "b",
+                "c",
+                "d",
+                "e",
+                "f",
+                "g"
+            ]
+        },
+        {
+            "in": "a b c d e f g",
+            "columns": 3,
+            "out": [
+                "a b",
+                "c d",
+                "e f",
+                "g"
+            ]
+        },
+        {
+            "in": "a b c d e f g",
+            "columns": 10,
+            "out": [
+                "a b c d e",
+                "f g"
+            ]
+        },
+        {
+            "in": "a b c d e f g",
+            "columns": 21,
+            "out": [
+                "a b c d e f g"
+            ]
+        },
+        {
+            "in": "JOSÉ PEÑA MUÑOZ",
+            "columns": 1,
+            "out": [
+                "J",
+                "O",
+                "S",
+                "É",
+                "P",
+                "E",
+                "Ñ",
+                "A",
+                "M",
+                "U",
+                "Ñ",
+                "O",
+                "Z"
+            ]
+        },
+        {
+            "in": "JOSÉ PEÑA MUÑOZ",
+            "columns": 3,
+            "out": [
+                "JOS",
+                "É",
+                "PEÑ",
+                "A",
+                "MUÑ",
+                "OZ"
+            ]
+        },
+        {
+            "in": "JOSÉ PEÑA MUÑOZ",
+            "columns": 10,
+            "out": [
+                "JOSÉ PEÑA",
+                "MUÑOZ"
+            ]
+        },
+        {
+            "in": "JOSÉ PEÑA MUÑOZ",
+            "columns": 21,
+            "out": [
+                "JOSÉ PEÑA MUÑOZ"
+            ]
+        },
+        {
+            "in": "😀😀😀 😀",
+            "columns": 1,
+            "out": [
+                "😀",
+                "😀",
+                "😀",
+                "😀"
+            ]
+        },
+        {
+            "in": "😀😀😀 😀",
+            "columns": 3,
+            "out": [
+                "😀😀😀",
+                "😀"
+            ]
+        },
+        {
+            "in": "😀😀😀 😀",
+            "columns": 10,
+            "out": [
+                "😀😀😀 😀"
+            ]
+        },
+        {
+            "in": "😀😀😀 😀",
+            "columns": 21,
+            "out": [
+                "😀😀😀 😀"
+            ]
+        },
+        {
+            "in": "word em space",
+            "columns": 1,
+            "out": [
+                "w",
+                "o",
+                "r",
+                "d",
+                " ",
+                "e",
+                "m",
+                "s",
+                "p",
+                "a",
+                "c",
+                "e"
+            ]
+        },
+        {
+            "in": "word em space",
+            "columns": 3,
+            "out": [
+                "wor",
+                "d e",
+                "m",
+                "spa",
+                "ce"
+            ]
+        },
+        {
+            "in": "word em space",
+            "columns": 10,
+            "out": [
+                "word em",
+                "space"
+            ]
+        },
+        {
+            "in": "word em space",
+            "columns": 21,
+            "out": [
+                "word em space"
+            ]
+        },
+        {
+            "in": "exactly ten",
+            "columns": 1,
+            "out": [
+                "e",
+                "x",
+                "a",
+                "c",
+                "t",
+                "l",
+                "y",
+                "t",
+                "e",
+                "n"
+            ]
+        },
+        {
+            "in": "exactly ten",
+            "columns": 3,
+            "out": [
+                "exa",
+                "ctl",
+                "y",
+                "ten"
+            ]
+        },
+        {
+            "in": "exactly ten",
+            "columns": 10,
+            "out": [
+                "exactly",
+                "ten"
+            ]
+        },
+        {
+            "in": "exactly ten",
+            "columns": 21,
+            "out": [
+                "exactly ten"
+            ]
+        },
+        {
+            "in": "tab\tsplit\nhere",
+            "columns": 1,
+            "out": [
+                "t",
+                "a",
+                "b",
+                "s",
+                "p",
+                "l",
+                "i",
+                "t",
+                "h",
+                "e",
+                "r",
+                "e"
+            ]
+        },
+        {
+            "in": "tab\tsplit\nhere",
+            "columns": 3,
+            "out": [
+                "tab",
+                "spl",
+                "it",
+                "her",
+                "e"
+            ]
+        },
+        {
+            "in": "tab\tsplit\nhere",
+            "columns": 10,
+            "out": [
+                "tab split",
+                "here"
+            ]
+        },
+        {
+            "in": "tab\tsplit\nhere",
+            "columns": 21,
+            "out": [
+                "tab split here"
+            ]
+        }
+    ]
+}

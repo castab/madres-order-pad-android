@@ -1,7 +1,6 @@
 # Build output
 .gradle/
 build/
-/app/build/
 .kotlin/
 *.apk
 *.aab
@@ -14,7 +13,14 @@ captures/
 .cxx/
 
 # Print bridge dry-run output
-tools/bridge-out/
+android/tools/bridge-out/
+
+# Station builds and local data
+server/dist/
+server/data/
+*.db
+*.db-shm
+*.db-wal
 
 # Never commit signing material
 *.jks

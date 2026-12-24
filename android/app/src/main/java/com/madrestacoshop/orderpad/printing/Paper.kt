@@ -1,21 +1,30 @@
 package com.madrestacoshop.orderpad.printing
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
 /*
  * The logical paper: exactly what the preview shows and the printer receives.
  * Columns assume 80 mm paper on a TM-T88V (512 dots at 180 dpi).
  */
 
+@Serializable
 enum class PaperFont(val columns: Int, val heightDots: Int) {
     A(42, 24),
     B(56, 17),
 }
 
+@Serializable
 enum class PaperAlign { LEFT, CENTER }
 
+@Serializable
 data class Run(val text: String, val bold: Boolean = false, val inverse: Boolean = false)
 
+@Serializable
 sealed interface PaperElement
 
+@Serializable
+@SerialName("line")
 data class PaperLine(
     val runs: List<Run> = emptyList(),
     val font: PaperFont = PaperFont.A,
@@ -34,8 +43,11 @@ data class PaperLine(
 }
 
 /** A partial cut. [compact] leaves less margin under the customer slip. */
+@Serializable
+@SerialName("cut")
 data class PaperCut(val compact: Boolean) : PaperElement
 
+@Serializable
 data class PaperJob(val elements: List<PaperElement>) {
     val lines: List<PaperLine> get() = elements.filterIsInstance<PaperLine>()
     val cuts: Int get() = elements.count { it is PaperCut }

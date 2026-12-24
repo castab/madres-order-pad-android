@@ -1,6 +1,6 @@
 # Architecture
 
-One `:app` module under `app/src/main/java/com/madrestacoshop/orderpad/`.
+One `:app` module under `android/app/src/main/java/com/madrestacoshop/orderpad/`.
 
 | Package | Holds | Depends on Android? |
 | --- | --- | --- |

@@ -2,6 +2,11 @@
 * text=auto
 gradlew text eol=lf
 *.sh text eol=lf
+*.go text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf
+# Router scripts break with CRLF endings.
+server/deploy/openwrt/** text eol=lf
 *.bat text eol=crlf
 *.jar binary
 *.png binary
