@@ -1,0 +1,21 @@
+# Build output
+.gradle/
+build/
+/app/build/
+.kotlin/
+*.apk
+*.aab
+
+# Machine-local
+local.properties
+.idea/
+*.iml
+captures/
+.cxx/
+
+# Print bridge dry-run output
+tools/bridge-out/
+
+# Never commit signing material
+*.jks
+*.keystore

@@ -1,0 +1,199 @@
+package com.madrestacoshop.orderpad.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.madrestacoshop.orderpad.ui.theme.Brand
+
+@Composable
+fun SectionCard(
+    modifier: Modifier = Modifier,
+    color: Color = Brand.Card,
+    borderColor: Color = Brand.Tan,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = color,
+        border = BorderStroke(1.dp, borderColor),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    }
+}
+
+@Composable
+fun Heading(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+}
+
+/** A group's name with a short hint beside it, wrapping when text is large. */
+@Composable
+fun LabelRow(label: String, hint: String) {
+    Column {
+        Text(label, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        Text(hint, style = MaterialTheme.typography.bodySmall, color = Brand.BrownMuted)
+    }
+}
+
+@Composable
+fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Button(onClick = onClick, modifier = modifier.heightIn(min = 56.dp), enabled = enabled) {
+        Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    danger: Boolean = false,
+) {
+    val color = if (danger) Brand.Exception else Brand.Brown
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 48.dp),
+        enabled = enabled,
+        border = BorderStroke(1.dp, if (enabled) color.copy(alpha = 0.6f) else Brand.Tan),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+    }
+}
+
+enum class Mark { ON, OFF, MIXED, ADD }
+
+/** A topping or side. The symbol and border carry the state, not color alone. */
+@Composable
+fun MarkedToggle(
+    label: String,
+    mark: Mark,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    note: String? = null,
+) {
+    val (symbol, description) = when (mark) {
+        Mark.ON -> "✓" to "On"
+        Mark.OFF -> "✕" to "Left off"
+        Mark.MIXED -> "−" to "On some tacos"
+        Mark.ADD -> "+" to "Not added"
+    }
+    val fill = when (mark) {
+        Mark.ON -> Brand.BrownSelected
+        Mark.OFF -> Brand.ExceptionTint
+        Mark.MIXED -> Brand.GoldTint
+        Mark.ADD -> Brand.Card
+    }
+    val content = when (mark) {
+        Mark.ON -> Brand.Page
+        Mark.OFF -> Brand.Exception
+        else -> Brand.Brown
+    }
+    Surface(
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .toggleable(value = mark == Mark.ON, enabled = enabled, role = Role.Checkbox, onValueChange = { onClick() })
+            .semantics { stateDescription = description },
+        shape = MaterialTheme.shapes.medium,
+        color = fill,
+        contentColor = content,
+        border = BorderStroke(if (mark == Mark.OFF) 2.dp else 1.dp, if (mark == Mark.OFF) Brand.Exception else Brand.BrownLine),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(symbol, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Column {
+                Text(label, style = MaterialTheme.typography.titleSmall)
+                if (note != null) Text(note, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+/** Equal-width cells in rows; [columnsFor] picks the count from the width available. */
+@Composable
+fun <T> Grid(
+    items: List<T>,
+    columnsFor: (Dp) -> Int,
+    modifier: Modifier = Modifier,
+    spacing: Dp = 10.dp,
+    cell: @Composable (T, Modifier) -> Unit,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val columns = columnsFor(maxWidth).coerceAtLeast(1)
+        Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+            items.chunked(columns).forEach { row ->
+                Row(
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(spacing),
+                ) {
+                    row.forEach { cell(it, Modifier.weight(1f).fillMaxHeight()) }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ConfirmDialog(
+    title: String,
+    message: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    dismissLabel: String = "Cancel",
+    danger: Boolean = false,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(message) },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(confirmLabel, color = if (danger) Brand.Exception else Brand.Brown)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(dismissLabel) }
+        },
+    )
+}

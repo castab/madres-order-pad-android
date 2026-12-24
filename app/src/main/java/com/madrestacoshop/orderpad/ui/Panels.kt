@@ -1,0 +1,185 @@
+package com.madrestacoshop.orderpad.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.madrestacoshop.orderpad.R
+import com.madrestacoshop.orderpad.data.AttemptStatus
+import com.madrestacoshop.orderpad.printing.PrinterLink
+import com.madrestacoshop.orderpad.printing.PrinterState
+import com.madrestacoshop.orderpad.station.Notice
+import com.madrestacoshop.orderpad.station.NoticeKind
+import com.madrestacoshop.orderpad.station.StationState
+import com.madrestacoshop.orderpad.ui.theme.Brand
+import kotlinx.coroutines.delay
+
+private const val NOTICE_MS = 6_000L
+
+/** The result of the last action. Problems stay until dismissed. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun NoticeBar(notice: Notice, state: StationState, vm: OrderViewModel, modifier: Modifier = Modifier) {
+    LaunchedEffect(notice.id) {
+        if (notice.kind != NoticeKind.PROBLEM) {
+            delay(NOTICE_MS)
+            vm.station.dismissNotice(notice.id)
+        }
+    }
+    val (accent, fill, symbol) = when (notice.kind) {
+        NoticeKind.SUCCESS -> Triple(Brand.Success, Brand.Card, "✓")
+        NoticeKind.INFO -> Triple(Brand.GoldDark, Brand.GoldTint, "i")
+        NoticeKind.PROBLEM -> Triple(Brand.Exception, Brand.ExceptionTint, "!")
+    }
+    Surface(
+        modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        shape = MaterialTheme.shapes.medium,
+        color = fill,
+        border = BorderStroke(2.dp, accent),
+    ) {
+        Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(symbol, style = MaterialTheme.typography.titleLarge, color = accent, fontWeight = FontWeight.Bold)
+            Text(notice.message, Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp))
+            if (notice.offerReprint && state.lastTicket != null) {
+                SecondaryButton("Reprint", onClick = { vm.reprint() }, enabled = !state.busy && state.unresolved == null)
+            }
+            IconButton(onClick = { vm.station.dismissNotice(notice.id) }, modifier = Modifier.size(48.dp)) {
+                Icon(painterResource(R.drawable.ic_close), "Dismiss")
+            }
+        }
+    }
+}
+
+@Composable
+fun PrinterNotice(printer: PrinterState, vm: OrderViewModel) {
+    val blocker = printer.blocker
+    if (printer.link != PrinterLink.CHECKING && blocker != null) {
+        SectionCard(color = Brand.ExceptionTint, borderColor = Brand.Exception) {
+            Text("Printer needs attention", style = MaterialTheme.typography.titleMedium)
+            Text(blocker)
+            SecondaryButton(
+                if (printer.link == PrinterLink.PERMISSION_NEEDED) "Allow USB access" else "Check printer",
+                onClick = { vm.station.checkPrinter() },
+            )
+        }
+    } else if (printer.paperLow) {
+        SectionCard(color = Brand.GoldTint, borderColor = Brand.Gold) {
+            Text("Receipt paper is low", style = MaterialTheme.typography.titleMedium)
+            Text("Load a fresh roll soon — printing still works.")
+        }
+    }
+}
+
+@Composable
+fun StorageNotice(state: StationState, vm: OrderViewModel) {
+    val problem = state.storageProblem ?: return
+    SectionCard(color = Brand.ExceptionTint, borderColor = Brand.Exception) {
+        Text("Saving needs attention", style = MaterialTheme.typography.titleMedium)
+        Text(problem)
+        SecondaryButton("Retry saving", onClick = { vm.station.retrySaving() }, enabled = !state.busy)
+    }
+}
+
+@Composable
+fun SendingCard(state: StationState) {
+    SectionCard {
+        Heading(state.sending?.let { "Sending $it…" } ?: "Working…")
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        Text("Wait for the printer to finish.", color = Brand.BrownMuted)
+    }
+}
+
+/** An unknown outcome. Nothing else prints until staff say they looked. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RecoveryPanel(state: StationState, vm: OrderViewModel) {
+    val attempt = state.unresolved ?: return
+    val ticket = state.lastTicket ?: return
+    val locked = state.lockedTicketId != null
+    val ready = vm.outputChecked && !state.busy
+    SectionCard(color = Brand.ExceptionTint, borderColor = Brand.Exception) {
+        Heading("Outcome unknown · check the printer before continuing")
+        Text(
+            "${if (attempt.reprint) "Reprint of order" else "Order"} #${ticket.reference}" +
+                (ticket.customerName?.let { " · $it" } ?: ""),
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        attempt.message?.let { Text(it) }
+        Text(
+            (if (attempt.customerCopy) "The customer slip, the prep ticket or both may have printed." else "The ticket may have printed.") +
+                " Nothing will be resent automatically.",
+            fontWeight = FontWeight.Bold,
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .toggleable(value = vm.outputChecked, role = Role.Checkbox, onValueChange = { vm.outputChecked = it }),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Checkbox(checked = vm.outputChecked, onCheckedChange = null)
+            Text("I checked the output and am ready to continue.")
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrimaryButton("Reprint #${ticket.reference}", onClick = { vm.reprint() }, enabled = ready)
+            if (locked) {
+                SecondaryButton("New order", onClick = { vm.newOrder() }, enabled = ready)
+            } else {
+                SecondaryButton("Continue without reprinting", onClick = { vm.keepBuilding() }, enabled = ready)
+            }
+        }
+    }
+}
+
+/** A saved ticket that did not print, or whose outcome was checked. The draft stays locked to it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SavedOrderPanel(state: StationState, vm: OrderViewModel) {
+    val ticket = state.lockedTicket ?: return
+    val last = state.lastTicketAttempts.lastOrNull()
+    SectionCard(color = Brand.GoldTint, borderColor = Brand.GoldDark) {
+        Heading(
+            if (last?.status == AttemptStatus.FAILED) {
+                "#${ticket.reference} is saved but was not printed"
+            } else {
+                "#${ticket.reference} is saved"
+            },
+        )
+        last?.message?.let { Text(it) }
+        Text("The ticket is kept. Reprint it once the printer is ready, or start a new order.")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrimaryButton("Reprint saved order", onClick = { vm.reprint() }, enabled = !state.busy)
+            SecondaryButton(
+                "New order",
+                onClick = { vm.confirmation = Confirmation.LeaveSavedOrder },
+                enabled = !state.busy,
+            )
+        }
+    }
+}
