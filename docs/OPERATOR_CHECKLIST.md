@@ -17,11 +17,11 @@ For an event. The router runs the order station; the tablet takes orders.
 2. Power the router, wait about a minute, then power the printer.
 3. Join the tablet to the router's Wi-Fi and stay on it, even though it says there
    is no internet.
-4. Open **Madres Order Pad**. The chip at the top right should say **Printer ready**.
-5. Open **Order tools** > **Print test slip**. It says **TEST — DO NOT PREPARE**.
-   Check that it printed and cut.
-6. If this is a new event: **Reset Today's tally** and, if you want to start at
-   #0001 again, **Reset order numbers**. The two are separate.
+4. Open **Madres Order Pad**. The chip in the top bar should say **Printer ready**.
+5. Tap the gear at the top right to open **Order tools**, then **Print test slip**.
+   It says **TEST — DO NOT PREPARE**. Check that it printed and cut.
+6. If this is a new event, also in **Order tools**: **Reset Today's tally** and, if
+   you want to start at #0001 again, **Reset order numbers**. The two are separate.
 
 A yellow **SIMULATED PRINTER** bar means the station is running without a real
 printer: nothing will print.

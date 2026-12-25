@@ -124,6 +124,8 @@ fun OrderScreen(vm: OrderViewModel) {
     val state by vm.station.state.collectAsStateWithLifecycle()
     val printer = state.printer
     if (!state.loading && !state.paired) {
+        // A panel left open would come back on the next sign-in.
+        LaunchedEffect(Unit) { vm.closePanels() }
         PairScreen(state, vm)
         return
     }
@@ -147,36 +149,31 @@ fun OrderScreen(vm: OrderViewModel) {
 
         Column(Modifier.fillMaxSize()) {
             Header(state, printer, vm, wide)
-            Box(Modifier.weight(1f)) {
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-                        ),
-                ) {
-                    VariantBanner(printer.kind)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                    ),
+            ) {
+                VariantBanner(printer.kind)
+                Box(Modifier.weight(1f)) {
                     if (wide) {
                         val builderScroll = rememberScrollState()
                         val scope = rememberCoroutineScope()
-                        Row(Modifier.weight(1f)) {
-                            // Toasts float over the tally, clear of the order and the print button.
-                            Box(Modifier.weight(1f).fillMaxHeight()) {
-                                Column {
-                                    if (!cramped) TodayBar(state, vm)
-                                    Column(
-                                        Modifier.weight(1f).verticalScroll(builderScroll).padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                                    ) {
-                                        StorageNotice(state, vm)
-                                        PrinterNotice(printer, vm)
-                                        UnansweredReprint(state, vm)
-                                        MainCard(state, vm)
-                                        NextOrderNote(state)
-                                        OrderTools(state, printer, vm)
-                                    }
+                        Row(Modifier.fillMaxSize()) {
+                            Column(Modifier.weight(1f).fillMaxHeight()) {
+                                if (!cramped) TodayBar(state, vm)
+                                Column(
+                                    Modifier.weight(1f).verticalScroll(builderScroll).padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    StorageNotice(state, vm)
+                                    PrinterNotice(printer, vm)
+                                    UnansweredReprint(state, vm)
+                                    MainCard(state, vm)
+                                    NextOrderNote(state)
                                 }
-                                NoticeToast(state, vm, Modifier.align(Alignment.TopCenter))
                             }
                             Surface(Modifier.width(rightWidth).fillMaxHeight(), color = Brand.Card) {
                                 Column {
@@ -204,35 +201,38 @@ fun OrderScreen(vm: OrderViewModel) {
                             }
                         }
                     } else {
-                        if (!cramped) TodayBar(state, vm)
-                        Column(
-                            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            StorageNotice(state, vm)
-                            PrinterNotice(printer, vm)
-                            UnansweredReprint(state, vm)
-                            MainCard(state, vm)
-                            NextOrderNote(state)
-                            OrderSummary(state, vm)
-                            OrderList(state, vm, Modifier.testTag("order-list"))
-                            NameField(state, vm, name)
-                            OrderTools(state, printer, vm)
-                        }
-                        Surface(color = Brand.Card, shadowElevation = 8.dp) {
-                            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                PrintControls(state, vm, compact = cramped)
+                        Column(Modifier.fillMaxSize()) {
+                            if (!cramped) TodayBar(state, vm)
+                            Column(
+                                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                StorageNotice(state, vm)
+                                PrinterNotice(printer, vm)
+                                UnansweredReprint(state, vm)
+                                MainCard(state, vm)
+                                NextOrderNote(state)
+                                OrderSummary(state, vm)
+                                OrderList(state, vm, Modifier.testTag("order-list"))
+                                NameField(state, vm, name)
+                            }
+                            Surface(color = Brand.Card, shadowElevation = 8.dp) {
+                                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                    PrintControls(state, vm, compact = cramped)
+                                }
                             }
                         }
                     }
+                    // Over the middle of the screen, just under the header. The tools panel shows its own.
+                    if (!vm.toolsOpen) NoticeToast(state, vm, Modifier.align(Alignment.TopCenter))
                 }
-                if (!wide) NoticeToast(state, vm, Modifier.align(Alignment.TopCenter))
             }
         }
     }
 
     if (vm.recentOpen) RecentOrdersDialog(state, vm)
-    // After the dialog above, so that it opens over it.
+    if (vm.toolsOpen) OrderToolsDialog(state, printer, vm)
+    // After the panels above, so that it opens over them.
     Confirmations(vm)
 }
 
@@ -274,16 +274,20 @@ private fun Header(state: StationState, printer: PrinterState, vm: OrderViewMode
             )
         }
         PrinterChip(printer, state.checking) { vm.station.checkPrinter() }
-        // Names the order it would print again, and asks before it does.
-        val last = state.lastOrder
-        HeaderButton(
-            icon = R.drawable.ic_print,
-            label = if (last == null) "Reprint" else "Reprint #${last.ticket.reference}",
-            description = if (last == null) "Reprint last order" else "Reprint order #${last.ticket.reference}",
-            showLabel = wide,
-            enabled = last != null && state.canReprint,
-        ) { last?.let { vm.confirmation = Confirmation.Reprint(it) } }
-        HeaderButton(R.drawable.ic_history, "Recent", "Recent orders", showLabel = wide) { vm.recentOpen = true }
+        // Their own padding sets them apart, which leaves room for a long printer status.
+        Row {
+            // Names the order it would print again, and asks before it does.
+            val last = state.lastOrder
+            HeaderButton(
+                icon = R.drawable.ic_print,
+                label = if (last == null) "Reprint" else "Reprint #${last.ticket.reference}",
+                description = if (last == null) "Reprint last order" else "Reprint order #${last.ticket.reference}",
+                showLabel = wide,
+                enabled = last != null && state.canReprint,
+            ) { last?.let { vm.confirmation = Confirmation.Reprint(it) } }
+            HeaderButton(R.drawable.ic_history, "Recent", "Recent orders", showLabel = wide) { vm.recentOpen = true }
+            HeaderButton(R.drawable.ic_settings, "Order tools", "Order tools", showLabel = false) { vm.toolsOpen = true }
+        }
     }
 }
 

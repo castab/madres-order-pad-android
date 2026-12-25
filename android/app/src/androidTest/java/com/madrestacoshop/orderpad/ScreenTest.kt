@@ -347,6 +347,50 @@ class ScreenTest {
     }
 
     @Test
+    fun messagesComeUpInTheMiddleOfTheScreen() {
+        protein("Asada")
+        tapDescription("Remove Asada")
+        compose.onNodeWithText("Undo").assertIsDisplayed()
+        val toast = compose.onNodeWithTag("toast").fetchSemanticsNode().boundsInRoot
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertEquals(screen.center.x, toast.center.x, 2f)
+    }
+
+    private fun inPanel(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(isDialog()))
+
+    @Test
+    fun orderToolsOpenOverTheOrderAndSayWhatHappened() {
+        protein("Asada")
+        compose.onNodeWithContentDescription("Order tools").performClick()
+        inPanel("Print test slip").performScrollTo().performClick()
+        waitFor { fake.count("testPrint") == 1 && !station.state.value.busy }
+        // Shown in the panel, which covers the screen's own message.
+        inPanel("Test slip sent to the printer.").assertIsDisplayed()
+
+        inPanel("Reset Today's tally").performScrollTo().performClick()
+        compose.onNodeWithText("Reset tally").assertIsDisplayed().performClick()
+        waitFor { fake.count("resetTally") == 1 && !station.state.value.busy }
+
+        compose.onNodeWithContentDescription("Close order tools").performClick()
+        compose.onNodeWithText("Print test slip").assertDoesNotExist()
+        compose.onNodeWithContentDescription("1 Asada").assertIsDisplayed()
+    }
+
+    @Test
+    fun signingOutClosesTheToolsForTheNextSignIn() {
+        compose.onNodeWithContentDescription("Order tools").performClick()
+        inPanel("Sign out of this station").performScrollTo().performClick()
+        compose.onNodeWithText("Sign out").performClick()
+        waitFor { !station.state.value.paired && !station.state.value.busy }
+        compose.onNodeWithText("Sign in to the order station").assertIsDisplayed()
+
+        compose.runOnUiThread { station.signIn("station:8443", "AAAA-BBBB", "ABCDE-FGHJK", "Tablet") }
+        waitFor { station.state.value.paired && !station.state.value.busy }
+        compose.onNodeWithContentDescription("Order tools").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close order tools").assertDoesNotExist()
+    }
+
+    @Test
     fun beingSignedOutShowsSignInAndKeepsTheOrder() {
         protein("Asada")
         fake.signedOut = true

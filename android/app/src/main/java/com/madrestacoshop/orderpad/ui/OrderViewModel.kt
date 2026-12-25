@@ -70,6 +70,12 @@ class OrderViewModel(
         only = null
     }
 
+    /** The two panels that open over the order. */
+    fun closePanels() {
+        recentOpen = false
+        toolsOpen = false
+    }
+
     fun toggleTally(panel: TallyPanel) {
         tallyPanel = if (tallyPanel == panel) null else panel
     }

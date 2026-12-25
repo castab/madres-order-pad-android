@@ -1,13 +1,19 @@
 package com.madrestacoshop.orderpad.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -54,22 +60,29 @@ internal fun localTime(createdAtMillis: Long, utcOffsetSeconds: Int): String =
     PRINTED_TIME.format(Instant.ofEpochMilli(createdAtMillis).atOffset(ZoneOffset.ofTotalSeconds(utcOffsetSeconds)))
         .uppercase(Locale.US)
 
-/** Everything that isn't part of taking an order, closed until asked for. */
+/** Everything that isn't part of taking an order. The order being built is untouched. */
 @Composable
-fun OrderTools(state: StationState, printer: PrinterState, vm: OrderViewModel, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SecondaryButton(
-            "Order tools  ${if (vm.toolsOpen) "−" else "+"}",
-            onClick = { vm.toolsOpen = !vm.toolsOpen },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        if (vm.toolsOpen) {
-            PrinterCard(state, printer, vm)
-            if (state.lockedTicket == null) DraftPreviewCard(state, vm)
-            LastOrderCard(state, vm)
-            MenuCard(state, vm)
-            HousekeepingCard(state, vm)
-            StationCard(state, vm)
+fun OrderToolsDialog(state: StationState, printer: PrinterState, vm: OrderViewModel) {
+    PanelDialog(
+        "Order tools",
+        "Printer, menu, counters and sign-in",
+        onClose = { vm.toolsOpen = false },
+    ) {
+        HorizontalDivider()
+        Box(Modifier.weight(1f).background(Brand.Page)) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                PrinterCard(state, printer, vm)
+                if (state.lockedTicket == null) DraftPreviewCard(state, vm)
+                LastOrderCard(state, vm)
+                MenuCard(state, vm)
+                HousekeepingCard(state, vm)
+                StationCard(state, vm)
+            }
+            // The screen leaves its toast to this panel, which would cover it.
+            NoticeToast(state, vm, Modifier.align(Alignment.TopCenter))
         }
     }
 }

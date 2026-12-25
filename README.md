@@ -91,8 +91,8 @@ the development computer.
 **4. Sign in** with address `10.0.2.2:8443` (how the emulator reaches this
 computer), and the station check and code from step 2.
 
-With `-printer sim`, **Order tools** can make the printer run out of paper, unplug,
-break mid-send or run slowly, to practice recovery.
+With `-printer sim`, **Order tools** (the gear at the top right) can make the printer
+run out of paper, unplug, break mid-send or run slowly, to practice recovery.
 
 ## Install on the router
 
@@ -260,7 +260,7 @@ Ethernet (2026-12-24):
 | --- | --- |
 | Station tests (`go test`), including a fake port-9100 printer | All passed |
 | App unit tests (`testDebugUnitTest`) | 72 passed |
-| App screen and rotation tests on the emulator | 16 passed |
+| App screen and rotation tests on the emulator | 19 passed |
 | `LiveStationTest`: emulator app against the station on the computer | Passed: sign-in, order, preview, menu edits, reprint, resets, sign-out |
 | By hand on the emulator | A wrong station check sends nothing; the draft survives a force-stop and an offline restart; a station killed mid-print and a tablet cut off mid-print both end with a question, never a resend |
 | Real printer | Test slip, sign-in slip, two-plate order with customer copy, and its reprint, checked on paper |

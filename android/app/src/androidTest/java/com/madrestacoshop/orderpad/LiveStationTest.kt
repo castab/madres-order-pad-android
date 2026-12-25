@@ -95,7 +95,7 @@ class LiveStationTest {
             }
             compose.onNodeWithContentDescription("Close recent orders").performClick()
 
-            compose.onNodeWithText("Order tools  +").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Order tools").performClick()
             compose.onNodeWithText("View last receipt").performScrollTo().performClick()
             waitFor("the receipt") {
                 runCatching { compose.onNodeWithContentDescription("Last submitted ticket").assertExists() }.isSuccess

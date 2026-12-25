@@ -14,10 +14,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -28,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -36,6 +42,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.madrestacoshop.orderpad.R
 import com.madrestacoshop.orderpad.ui.theme.Brand
 
 @Composable
@@ -170,6 +179,36 @@ fun <T> Grid(
                     row.forEach { cell(it, Modifier.weight(1f).fillMaxHeight()) }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
+            }
+        }
+    }
+}
+
+/** A panel over the order, for what isn't part of taking one. The order stays as it was. */
+@Composable
+fun PanelDialog(title: String, subtitle: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    // Laid out around the keyboard, which would otherwise push the title and close button off the top.
+    val properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    Dialog(onDismissRequest = onClose, properties = properties) {
+        Surface(
+            Modifier.safeDrawingPadding().padding(16.dp).widthIn(max = 680.dp).fillMaxWidth().fillMaxHeight(0.9f),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = Brand.Card,
+        ) {
+            Column {
+                Row(
+                    Modifier.padding(start = 24.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Heading(title)
+                        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Brand.BrownMuted)
+                    }
+                    IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+                        Icon(painterResource(R.drawable.ic_close), "Close ${title.lowercase()}")
+                    }
+                }
+                content()
             }
         }
     }
