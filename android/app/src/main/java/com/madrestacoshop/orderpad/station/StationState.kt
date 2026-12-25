@@ -17,6 +17,8 @@ data class Notice(
     val reprint: SavedOrder? = null,
     /** Set when the notice offers to put back a line that was just removed. */
     val removed: RemovedLine? = null,
+    /** Set when the notice offers to put these orders back in the queue. */
+    val reopen: List<String>? = null,
     /** Set when the notice offers to take back a change that made different tacos alike. */
     val toppings: ToppingChange? = null,
 )
@@ -51,6 +53,12 @@ data class StationState(
     /** What [latestAttempt] printed, which may be older than [lastTicket]. */
     val latestTicket: OrderTicket? = null,
     val today: Tally = Tally(),
+    /** The order queue as last heard. Null until then, and when the station is too old to have one. */
+    val queue: Queue? = null,
+    /** Whether [queue] is current. When it isn't, nothing in it can be changed. */
+    val queueLive: Boolean = false,
+    /** Orders on their way off the queue. */
+    val finishing: Set<String> = emptySet(),
     val printer: PrinterState = PrinterState.CHECKING,
     /** Someone asked for a printer check and it is still showing. */
     val checking: Boolean = false,
@@ -73,6 +81,10 @@ data class StationState(
      */
     val returned: Boolean
         get() = next != null && !resumed && !awaiting && lockedTicket == null && unresolved == null
+
+    /** Something about a sent order must be dealt with before the next can be taken. */
+    val orderNeedsAttention: Boolean
+        get() = unresolved != null || returned || (!busy && (awaiting || lockedTicket != null))
 
     /** This tablet's newest order. */
     val lastOrder: SavedOrder? get() = lastTicket?.let { SavedOrder(it, lastTicketAttempts) }

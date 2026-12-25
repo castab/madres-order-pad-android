@@ -31,6 +31,9 @@ sealed interface Confirmation {
 
     data object ResetNumbers : Confirmation
 
+    /** Exactly the orders that were on screen, so one arriving meanwhile isn't swept up. */
+    data class AllDone(val orders: List<SavedOrder>) : Confirmation
+
     data object SignOut : Confirmation
 }
 
@@ -42,8 +45,12 @@ private const val REMOVE_DEBOUNCE_MS = 500L
 /** Screen-only state: it survives rotation but is deliberately not saved across restarts. */
 class OrderViewModel(
     val station: Station,
+    /** The time of day, for how long orders have waited. */
+    val now: () -> Long = System::currentTimeMillis,
     private val elapsed: () -> Long = SystemClock::elapsedRealtime,
 ) : ViewModel() {
+    /** Whether the queue was flipped to. It shows only while the station has it switched on. */
+    var queueOpen by mutableStateOf(false)
     var tallyPanel by mutableStateOf<TallyPanel?>(null)
     var toolsOpen by mutableStateOf(false)
     var recentOpen by mutableStateOf(false)
@@ -70,8 +77,9 @@ class OrderViewModel(
         only = null
     }
 
-    /** The two panels that open over the order. */
+    /** Whatever is open over the order, or in place of it. */
     fun closePanels() {
+        queueOpen = false
         recentOpen = false
         toolsOpen = false
     }

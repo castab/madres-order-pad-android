@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -85,6 +86,161 @@ class StationTest {
         assertEquals(2L, station.now.nextNumber)
         assertEquals("Sent #0001 to the printer.", station.now.notice?.message)
         assertNull(onDisk().pending)
+    }
+
+    private fun TestScope.watching(): Station = open().also { station -> backgroundScope.launch { station.listen() } }
+
+    private fun Station.openNumbers() = now.queue?.open?.map { it.ticket.number }
+
+    private fun Station.order(protein: String = "Asada") {
+        tap(protein)
+        submit()
+    }
+
+    @Test
+    fun theQueueFollowsEveryChange() = runTest(UnconfinedTestDispatcher()) {
+        val station = watching()
+        station.order()
+        assertEquals(Queue(), station.now.queue)
+
+        station.setQueueEnabled(true)
+        assertEquals("The order queue is on for every tablet.", station.now.notice?.message)
+        // The one sent while it was off stays off it.
+        assertEquals(emptyList<Long>(), station.openNumbers())
+        station.order()
+        station.order()
+        assertEquals(listOf(2L, 3L), station.openNumbers())
+
+        station.markDone(station.now.queue!!.open.take(1))
+        assertEquals(listOf(3L), station.openNumbers())
+        assertEquals("#0002 is done.", station.now.notice?.message)
+        station.reopen(station.now.notice!!.reopen!!)
+        assertEquals(listOf(2L, 3L), station.openNumbers())
+        assertNull(station.now.notice)
+
+        station.markDone(station.now.queue!!.open)
+        assertEquals("2 orders are done.", station.now.notice?.message)
+        assertEquals(listOf(3L, 2L), station.now.queue!!.done.map { it.ticket.number })
+    }
+
+    @Test
+    fun aLostQueueStaysOnScreenAndComesBackWhole() = runTest(UnconfinedTestDispatcher()) {
+        fake.showQueue(true)
+        val station = watching()
+        station.order()
+        assertTrue(station.now.queueLive)
+
+        fake.away = true
+        fake.cutQueue()
+        assertFalse(station.now.queueLive)
+        assertEquals(listOf(1L), station.openNumbers())
+        advanceTimeBy(60_000)
+        // Every few seconds, not constantly.
+        assertTrue("${fake.count("live")}", fake.count("live") in 10..16)
+
+        fake.away = false
+        advanceTimeBy(5_001)
+        assertTrue(station.now.queueLive)
+        assertEquals(listOf(1L), station.openNumbers())
+    }
+
+    private val coverOpen = PrinterState(
+        PrinterLink.READY, "The printer cover is open.", PrinterKind.NETWORK, HardwareStatus(online = true, coverOpen = true, paperOut = false, paperNearEnd = false, error = false),
+    )
+
+    @Test
+    fun thePrintersStateArrivesWithoutAsking() = runTest(UnconfinedTestDispatcher()) {
+        val station = watching()
+        val asked = fake.count("state")
+        fake.livePrinter.value = coverOpen
+        assertEquals("The printer cover is open.", station.now.printer.blocker)
+        assertEquals(asked, fake.count("state"))
+        assertEquals(0, fake.count("check"))
+        // Only the button has the printer asked there and then.
+        station.checkPrinter()
+        assertEquals(1, fake.count("check"))
+    }
+
+    @Test
+    fun anOlderAnswerDoesntReplaceNewerNewsOfThePrinter() = runTest(UnconfinedTestDispatcher()) {
+        val station = watching()
+        fake.onState = { fake.livePrinter.value = coverOpen }
+        station.refresh()
+        assertEquals(coverOpen, station.now.printer)
+    }
+
+    @Test
+    fun aLostStationIsNoticedAtOnce() = runTest(UnconfinedTestDispatcher()) {
+        val station = watching()
+        fake.livePrinter.value = fake.printer
+        assertEquals(PrinterLink.READY, station.now.printer.link)
+        fake.away = true
+        fake.cutQueue()
+        assertEquals(PrinterLink.UNREACHABLE, station.now.printer.link)
+    }
+
+    @Test
+    fun theStationIsReadLessOftenWhileItReportsByItself() = runTest(UnconfinedTestDispatcher()) {
+        val station = watching()
+        backgroundScope.launch { station.keepCurrent() }
+        advanceTimeBy(5_000) // between two reads, so that a minute holds a fixed number
+        fun during(millis: Long): Int {
+            val before = fake.count("state")
+            advanceTimeBy(millis)
+            return fake.count("state") - before
+        }
+        // A queue but no word of the printer, as from a station that doesn't watch it.
+        assertEquals(6, during(60_000))
+        fake.livePrinter.value = coverOpen
+        assertEquals(2, during(60_000))
+        // Without the stream it is up to the tablet again.
+        fake.away = true
+        fake.cutQueue()
+        assertTrue(during(60_000) >= 5)
+        assertEquals(PrinterLink.UNREACHABLE, station.now.printer.link)
+        fake.away = false
+        advanceTimeBy(5_001)
+        assertEquals(coverOpen, station.now.printer)
+    }
+
+    @Test
+    fun aRefusedDoneChangesNothing() = runTest(UnconfinedTestDispatcher()) {
+        fake.showQueue(true)
+        val station = watching()
+        station.order()
+        fake.away = true
+        station.markDone(station.now.queue!!.open)
+        assertEquals(listOf(1L), station.openNumbers())
+        assertEquals(NoticeKind.PROBLEM, station.now.notice?.kind)
+        assertNull(station.now.notice?.reopen)
+    }
+
+    @Test
+    fun aStationWithoutAQueueIsAskedAgainNowAndThen() = runTest(UnconfinedTestDispatcher()) {
+        fake.showQueue(null)
+        val station = watching()
+        assertNull(station.now.queue)
+        fake.showQueue(true)
+        advanceTimeBy(60_001)
+        assertEquals(Queue(enabled = true), station.now.queue)
+    }
+
+    @Test
+    fun beingSignedOutEndsTheQueueAndSigningInBringsItBack() = runTest(UnconfinedTestDispatcher()) {
+        fake.showQueue(true)
+        val station = watching()
+        fake.signedOut = true
+        fake.cutQueue()
+        advanceTimeBy(1_001)
+        assertFalse(station.now.paired)
+        assertNull(station.now.queue)
+        val asked = fake.count("live")
+        advanceTimeBy(60_000)
+        assertEquals(asked, fake.count("live"))
+
+        station.signIn("https://station:8443", "AAAA-AAAA", "ABCDE-FGHJK", "Tablet")
+        assertEquals(Queue(enabled = true), station.now.queue)
+        assertTrue(station.now.queueLive)
     }
 
     @Test

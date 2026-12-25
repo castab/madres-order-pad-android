@@ -28,6 +28,7 @@ type rig struct {
 	client  *http.Client
 	codes   *auth.Codes
 	store   *store.Store
+	station *station.Station
 	printer *printer.Simulated
 	logs    *bytes.Buffer
 	token   string
@@ -66,7 +67,7 @@ func newRig(t *testing.T) *rig {
 			return matches(state.PeerCertificates[0], identity.Check)
 		},
 	}}}
-	return &rig{t: t, server: server, client: client, codes: codes, store: records, printer: simulated, logs: logs}
+	return &rig{t: t, server: server, client: client, codes: codes, store: records, station: s.Station, printer: simulated, logs: logs}
 }
 
 func matches(certificate *x509.Certificate, want string) error {
@@ -163,6 +164,7 @@ func TestNothingWorksWithoutSigningIn(t *testing.T) {
 		{"POST", "/v1/unpair"}, {"POST", "/v1/printer/test"}, {"POST", "/v1/menu/choices"},
 		{"DELETE", "/v1/menu/choices/x"}, {"POST", "/v1/numbers/reset"}, {"POST", "/v1/sim"},
 		{"GET", "/v1/orders/x/paper"}, {"POST", "/v1/preview"}, {"POST", "/v1/orders/resolve"},
+		{"PUT", "/v1/queue"}, {"GET", "/v1/events" + clockQuery}, {"POST", "/v1/queue/done"}, {"POST", "/v1/queue/reopen"},
 	} {
 		for _, token := range []string{"", "made-up"} {
 			r.token = token

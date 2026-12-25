@@ -1,5 +1,6 @@
 package com.madrestacoshop.orderpad.station
 
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -82,6 +83,45 @@ class HttpStationApiTest {
         val request = server.takeRequest()
         assertEquals("Bearer secret-token", request.headers["Authorization"])
         assertEquals("America/Chicago", request.url.queryParameter("zone"))
+    }
+
+    private fun events(body: String) = MockResponse.Builder().addHeader("Content-Type", "text/event-stream").body(body)
+
+    private val open = """{"enabled":true,"open":[],"done":[]}"""
+
+    private val ready = """{"kind":"NETWORK","link":"READY","message":"Ready.","hardware":null,"device":""}"""
+
+    @Test
+    fun theStationIsHeardUntilTheStationHangsUp(): Unit = runBlocking {
+        server.enqueue(events("event: ping\ndata: {}\n\nevent: queue\ndata: $open\n\nevent: printer\ndata: $ready\n\n").build())
+
+        val heard = mutableListOf<Live>()
+        failure<StationError.NoAnswer> { runBlocking { api().live(CLOCK).collect { heard += it } } }
+
+        assertEquals(listOf(Queue(enabled = true), PrinterState(PrinterLink.READY, "Ready.", PrinterKind.NETWORK)), heard)
+        val request = server.takeRequest()
+        assertEquals("Bearer secret-token", request.headers["Authorization"])
+        assertEquals("/v1/events", request.url.encodedPath)
+        assertEquals("-21600", request.url.queryParameter("offset"))
+    }
+
+    @Test
+    fun aQueueThatCantBeHadSaysWhy(): Unit = runBlocking {
+        answer("404 page not found", 404)
+        answer("""{"error":{"code":"unauthorized","message":"no"}}""", 401)
+        answer("""{"error":{"code":"problem","message":"The station is stopping."}}""", 503)
+        server.enqueue(events("event: queue\ndata: {oops\n\n").build())
+
+        // An older station: no queue, and no error either.
+        assertEquals(emptyList<Live>(), api().live(CLOCK).toList())
+        failure<StationError.SignedOut> { runBlocking { api().live(CLOCK).toList() } }
+        assertEquals(
+            "The station is stopping.",
+            failure<StationError.NoAnswer> { runBlocking { api().live(CLOCK).toList() } }.message,
+        )
+        assertTrue(
+            failure<StationError.NoAnswer> { runBlocking { api().live(CLOCK).toList() } }.message!!.contains("couldn't be read"),
+        )
     }
 
     @Test

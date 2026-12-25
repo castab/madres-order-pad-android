@@ -16,10 +16,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.madrestacoshop.orderpad.ui.OrderScreen
 import com.madrestacoshop.orderpad.ui.OrderViewModel
 import com.madrestacoshop.orderpad.ui.theme.OrderPadTheme
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-private const val REFRESH_MS = 10_000L
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,10 +39,8 @@ class MainActivity : ComponentActivity() {
         // ask about a print whose answer was lost. None of this ever prints.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                while (true) {
-                    station.refresh()
-                    delay(REFRESH_MS)
-                }
+                launch { station.listen() }
+                station.keepCurrent()
             }
         }
     }

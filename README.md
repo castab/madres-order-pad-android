@@ -94,6 +94,23 @@ computer), and the station check and code from step 2.
 With `-printer sim`, **Order tools** (the gear at the top right) can make the printer
 run out of paper, unplug, break mid-send or run slowly, to practice recovery.
 
+## The order queue
+
+A list of the orders still to make, from **every tablet**, for whoever is cooking or
+handing out. It is off until you switch it on in **Order tools > Order queue**, which
+switches it for every tablet. **Order | Queue** then appears at the top of the screen,
+and flipping between them leaves the order being built as it was.
+
+- An order appears on every tablet as soon as it is saved, even if its ticket failed
+  to print; its card says so. Oldest first, back to 4:00 AM.
+- Its wait turns yellow at 5 minutes and red at 10.
+- **Done** takes it off every tablet. **Undo** returns it to its place, from the message
+  at the top or from **Recently done**, a row along the bottom with the last 8.
+- Only orders sent while the queue is on join it. Those sent while it is off still
+  print, count in **Today** and show in **Recent**.
+- Switching it off keeps what was unfinished: switch it on again the same day and those
+  orders are back. **Mark all done** clears them.
+
 ## Install on the router
 
 **Not yet done on a real router.** The scripts have run in an ARM64 Linux container
@@ -156,7 +173,14 @@ Test-NetConnection 192.168.192.168 -Port 9100
 **5. Sign the tablet in** (next section). Its sign-in screen already has the
 router's usual address, `192.168.8.1:8443`.
 
-To update later, repeat steps 1 and 2. Orders, tablets and settings are kept.
+To update later, repeat steps 1 and 2. Orders, tablets and settings are kept. Update
+the station before the app: an older app works with a newer station, and a newer app
+hides the queue when its station has none.
+
+If an update changes the database, the station first writes a copy beside it, such as
+`station-before-v2.db`. An older station refuses the upgraded database. To go back,
+stop the station, put that copy in place of `station.db`, delete `station.db-wal` and
+`station.db-shm`, and install the older station; orders taken since are lost.
 
 ## Sign tablets in
 
@@ -259,9 +283,13 @@ Ethernet (2026-12-24):
 | Check | Result |
 | --- | --- |
 | Station tests (`go test`), including a fake port-9100 printer | All passed |
-| App unit tests (`testDebugUnitTest`) | 72 passed |
-| App screen and rotation tests on the emulator | 19 passed |
-| `LiveStationTest`: emulator app against the station on the computer | Passed: sign-in, order, preview, menu edits, reprint, resets, sign-out |
+| App unit tests (`testDebugUnitTest`) | 85 passed |
+| App screen and rotation tests on the emulator | 27 passed |
+| `LiveStationTest`: emulator app against the station on the computer | Passed: sign-in, order, queue, preview, menu edits, reprint, resets, sign-out |
+| Order queue by hand on the emulator, with a second signed-in client | Orders and **Done** show on both at once; 22 open orders; a failed print; the station stopped and restarted with the queue open |
+| Printer status by hand on the emulator, changed from a second client | Cover open, out of paper, unplugged, paper low and ready each showed within a second, with no request from the tablet |
+| Printer status on the real SM-P610 and TM-T88V (2026-12-25) | About 45 checks in a row with no false alarm; then cover open, out of paper, cover open and ready, each reported by the station as it happened |
+| Database upgrade from version 1, on a copy of a station's real data | Every order, print attempt, tablet and menu item unchanged; the backup opens |
 | By hand on the emulator | A wrong station check sends nothing; the draft survives a force-stop and an offline restart; a station killed mid-print and a tablet cut off mid-print both end with a question, never a resend |
 | Real printer | Test slip, sign-in slip, two-plate order with customer copy, and its reprint, checked on paper |
 | Real printer with its cover open, then with the roll out (DIP switch 2-1 ON) | The station says which, and refuses an order and a test slip; no order number used. A test slip after reloading was confirmed by the printer and looked right on paper |
@@ -274,7 +302,7 @@ Not verified:
 - **The router:** the install, the printer network and its fence, start at
   power-on, and whether the printer gets its address if it powers up before the
   router is ready.
-- **The tablet:** tickets printed from it, Wi-Fi drops, restarts and battery.
+- **The tablet:** the order queue, tickets printed from it, Wi-Fi drops, restarts and battery.
 - **On the real printer:** paper running out or a cable pulled during a print, long
   tickets.
 - **Older Android.** The app targets Android 10 and up; only Android 13 (the
@@ -289,4 +317,4 @@ Not verified:
 - A numbered order that was never printed still counts in **Today**.
 - There is no export of past orders. **Recent** lists the last 50 sent from the
   tablet; signing in again starts that list over, though the station keeps them all.
-- The database is at version 1, so upgrades have no migration to test yet.
+- The queue doesn't track single tacos, print or make a sound.

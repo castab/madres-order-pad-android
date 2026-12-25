@@ -75,5 +75,6 @@ func (s *Store) Revoke(id string, now time.Time) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	s.changed()
 	return result.RowsAffected()
 }

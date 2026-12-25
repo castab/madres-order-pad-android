@@ -6,10 +6,13 @@ package station
 
 import (
 	"errors"
+	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"orderpad/internal/auth"
+	"orderpad/internal/notify"
 	"orderpad/internal/order"
 	"orderpad/internal/printer"
 	"orderpad/internal/store"
@@ -36,12 +39,22 @@ type Station struct {
 	// Now is the station's own clock, used only for records it keeps for itself.
 	Now func() time.Time
 
-	// printing is held for the whole of one use of the printer.
-	printing sync.Mutex
+	// Log, if set, hears when the printer's state changes.
+	Log *slog.Logger
 
-	mu      sync.Mutex
-	last    printer.State
-	unsaved map[string]printer.Result
+	// printing is held for the whole of one print, and busy says that it is.
+	printing sync.Mutex
+	busy     atomic.Bool
+	// device is held for one use of the printer: a print, or a check between them.
+	device sync.Mutex
+	// observers hear of each look at the printer; wake asks for one.
+	observers, wake notify.Hub
+
+	mu        sync.Mutex
+	observing bool
+	last      printer.State
+	lastAt    time.Time
+	unsaved   map[string]printer.Result
 }
 
 func (s *Station) now() time.Time {
@@ -54,30 +67,11 @@ func (s *Station) now() time.Time {
 // Start must run before requests are served: unfinished attempts become
 // unknown, and nothing is resent.
 func (s *Station) Start() (interrupted int64, err error) {
+	s.last = printer.State{Kind: s.Printer.Kind(), Link: printer.LinkUnavailable, Message: "The printer hasn't been checked yet."}
 	return s.Store.Recover(s.now())
 }
 
-// PrinterState probes the printer, or reports the last answer while it is busy
-// printing. It never prints.
-func (s *Station) PrinterState() (state printer.State, printing bool) {
-	if !s.printing.TryLock() {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		return s.last, true
-	}
-	defer s.printing.Unlock()
-	return s.check(), false
-}
-
-// check must be called with printing held.
-func (s *Station) check() printer.State {
-	state := s.Printer.Check()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.last = state
-	return state
-}
-
+// ready must be called with device held.
 func (s *Station) ready() error {
 	if blocker := s.check().Blocker(); blocker != "" {
 		return order.Refuse("%s Nothing changed.", blocker)
@@ -149,10 +143,11 @@ func (s *Station) Submit(o store.NewOrder) (Printed, error) {
 		}
 		return replayed(saved, o.AttemptID), nil
 	}
-	if !s.printing.TryLock() {
+	done, ok := s.tryPrinting()
+	if !ok {
 		return Printed{}, order.Refuse(busyPrinting)
 	}
-	defer s.printing.Unlock()
+	defer done()
 	// Refuse an unprintable order before involving the printer.
 	if _, err := s.draftTicket(o.CustomerName, o.Plates, o.Now, o.ZoneID, o.UTCOffset); err != nil {
 		return Printed{}, err
@@ -179,10 +174,11 @@ func (s *Station) Reprint(deviceID, ticketID, attemptID string, checked, custome
 	if a != nil {
 		return stored(*t, *a), nil
 	}
-	if !s.printing.TryLock() {
+	done, ok := s.tryPrinting()
+	if !ok {
 		return Printed{}, order.Refuse(busyPrinting)
 	}
-	defer s.printing.Unlock()
+	defer done()
 	if err := s.ready(); err != nil {
 		return Printed{}, err
 	}
@@ -240,10 +236,11 @@ func (s *Station) transmit(job ticket.Job) (result printer.Result) {
 // TestPrint prints a slip marked "do not prepare": no number, tally or
 // last-order change.
 func (s *Station) TestPrint(now time.Time, utcOffsetSeconds int) (printer.Result, error) {
-	if !s.printing.TryLock() {
+	done, ok := s.tryPrinting()
+	if !ok {
 		return printer.Result{}, order.Refuse(busyPrinting)
 	}
-	defer s.printing.Unlock()
+	defer done()
 	if err := s.ready(); err != nil {
 		return printer.Result{}, err
 	}
@@ -253,10 +250,11 @@ func (s *Station) TestPrint(now time.Time, utcOffsetSeconds int) (printer.Result
 // PrintCodes mints sign-in codes and prints one slip each. A code whose slip
 // didn't print is voided; its value is never returned.
 func (s *Station) PrintCodes(count int) (printed int, err error) {
-	if !s.printing.TryLock() {
+	done, ok := s.tryPrinting()
+	if !ok {
 		return 0, order.Refuse(busyPrinting)
 	}
-	defer s.printing.Unlock()
+	defer done()
 	if err := s.ready(); err != nil {
 		return 0, err
 	}
@@ -270,7 +268,7 @@ func (s *Station) PrintCodes(count int) (printed int, err error) {
 // PrintMinted prints slips for codes already minted on the router.
 func (s *Station) PrintMinted(codes []string) (printed int, err error) {
 	s.printing.Lock()
-	defer s.printing.Unlock()
+	defer s.takeDevice()()
 	if err := s.ready(); err != nil {
 		return 0, err
 	}
@@ -349,13 +347,19 @@ type View struct {
 	Problem  string        `json:"problem,omitempty"`
 }
 
-// State reads the tablet's view. since is the start of its business day.
-func (s *Station) State(deviceID string, since time.Time) (View, error) {
+// State reads the tablet's view. since is the start of its business day. The
+// printer is asked only if the tablet wants it checked, or if the station hasn't
+// kept up with it.
+func (s *Station) State(deviceID string, since time.Time, checkPrinter bool) (View, error) {
 	problem := ""
 	if err := s.Flush(); err != nil {
 		problem = err.Error()
 	}
-	state, printing := s.PrinterState()
+	state, known := s.LastPrinterState()
+	printing := s.busy.Load()
+	if checkPrinter || !known {
+		state, printing = s.PrinterState()
+	}
 	snapshot, err := s.Store.Snapshot(deviceID, since)
 	if err != nil {
 		return View{}, err

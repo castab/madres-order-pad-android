@@ -6,6 +6,13 @@ import com.madrestacoshop.orderpad.domain.MenuChoice
 import com.madrestacoshop.orderpad.domain.OrderTicket
 import com.madrestacoshop.orderpad.domain.Tally
 import com.madrestacoshop.orderpad.printing.PaperJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
 
 private fun choice(category: ChoiceCategory, name: String) = MenuChoice(name.lowercase(), category, name)
 
@@ -40,6 +47,16 @@ class FakeStation : StationApi {
     var menu = SEED_MENU
     var tallyResets = 0
 
+    /** Off by default, as on a station. Null stands for one too old to have a queue. */
+    private val queue = MutableStateFlow<Queue?>(Queue())
+    private val doneIds = mutableListOf<String>()
+
+    /** Those sent while the queue was on. */
+    private val queuedIds = mutableSetOf<String>()
+
+    /** Counts connections cut off while listening to the queue. */
+    private val cuts = MutableStateFlow(0)
+
     /** Runs as a print request arrives, to look at the tablet at that moment. */
     var onPrintRequest: suspend (String) -> Unit = {}
 
@@ -49,6 +66,59 @@ class FakeStation : StationApi {
         calls.add(call)
         if (away) throw StationError.NoAnswer(false)
         if (signedOut) throw StationError.SignedOut()
+    }
+
+    /** As another tablet, or a station of another age, would leave it. */
+    fun showQueue(enabled: Boolean?) {
+        queue.value = enabled?.let { Queue(it) }
+        publishQueue()
+    }
+
+    fun cutQueue() {
+        cuts.value++
+    }
+
+    private fun publishQueue() {
+        val saved = tickets.filter { it.id in queuedIds }.map { ticket -> SavedOrder(ticket, attempts.filter { it.ticketId == ticket.id }) }
+        queue.update { before ->
+            if (before?.enabled != true) return@update before
+            Queue(true, saved.filter { it.ticket.id !in doneIds }, doneIds.reversed().mapNotNull { id -> saved.find { it.ticket.id == id } })
+        }
+    }
+
+    /** What the station would say of the printer. Null until it says anything over the stream. */
+    val livePrinter = MutableStateFlow<PrinterState?>(null)
+
+    /** What reading the station says of the printer. */
+    var printer = PrinterState(PrinterLink.READY, "Ready.", PrinterKind.SIMULATED)
+
+    /** Runs as the station answers a read, before the answer arrives. */
+    var onState: suspend () -> Unit = {}
+
+    override fun live(clock: Clock): Flow<Live> = flow {
+        enter("live")
+        val connected = cuts.value
+        if (queue.value == null) return@flow
+        merge<Live>(queue.filterNotNull(), livePrinter.filterNotNull())
+            .combine(cuts) { news, cut -> if (cut == connected) news else throw StationError.NoAnswer(true) }
+            .collect { emit(it) }
+    }
+
+    override suspend fun setQueueEnabled(enabled: Boolean) {
+        enter("setQueueEnabled")
+        showQueue(enabled)
+    }
+
+    override suspend fun markDone(ticketIds: List<String>) {
+        enter("markDone")
+        doneIds += ticketIds - doneIds.toSet()
+        publishQueue()
+    }
+
+    override suspend fun reopen(ticketIds: List<String>) {
+        enter("reopen")
+        doneIds -= ticketIds.toSet()
+        publishQueue()
     }
 
     private fun message(status: AttemptStatus) = "Printer says $status."
@@ -68,6 +138,7 @@ class FakeStation : StationApi {
             message = message(status),
         )
         attempts.add(attempt)
+        publishQueue()
         return Printed(
             ticket,
             attempt,
@@ -103,6 +174,7 @@ class FakeStation : StationApi {
             plates = request.plates,
         )
         tickets.add(ticket)
+        if (queue.value?.enabled == true) queuedIds += ticket.id
         printed(ticket, request.attemptId, reprint = false, request.customerCopy)
     }
 
@@ -124,10 +196,11 @@ class FakeStation : StationApi {
         return Resolved(true, if (stillPrinting) attempt.copy(status = null) else attempt, ticket)
     }
 
-    override suspend fun state(clock: Clock): StationView {
+    override suspend fun state(clock: Clock, checkPrinter: Boolean): StationView {
         enter("state")
+        if (checkPrinter) calls.add("check")
         val last = tickets.lastOrNull()
-        return StationView(
+        val view = StationView(
             menu = menu,
             nextNumber = tickets.size + 1L,
             lastTicket = last,
@@ -135,8 +208,10 @@ class FakeStation : StationApi {
             latestAttempt = attempts.lastOrNull(),
             latestTicket = attempts.lastOrNull()?.let { latest -> tickets.first { it.id == latest.ticketId } },
             today = Tally(tickets.sumOf { ticket -> ticket.plates.sumOf { it.tacoCount } }),
-            printer = PrinterState(PrinterLink.READY, "Ready.", PrinterKind.SIMULATED),
+            printer = printer,
         )
+        onState()
+        return view
     }
 
     private fun acknowledgeAll() {

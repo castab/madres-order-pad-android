@@ -44,6 +44,8 @@ type Server struct {
 	Simulated *printer.Simulated
 	Log       *slog.Logger
 	Version   string
+
+	streams streams
 }
 
 type failure struct {
@@ -53,6 +55,11 @@ type failure struct {
 }
 
 func (f failure) Error() string { return f.message }
+
+var (
+	errSignedOut   = errors.New("the tablet was signed out")
+	errStreamEnded = errors.New("replaced by a newer one, or the station is stopping")
+)
 
 func invalid(message string) error { return failure{http.StatusBadRequest, codeInvalid, message} }
 
@@ -83,6 +90,10 @@ func (s *Server) Handler() http.Handler {
 	paired("PATCH /v1/menu/choices/{id}", s.renameChoice)
 	paired("DELETE /v1/menu/choices/{id}", s.removeChoice)
 	paired("POST /v1/menu/choices/{id}/move", s.moveChoice)
+	paired("PUT /v1/queue", s.setQueue)
+	paired("POST /v1/queue/done", s.markDone)
+	paired("POST /v1/queue/reopen", s.reopen)
+	mux.HandleFunc("GET /v1/events", s.events)
 	paired("POST /v1/tally/reset", s.resetTally)
 	paired("POST /v1/numbers/reset", s.resetNumbers)
 	if s.Simulated != nil {
@@ -257,15 +268,21 @@ func (s *Server) codes(_ http.ResponseWriter, r *http.Request, _ string) (any, e
 	return map[string]int{"printed": printed}, nil
 }
 
-func (s *Server) state(_ http.ResponseWriter, r *http.Request, deviceID string) (any, error) {
+// queryClock reads the tablet's time from the address of a GET request.
+func queryClock(r *http.Request) (clock, error) {
 	q := r.URL.Query()
 	at, _ := strconv.ParseInt(q.Get("at"), 10, 64)
 	offset, _ := strconv.Atoi(q.Get("offset"))
 	c := clock{At: at, Zone: q.Get("zone"), UTCOffsetSeconds: offset}
-	if err := c.check(); err != nil {
+	return c, c.check()
+}
+
+func (s *Server) state(_ http.ResponseWriter, r *http.Request, deviceID string) (any, error) {
+	c, err := queryClock(r)
+	if err != nil {
 		return nil, err
 	}
-	return s.Station.State(deviceID, order.BusinessDayStart(c.now(), c.location()))
+	return s.Station.State(deviceID, order.BusinessDayStart(c.now(), c.location()), r.URL.Query().Get("check") == "true")
 }
 
 // draft is the part of a tablet's order that the station needs to lay it out.
@@ -478,6 +495,44 @@ func (s *Server) moveChoice(_ http.ResponseWriter, r *http.Request, _ string) (a
 	return s.Store.EditMenu(func(m order.Menu) (order.Menu, error) { return m.Move(r.PathValue("id"), in.Offset) })
 }
 
+func (s *Server) setQueue(_ http.ResponseWriter, r *http.Request, _ string) (any, error) {
+	var in struct{ Enabled *bool }
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if in.Enabled == nil {
+		return nil, invalid("That request doesn't say whether to show the queue.")
+	}
+	return nil, s.Store.SetQueueEnabled(*in.Enabled)
+}
+
+func ticketIDs(r *http.Request) ([]string, error) {
+	var in struct{ TicketIDs []string }
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if len(in.TicketIDs) == 0 {
+		return nil, invalid("That request is missing an identifier.")
+	}
+	return in.TicketIDs, checkID(in.TicketIDs...)
+}
+
+func (s *Server) markDone(_ http.ResponseWriter, r *http.Request, deviceID string) (any, error) {
+	ids, err := ticketIDs(r)
+	if err != nil {
+		return nil, err
+	}
+	return nil, s.Store.MarkDone(deviceID, ids, time.Now())
+}
+
+func (s *Server) reopen(_ http.ResponseWriter, r *http.Request, _ string) (any, error) {
+	ids, err := ticketIDs(r)
+	if err != nil {
+		return nil, err
+	}
+	return nil, s.Store.Reopen(ids)
+}
+
 func (s *Server) resetTally(_ http.ResponseWriter, _ *http.Request, deviceID string) (any, error) {
 	if err := s.Station.Flush(); err != nil {
 		return nil, err
@@ -501,5 +556,6 @@ func (s *Server) sim(_ http.ResponseWriter, r *http.Request, _ string) (any, err
 		return nil, invalid("Unknown printer mode.")
 	}
 	s.Simulated.SetMode(in.Mode)
+	s.Station.PrinterState()
 	return nil, nil
 }

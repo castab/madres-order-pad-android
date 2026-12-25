@@ -49,12 +49,29 @@ order over, tap **Clear** beside **This order**; it asks first, and nothing prin
 The screen stays on while the app is showing, so keep the tablet charged. Press the
 power button when you're done.
 
+## The order queue
+
+For whoever is cooking or handing out. Switch it on in **Order tools > Order queue**;
+it comes on for every tablet. Then use **Order | Queue** at the top of the screen.
+
+- New orders appear on their own, oldest first. The time waiting turns yellow at 5
+  minutes and red at 10.
+- Tap **Done** when an order goes out. Tapped the wrong one? Tap **Undo** in the message
+  at the top, or beside the order in **Recently done** along the bottom. Swipe that row
+  sideways for older ones; it keeps the last 8.
+- "Not printed" on a card means the cook has no ticket for it.
+- Only orders sent while it is on join it, so you can start partway through the day.
+- Switched it off by mistake? Switch it on again: unfinished orders come back. Any sent
+  in between don't; find those in **Recent**.
+- **!** beside **Order** means that tablet's last order needs attention: flip back to it.
+
 ## When something goes wrong
 
 | On screen | Do this |
 | --- | --- |
 | **Can't reach station** | Check the tablet is on the router's Wi-Fi and the router has power. **Try again**. The order stays on the tablet. |
-| **Cover open** or **Out of paper** | Fix it, **Check printer**, then **Print order** again. |
+| "Reconnecting to the station…" on the queue | The list may be out of date, and **Done** waits until it is back. Check the Wi-Fi and the router. |
+| **Cover open** or **Out of paper** | Fix it. The warning clears by itself in a few seconds, then **Print order** again. |
 | "The printer didn't answer…", or the printer isn't ready | Check the printer's power, cable, cover and paper. Then **Check printer**, then **Print order** again. |
 | **"This order was not sent"** | It came back in place of the order you had started, which is kept. Tap **Print order** to try again, or **Change this order**. Your next order returns after it. |
 | **Waiting to hear from the station** | The order may have printed. Look at the paper. Leave the order; the tablet asks again, or tap **Ask again**. |

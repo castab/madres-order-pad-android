@@ -3,6 +3,7 @@ package com.madrestacoshop.orderpad.station
 import com.madrestacoshop.orderpad.domain.ChoiceCategory
 import com.madrestacoshop.orderpad.domain.Menu
 import com.madrestacoshop.orderpad.printing.PaperJob
+import kotlinx.coroutines.flow.Flow
 
 /** Why a request to the station didn't succeed. The message is shown to staff. */
 sealed class StationError(message: String) : Exception(message) {
@@ -25,7 +26,8 @@ sealed class StationError(message: String) : Exception(message) {
 
 /** A signed-in tablet's view of the station. Every call may throw [StationError]. */
 interface StationApi {
-    suspend fun state(clock: Clock): StationView
+    /** With [checkPrinter] the station asks the printer now, not only says what it last saw. */
+    suspend fun state(clock: Clock, checkPrinter: Boolean = false): StationView
 
     suspend fun submit(request: SubmitRequest): Printed
 
@@ -35,6 +37,20 @@ interface StationApi {
 
     /** This tablet's own latest orders, newest first. */
     suspend fun recent(): List<SavedOrder>
+
+    /**
+     * The queue and the printer's state now, and again each time one changes, until the connection is
+     * lost. It ends without an error only when the station is too old for this.
+     */
+    fun live(clock: Clock): Flow<Live>
+
+    suspend fun setQueueEnabled(enabled: Boolean)
+
+    /** Takes orders off the queue, whichever tablet sent them. */
+    suspend fun markDone(ticketIds: List<String>)
+
+    /** Puts orders back where they were in the queue. */
+    suspend fun reopen(ticketIds: List<String>)
 
     suspend fun paper(ticketId: String, reprint: Boolean, customerCopy: Boolean): PaperJob
 

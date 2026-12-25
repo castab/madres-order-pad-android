@@ -13,7 +13,8 @@ printer. The **tablet** owns the order being built, and nothing else that lasts.
 | `internal/ticket` | Ticket and slip layout, paper lines, ESC/POS bytes |
 | `internal/printer` | The network printer and the simulated one |
 | `internal/store` | SQLite, where every durable rule is a transaction |
-| `internal/station` | The print protocol: one printer job at a time |
+| `internal/station` | The print protocol: one printer job at a time. Watching the printer between them |
+| `internal/notify` | Telling open streams to look again |
 | `internal/auth` | Codes, the station's certificate and check, rate limits |
 | `internal/api` | The HTTPS endpoints |
 
@@ -21,6 +22,27 @@ It is one static binary with no C code (`modernc.org/sqlite`), so it is built fo
 the router from Windows. The database uses write-ahead logging with
 `synchronous=FULL`, so a committed order is on storage before the first byte goes
 to the printer.
+
+### Database versions
+
+The schema is a series of numbered SQL files in `internal/store/migrations`, built
+into the program and applied when it starts, much as Flyway does:
+
+- `schema_history` records each one's version, name, checksum, time and how it was
+  applied. A database from before that table existed is compared with version 1 and
+  recorded as `baseline`.
+- On every start, the files already applied must still match their checksums (line
+  endings don't count). If one was edited or is missing, or the database is newer
+  than the program, the station stops and changes nothing.
+- Before upgrading a database, it writes `station-before-vN.db` beside it. No copy, no
+  upgrade.
+- All that are pending run in one transaction that ends with a foreign key check, so
+  a failure or a power cut leaves the old database.
+- They only go forward. The way back is the copy.
+
+To change the schema, add the next file, such as `V4__what_it_does.sql`, and never
+edit one that has been released. SQLite can't switch foreign keys off inside a
+transaction, so rebuild a table that others refer to with care.
 
 The `access` and `backup` commands reach the running service through a Unix socket
 in its data directory, so only someone with a shell on the station can use them.
@@ -61,15 +83,63 @@ HTTPS under `/v1`. Every request except `health` and `pair` carries
 | `GET /health` | Alive and version |
 | `POST /pair`, `POST /unpair` | Spend a code for a token; sign this tablet out |
 | `POST /codes` | Print new sign-in slips |
-| `GET /state` | Menu, next number, Today, this tablet's last order and attempts, printer |
+| `GET /state` | Menu, next number, Today, this tablet's last order and attempts, and the printer as last seen. `check=true` asks the printer now |
 | `GET /orders` | This tablet's latest 50 orders with their attempts, newest first |
 | `POST /orders` | Save, number and print once |
 | `POST /orders/resolve` | What became of a request that got no answer |
 | `POST /orders/{id}/reprint`, `POST /attempts/{id}/acknowledge` | Reprint; "I checked the output" |
+| `GET /events` | The queue and the printer's state as a live stream, below |
+| `PUT /queue` | Switch the queue on or off for every tablet |
+| `POST /queue/done`, `POST /queue/reopen` | Take orders off the queue; put them back. Both take a list and are safe to repeat |
 | `POST /preview`, `GET /orders/{id}/paper` | Paper lines for the screen |
 | `POST /printer/test` | Test slip |
 | `/menu/choices…`, `POST /tally/reset`, `POST /numbers/reset` | Menu edits and resets |
 | `POST /sim` | Printer faults, only with the simulated printer |
+
+## The queue
+
+Tickets never change. An order is done when it has a row in `order_done`; putting it
+back deletes the row. `ticket.queued` records whether the queue was on when the order
+was saved. The queue is every tablet's queued tickets since 4:00 AM that aren't done,
+in the order they were saved, plus the last 8 done. Switching it off only hides them.
+Reprints and resets don't touch it, and nothing about it reaches the printer.
+
+## The printer's state
+
+The station watches the printer, so tablets don't have to. While a tablet is listening
+it asks for the printer's status 3 seconds after the last answer, and at once when a
+tablet connects or a print ends. It opens one short connection each time, however many
+tablets there are, and never prints. With no tablet listening it leaves the printer
+alone. Changes go to every tablet over the live stream and into the station's log.
+
+A print waits for a check in progress, and no check starts during a print. The printer
+is still asked right before every print, whatever was last seen.
+
+The tablet also reads `GET /state` every 30 seconds, or every 10 without a stream or
+with a print to settle, and at once when the stream is lost. That brings the rest: the menu, Today and the next number. The
+station answers it from what it last saw, unless that is over 15 seconds old. **Check
+printer** asks the printer itself.
+
+## The live stream
+
+`GET /events` sends server-sent events:
+
+- A `queue` event holds the **whole** queue: one on connecting, then one after each
+  committed change. A tablet that dropped off the Wi-Fi misses nothing, and a slow one
+  skips to the newest. Telling the streams never makes an order or a print wait.
+- A `printer` event holds the printer's state, in the same way.
+- A `ping` goes out after 15 quiet seconds. The app takes 45 seconds of silence as a
+  lost connection, keeps the last list with **Done** disabled, and tries again after
+  1 second, then up to every 5.
+- The ordinary request timeouts are lifted for this one address. Each write gets 10
+  seconds instead.
+- Each tablet has one stream; a new one replaces it. It ends when the tablet is signed
+  out, and when the station stops.
+- The stream knows the tablet's clock from its request, so the queue starts the new
+  day at 4:00 AM by itself.
+
+The app listens while it is on screen, whichever view is showing. A 404 means the
+station is older and has no queue, so the app doesn't offer it.
 
 ## Never print twice
 
@@ -130,7 +200,8 @@ good evidence, but it is not proof of what is on the paper.
 - The station listens on one address, by default the router's LAN address.
 
 Orders and attempts are recorded under the tablet that made them. Order numbers,
-the menu and Today are shared.
+the menu and Today are shared. While the queue is on, every signed-in tablet sees all
+of the day's open orders and the last 8 done, with their names.
 
 ## Time
 

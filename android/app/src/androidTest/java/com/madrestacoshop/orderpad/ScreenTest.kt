@@ -9,6 +9,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -18,17 +19,27 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.lifecycleScope
 import com.madrestacoshop.orderpad.domain.Topping
+import com.madrestacoshop.orderpad.domain.addTaco
+import com.madrestacoshop.orderpad.domain.togglePlateTopping
+import com.madrestacoshop.orderpad.domain.toggleSide
 import com.madrestacoshop.orderpad.station.AttemptStatus
 import com.madrestacoshop.orderpad.station.FakePairing
 import com.madrestacoshop.orderpad.station.FakeStation
+import com.madrestacoshop.orderpad.station.HardwareStatus
+import com.madrestacoshop.orderpad.station.PrinterKind
+import com.madrestacoshop.orderpad.station.PrinterLink
+import com.madrestacoshop.orderpad.station.PrinterState
 import com.madrestacoshop.orderpad.station.Station
 import com.madrestacoshop.orderpad.ui.OrderScreen
 import com.madrestacoshop.orderpad.ui.OrderViewModel
 import com.madrestacoshop.orderpad.ui.theme.OrderPadTheme
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -46,11 +57,18 @@ class ScreenTest {
     /** The clock double taps are measured with; it moves only when a test moves it. */
     private var elapsed = 0L
 
+    /** Added to the time of day, to make orders wait. */
+    private var later = 0L
+
     @Before
     fun show() {
         station = stationOver(fake, pairing)
-        compose.runOnUiThread { station.start() }
-        val viewModel = OrderViewModel(station) { elapsed }
+        compose.runOnUiThread {
+            station.start()
+            // As the activity does while it is on screen.
+            compose.activity.lifecycleScope.launch { station.listen() }
+        }
+        val viewModel = OrderViewModel(station, now = { System.currentTimeMillis() + later }) { elapsed }
         compose.setContent { OrderPadTheme { OrderScreen(viewModel) } }
         // The first read of the station has arrived.
         waitFor { !station.state.value.loading && station.state.value.menu.proteins.isNotEmpty() }
@@ -62,6 +80,151 @@ class ScreenTest {
     }
 
     private fun protein(name: String) = compose.onNodeWithTag("protein-$name").performScrollTo().performClick()
+
+    private fun send(protein: String) {
+        val sent = fake.count("submit")
+        protein(protein)
+        compose.onNodeWithTag("print-order").performClick()
+        waitFor { fake.count("submit") == sent + 1 && !station.state.value.busy }
+    }
+
+    private fun flipTo(view: String) {
+        compose.onNodeWithContentDescription(view, substring = true).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun openNumbers() = station.state.value.queue?.open.orEmpty().map { it.ticket.number }
+
+    private fun tapDone(reference: String) {
+        compose.onNodeWithContentDescription("Order #$reference done").performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun theQueueIsSwitchedOnInOrderToolsAndLeavesTheOrderAlone() {
+        compose.onNodeWithText("New order").assertIsDisplayed()
+        protein("Asada")
+        compose.onNodeWithTag("customer-name").performTextInput("maria")
+        compose.onNodeWithContentDescription("Order tools").performClick()
+        compose.onNodeWithTag("queue-switch").performScrollTo().performClick()
+        waitFor { station.state.value.queue?.enabled == true }
+        compose.onNodeWithContentDescription("Close order tools").performClick()
+
+        flipTo("Queue, 0 orders")
+        compose.onNodeWithText("Nothing to make").assertIsDisplayed()
+        compose.onNodeWithTag("print-order").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Order").performClick()
+        compose.onNodeWithText("Print order · 1 taco").assertIsDisplayed()
+        assertEquals("Maria", station.state.value.draft.name)
+
+        // Switched off on another tablet while this one looks at the queue.
+        flipTo("Queue, 0 orders")
+        compose.runOnUiThread { fake.showQueue(false) }
+        waitFor { station.state.value.queue?.enabled == false }
+        compose.onNodeWithText("New order").assertIsDisplayed()
+        compose.onNodeWithTag("print-order").assertIsDisplayed()
+        // Switched on again, it stays with the order.
+        compose.runOnUiThread { fake.showQueue(true) }
+        waitFor { station.state.value.queue?.enabled == true }
+        compose.onNodeWithTag("print-order").assertIsDisplayed()
+    }
+
+    @Test
+    fun doneTakesOneOrderHoweverFastItIsTapped() {
+        compose.runOnUiThread { fake.showQueue(true) }
+        listOf("Asada", "Chicken", "Asada").forEach(::send)
+        flipTo("Queue, 3 orders")
+        compose.onNodeWithText("3 orders · 3 tacos to make").assertIsDisplayed()
+
+        elapsed = 10_000
+        tapDone("0001")
+        // The next order is under the finger now.
+        elapsed += 200
+        tapDone("0002")
+        assertEquals(listOf(2L, 3L), openNumbers())
+        compose.onNodeWithText("#0001 is done.").assertIsDisplayed()
+        compose.onNodeWithText("Undo").performClick()
+        waitFor { openNumbers() == listOf(1L, 2L, 3L) }
+        // Back at the top, and in sight.
+        compose.onNodeWithTag("queue-0001").assertIsDisplayed()
+
+        elapsed += 1_000
+        tapDone("0002")
+        waitFor { openNumbers() == listOf(1L, 3L) }
+        compose.onNodeWithContentDescription("Undo done for #0002").assertIsDisplayed().performClick()
+        waitFor { openNumbers() == listOf(1L, 2L, 3L) }
+    }
+
+    @Test
+    fun theNewestDoneIsAlwaysInSightAlongTheBottom() {
+        compose.runOnUiThread { fake.showQueue(true) }
+        repeat(9) { send("Asada") }
+        compose.runOnUiThread { station.markDone(station.state.value.queue!!.open.take(8)) }
+        flipTo("Queue, 1 order")
+        compose.onNodeWithTag("recently-done").performScrollToNode(hasContentDescription("Undo done for #0001"))
+        compose.onNodeWithContentDescription("Undo done for #0001").assertIsDisplayed()
+
+        tapDone("0009")
+        compose.onNodeWithText("Nothing to make").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Undo done for #0009").assertIsDisplayed()
+        // The orders still to make never push the row off the screen.
+        compose.onNodeWithText("RECENTLY DONE").assertIsDisplayed()
+    }
+
+    @Test
+    fun markingAllDoneLeavesAnOrderThatArrivedMeanwhile() {
+        compose.runOnUiThread { fake.showQueue(true) }
+        listOf("Asada", "Chicken").forEach(::send)
+        flipTo("Queue, 2 orders")
+        compose.onNodeWithText("Mark all done").performClick()
+        compose.onNodeWithText("Mark 2 orders done?").assertIsDisplayed()
+        compose.runOnUiThread { station.edit { it.addTaco("Chorizo") } }
+        compose.runOnUiThread { station.submit() }
+        waitFor { openNumbers().size == 3 }
+        compose.onNode(hasText("Mark all done") and hasAnyAncestor(isDialog())).performClick()
+        waitFor { openNumbers() == listOf(3L) }
+        compose.onNodeWithText("2 orders are done.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aCardShowsTheWaitTheExceptionsAndAFailedPrint() {
+        compose.runOnUiThread {
+            fake.showQueue(true)
+            station.edit { it.addTaco("Asada").togglePlateTopping(0, Topping.ONION).toggleSide(0, "Grilled onions") }
+        }
+        later = 6 * 60_000L
+        fake.status = AttemptStatus.FAILED
+        compose.onNodeWithTag("print-order").performClick()
+        waitFor { station.state.value.lockedTicket != null && !station.state.value.busy }
+
+        flipTo("Queue, 1 order")
+        val card = hasAnyAncestor(hasTestTag("queue-0001"))
+        listOf("6 min", "1 Asada", "No onion", "Sides: Grilled onions", "Not printed").forEach {
+            compose.onNode(hasText(it) and card).assertIsDisplayed()
+        }
+        // The order waits on the other side, and the tab says so.
+        compose.onNodeWithContentDescription("Order, needs attention").performClick()
+        compose.onNodeWithText("Reprint saved order").assertExists()
+    }
+
+    @Test
+    fun aLostStationKeepsTheListButNothingCanBeDone() {
+        compose.runOnUiThread { fake.showQueue(true) }
+        send("Asada")
+        flipTo("Queue, 1 order")
+        compose.runOnUiThread {
+            fake.away = true
+            fake.cutQueue()
+        }
+        waitFor { !station.state.value.queueLive }
+        compose.onNodeWithText("Reconnecting", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Order #0001 done").assertIsNotEnabled()
+        compose.onNodeWithText("Mark all done").assertIsNotEnabled()
+
+        fake.away = false
+        waitFor { station.state.value.queueLive }
+        compose.onNodeWithContentDescription("Order #0001 done").assertIsEnabled()
+    }
 
     private fun tapText(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
@@ -135,6 +298,33 @@ class ScreenTest {
 
         assertTrue(station.state.value.draft.isBlank)
         assertEquals(1, fake.count("submit"))
+    }
+
+    @Test
+    fun aPrinterProblemMovesNothingThatIsTapped() {
+        repeat(2) { protein("Asada") }
+        val tapped = listOf("protein-Asada", "protein-Adobada", "order-list", "customer-name", "print-order")
+        fun places() = tapped.map { compose.onNodeWithTag(it).fetchSemanticsNode().positionInRoot }
+        fun printer(message: String, coverOpen: Boolean = false, paperLow: Boolean = false) {
+            fake.livePrinter.value = PrinterState(
+                PrinterLink.READY,
+                message,
+                PrinterKind.SIMULATED,
+                HardwareStatus(online = true, coverOpen = coverOpen, paperOut = false, paperNearEnd = paperLow, error = false),
+            )
+            waitFor { station.state.value.printer.message == message }
+        }
+        val before = places()
+
+        printer("The printer cover is open.", coverOpen = true)
+        compose.onNodeWithText("Printer needs attention").assertIsDisplayed()
+        assertEquals(before, places())
+        printer("Ready. Paper is low.", paperLow = true)
+        compose.onNodeWithText("Receipt paper is low").assertIsDisplayed()
+        assertEquals(before, places())
+        printer("Ready.")
+        compose.onNodeWithText("Receipt paper is low").assertDoesNotExist()
+        assertEquals(before, places())
     }
 
     @Test

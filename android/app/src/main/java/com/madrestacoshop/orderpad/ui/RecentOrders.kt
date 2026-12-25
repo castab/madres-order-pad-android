@@ -77,7 +77,7 @@ private fun Message(text: String) {
 }
 
 /** What to say about an order that isn't known to be on paper, or null. */
-private fun printProblem(order: SavedOrder): String? {
+internal fun printProblem(order: SavedOrder): String? {
     if (order.attempts.any { it.status == AttemptStatus.ACCEPTED }) return null
     return when (order.attempts.lastOrNull()?.status) {
         AttemptStatus.FAILED -> "Not printed"

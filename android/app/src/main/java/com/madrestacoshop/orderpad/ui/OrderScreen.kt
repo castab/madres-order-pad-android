@@ -1,5 +1,6 @@
 package com.madrestacoshop.orderpad.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -50,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,6 +102,9 @@ import kotlinx.coroutines.launch
 /** Width, in dp per unit of font scale, from which the two-pane layout fits. */
 private const val WIDE_DP = 720
 
+/** And from which the header's buttons keep their labels beside the queue's switch. */
+private const val LABELS_DP = 1100
+
 /** Where the name field is and whether it has focus, so a tap elsewhere can leave it. */
 private class NameFocus {
     var focused = false
@@ -140,85 +147,111 @@ fun OrderScreen(vm: OrderViewModel) {
     val fontScale = LocalDensity.current.fontScale
     val focus = LocalFocusManager.current
     val name = remember { NameFocus() }
+    val queue = state.queue?.takeIf { it.enabled }
+    // Switched off, here or on another tablet, there is only the order to go back to.
+    LaunchedEffect(state.queue?.enabled) { if (state.queue?.enabled == false) vm.queueOpen = false }
+    val onQueue = queue != null && vm.queueOpen
+    BackHandler(enabled = onQueue) { vm.queueOpen = false }
+    val views = rememberSaveableStateHolder()
 
     // This fills the window, so its touch positions and the field's bounds share an origin.
     BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Page).leaveNameOnOutsideTap(name, focus)) {
-        val wide = maxWidth.value / maxOf(1f, fontScale) >= WIDE_DP
+        val room = maxWidth.value / maxOf(1f, fontScale)
+        val wide = room >= WIDE_DP
         val cramped = imeVisible && maxHeight < 900.dp
         val rightWidth = (maxWidth * 0.42f).coerceIn(340.dp, 480.dp)
 
         Column(Modifier.fillMaxSize()) {
-            Header(state, printer, vm, wide)
+            Header(
+                state,
+                printer,
+                vm,
+                // The queue's switch takes the room of the labels, or a row of its own.
+                labels = wide && (queue == null || room >= LABELS_DP),
+                stacked = !wide,
+            )
             Column(
                 Modifier
                     .weight(1f)
+                    // The queue's bottom row carries on behind the navigation bar.
+                    .background(if (onQueue && queue.done.isNotEmpty()) Brand.Tan else Brand.Page)
                     .windowInsetsPadding(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                     ),
             ) {
                 VariantBanner(printer.kind)
                 Box(Modifier.weight(1f)) {
-                    if (wide) {
-                        val builderScroll = rememberScrollState()
-                        val scope = rememberCoroutineScope()
-                        Row(Modifier.fillMaxSize()) {
-                            Column(Modifier.weight(1f).fillMaxHeight()) {
+                    // Each view comes back scrolled to where it was left.
+                    views.SaveableStateProvider(if (onQueue) "queue" else "order") {
+                        if (queue != null && onQueue) {
+                            QueueView(queue, state, vm)
+                        } else if (wide) {
+                            val builderScroll = rememberScrollState()
+                            val scope = rememberCoroutineScope()
+                            Row(Modifier.fillMaxSize()) {
+                                Column(Modifier.weight(1f).fillMaxHeight()) {
+                                    if (!cramped) TodayBar(state, vm)
+                                    Column(
+                                        Modifier.weight(1f).verticalScroll(builderScroll).padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        StorageNotice(state, vm)
+                                        UnansweredReprint(state, vm)
+                                        MainCard(state, vm)
+                                        NextOrderNote(state)
+                                    }
+                                }
+                                Surface(Modifier.width(rightWidth).fillMaxHeight(), color = Brand.Card) {
+                                    Column {
+                                        OrderSummary(state, vm, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+                                        Column(
+                                            Modifier
+                                                .weight(1f)
+                                                .verticalScroll(rememberScrollState())
+                                                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                                        ) {
+                                            // A plate picked here is brought into view in the builder.
+                                            OrderList(state, vm, Modifier.testTag("order-list"), follow = true) {
+                                                scope.launch { builderScroll.animateScrollTo(0) }
+                                            }
+                                        }
+                                        HorizontalDivider()
+                                        Column(
+                                            Modifier.padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            // This block stands on the bottom of the screen, so a notice that
+                                            // comes and goes at its top moves nothing staff are tapping.
+                                            if (!cramped) PrinterNotice(printer, vm)
+                                            NameField(state, vm, name)
+                                            PrintControls(state, vm, compact = cramped)
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Column(Modifier.fillMaxSize()) {
                                 if (!cramped) TodayBar(state, vm)
                                 Column(
-                                    Modifier.weight(1f).verticalScroll(builderScroll).padding(16.dp),
+                                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     StorageNotice(state, vm)
-                                    PrinterNotice(printer, vm)
                                     UnansweredReprint(state, vm)
                                     MainCard(state, vm)
                                     NextOrderNote(state)
+                                    OrderSummary(state, vm)
+                                    OrderList(state, vm, Modifier.testTag("order-list"))
+                                    NameField(state, vm, name)
                                 }
-                            }
-                            Surface(Modifier.width(rightWidth).fillMaxHeight(), color = Brand.Card) {
-                                Column {
-                                    OrderSummary(state, vm, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+                                Surface(color = Brand.Card, shadowElevation = 8.dp) {
                                     Column(
-                                        Modifier
-                                            .weight(1f)
-                                            .verticalScroll(rememberScrollState())
-                                            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-                                    ) {
-                                        // A plate picked here is brought into view in the builder.
-                                        OrderList(state, vm, Modifier.testTag("order-list"), follow = true) {
-                                            scope.launch { builderScroll.animateScrollTo(0) }
-                                        }
-                                    }
-                                    HorizontalDivider()
-                                    Column(
-                                        Modifier.padding(16.dp),
+                                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        NameField(state, vm, name)
+                                        if (!cramped) PrinterNotice(printer, vm)
                                         PrintControls(state, vm, compact = cramped)
                                     }
-                                }
-                            }
-                        }
-                    } else {
-                        Column(Modifier.fillMaxSize()) {
-                            if (!cramped) TodayBar(state, vm)
-                            Column(
-                                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                StorageNotice(state, vm)
-                                PrinterNotice(printer, vm)
-                                UnansweredReprint(state, vm)
-                                MainCard(state, vm)
-                                NextOrderNote(state)
-                                OrderSummary(state, vm)
-                                OrderList(state, vm, Modifier.testTag("order-list"))
-                                NameField(state, vm, name)
-                            }
-                            Surface(color = Brand.Card, shadowElevation = 8.dp) {
-                                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                    PrintControls(state, vm, compact = cramped)
                                 }
                             }
                         }
@@ -251,28 +284,53 @@ private fun MainCard(state: StationState, vm: OrderViewModel) {
 }
 
 @Composable
-private fun Header(state: StationState, printer: PrinterState, vm: OrderViewModel, wide: Boolean) {
-    Row(
+private fun Header(state: StationState, printer: PrinterState, vm: OrderViewModel, labels: Boolean, stacked: Boolean) {
+    Column(
         Modifier
             .fillMaxWidth()
             .background(Brand.BrownSelected)
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-            )
+            ),
+    ) {
+        val queue = state.queue?.takeIf { it.enabled }
+        HeaderRow(state, printer, vm, labels) {
+            when {
+                queue == null -> Text(
+                    state.lockedTicket?.let { "Order #${formatReference(it.number)}" } ?: "New order",
+                    Modifier.weight(1f),
+                    color = Brand.Page,
+                    style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.End,
+                )
+                stacked -> Spacer(Modifier.weight(1f))
+                else -> Box(Modifier.weight(1f)) { ViewSwitch(state, queue, vm) }
+            }
+        }
+        if (queue != null && stacked) {
+            ViewSwitch(state, queue, vm, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun HeaderRow(
+    state: StationState,
+    printer: PrinterState,
+    vm: OrderViewModel,
+    labels: Boolean,
+    middle: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
             .heightIn(min = 64.dp)
             .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Image(painterResource(R.drawable.logo_white), "Madres Taco Shop", Modifier.height(40.dp))
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            Text(
-                state.lockedTicket?.let { "Order #${formatReference(it.number)}" } ?: "New order",
-                color = Brand.Page,
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.End,
-            )
-        }
+        middle()
         PrinterChip(printer, state.checking) { vm.station.checkPrinter() }
         // Their own padding sets them apart, which leaves room for a long printer status.
         Row {
@@ -282,10 +340,10 @@ private fun Header(state: StationState, printer: PrinterState, vm: OrderViewMode
                 icon = R.drawable.ic_print,
                 label = if (last == null) "Reprint" else "Reprint #${last.ticket.reference}",
                 description = if (last == null) "Reprint last order" else "Reprint order #${last.ticket.reference}",
-                showLabel = wide,
+                showLabel = labels,
                 enabled = last != null && state.canReprint,
             ) { last?.let { vm.confirmation = Confirmation.Reprint(it) } }
-            HeaderButton(R.drawable.ic_history, "Recent", "Recent orders", showLabel = wide) { vm.recentOpen = true }
+            HeaderButton(R.drawable.ic_history, "Recent", "Recent orders", showLabel = labels) { vm.recentOpen = true }
             HeaderButton(R.drawable.ic_settings, "Order tools", "Order tools", showLabel = false) { vm.toolsOpen = true }
         }
     }
@@ -543,7 +601,7 @@ private fun PrintControls(state: StationState, vm: OrderViewModel, compact: Bool
             enabled = !state.loading && !state.awaiting,
         )
     }
-    // A printer problem shows in the header and on its own card, not here as well.
+    // A printer problem shows in the header and in its own notice, not here as well.
     PrimaryButton(
         when {
             state.busy && state.sending != null -> "Sending ${state.sending}…"
@@ -591,6 +649,11 @@ private fun Confirmations(vm: OrderViewModel) {
             "The next order will be #0001. Saved orders and Today's tally are kept.",
             "Reset numbers",
         )
+        is Confirmation.AllDone -> Triple(
+            "Mark ${plural(confirmation.orders.size, "order")} done?",
+            "Every order on the queue now comes off it, on every tablet. Nothing is deleted.",
+            "Mark all done",
+        )
         Confirmation.SignOut -> Triple(
             "Sign out of this station?",
             "You'll need a new sign-in code to use this tablet again: print one on the router or from another signed-in tablet.",
@@ -601,7 +664,7 @@ private fun Confirmations(vm: OrderViewModel) {
         title = title,
         message = message,
         confirmLabel = action,
-        danger = confirmation !is Confirmation.Reprint,
+        danger = confirmation !is Confirmation.Reprint && confirmation !is Confirmation.AllDone,
         onConfirm = {
             close()
             when (confirmation) {
@@ -613,6 +676,7 @@ private fun Confirmations(vm: OrderViewModel) {
                 }
                 Confirmation.ResetTally -> vm.station.resetTally()
                 Confirmation.ResetNumbers -> vm.station.resetNumbers()
+                is Confirmation.AllDone -> vm.station.markDone(confirmation.orders)
                 Confirmation.SignOut -> vm.station.signOut()
             }
         },

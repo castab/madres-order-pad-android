@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -21,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,7 +34,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
@@ -65,7 +70,7 @@ internal fun localTime(createdAtMillis: Long, utcOffsetSeconds: Int): String =
 fun OrderToolsDialog(state: StationState, printer: PrinterState, vm: OrderViewModel) {
     PanelDialog(
         "Order tools",
-        "Printer, menu, counters and sign-in",
+        "Printer, queue, menu, counters and sign-in",
         onClose = { vm.toolsOpen = false },
     ) {
         HorizontalDivider()
@@ -75,6 +80,7 @@ fun OrderToolsDialog(state: StationState, printer: PrinterState, vm: OrderViewMo
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 PrinterCard(state, printer, vm)
+                state.queue?.let { QueueCard(it.enabled, state.queueLive, vm) }
                 if (state.lockedTicket == null) DraftPreviewCard(state, vm)
                 LastOrderCard(state, vm)
                 MenuCard(state, vm)
@@ -348,6 +354,42 @@ private fun RenameDialog(state: StationState, vm: OrderViewModel, choice: MenuCh
             TextButton(onClick = close, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
         },
     )
+}
+
+/** Only there when the station has a queue to switch. */
+@Composable
+private fun QueueCard(enabled: Boolean, live: Boolean, vm: OrderViewModel) {
+    SectionCard {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .clip(MaterialTheme.shapes.medium)
+                .toggleable(
+                    value = enabled,
+                    enabled = live,
+                    role = Role.Switch,
+                    onValueChange = { vm.station.setQueueEnabled(it) },
+                )
+                .testTag("queue-switch"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Heading("Order queue")
+                Text(
+                    if (enabled) {
+                        "On for every tablet: switch between Order and Queue at the top of the screen."
+                    } else {
+                        "Off for every tablet. Orders sent after you switch it on join the queue, from all tablets."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Brand.BrownMuted,
+                )
+            }
+            Switch(checked = enabled, onCheckedChange = null, enabled = live)
+        }
+    }
 }
 
 @Composable

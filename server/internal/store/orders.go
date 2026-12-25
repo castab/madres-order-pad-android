@@ -269,21 +269,27 @@ type Saved struct {
 // Recent lists the device's own latest orders, newest first.
 func (s *Store) Recent(deviceID string, limit int) (recent []Saved, err error) {
 	err = s.tx(func(tx *sql.Tx) error {
-		recent = []Saved{}
-		tickets, err := ticketsWhere(tx, "WHERE device_id = ? ORDER BY submission_seq DESC LIMIT ?", deviceID, limit)
-		if err != nil {
-			return err
-		}
-		for _, t := range tickets {
-			attempts, err := attemptsFor(tx, t.ID)
-			if err != nil {
-				return err
-			}
-			recent = append(recent, Saved{Ticket: t, Attempts: attempts})
-		}
-		return nil
+		var err error
+		recent, err = savedWhere(tx, "WHERE device_id = ? ORDER BY submission_seq DESC LIMIT ?", deviceID, limit)
+		return err
 	})
 	return
+}
+
+func savedWhere(tx *sql.Tx, where string, args ...any) ([]Saved, error) {
+	tickets, err := ticketsWhere(tx, where, args...)
+	if err != nil {
+		return nil, err
+	}
+	out := []Saved{}
+	for _, t := range tickets {
+		attempts, err := attemptsFor(tx, t.ID)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Saved{Ticket: t, Attempts: attempts})
+	}
+	return out, nil
 }
 
 // NextNumber is the number the next order would get.
@@ -399,8 +405,9 @@ func (s *Store) Submit(o NewOrder) (pending Pending, err error) {
 			return err
 		}
 		if _, err := tx.Exec(`INSERT INTO ticket
-			(id, number, submission_seq, source_draft_id, content_hash, device_id, created_at, json)
-			VALUES (?, ?, (SELECT COALESCE(MAX(submission_seq), 0) + 1 FROM ticket), ?, ?, ?, ?, ?)`,
+			(id, number, submission_seq, source_draft_id, content_hash, device_id, created_at, json, queued)
+			VALUES (?, ?, (SELECT COALESCE(MAX(submission_seq), 0) + 1 FROM ticket), ?, ?, ?, ?, ?,
+				(SELECT queue_enabled FROM station WHERE id = 1))`,
 			t.ID, t.Number, o.DraftID, o.ContentHash, o.DeviceID, t.CreatedAtMillis, string(data)); err != nil {
 			return err
 		}
@@ -410,7 +417,7 @@ func (s *Store) Submit(o NewOrder) (pending Pending, err error) {
 		pending, err = newAttempt(tx, o.AttemptID, t, o.DeviceID, false, o.CustomerCopy, o.Printer, o.Now)
 		return err
 	})
-	return
+	return pending, s.changedIf(err)
 }
 
 // AttemptByID returns one of the device's own attempts and its ticket, or nil
@@ -497,7 +504,7 @@ func (s *Store) Claim(attemptID string, now time.Time) (bool, error) {
 func (s *Store) Finish(attemptID string, status printer.Status, code, message string, now time.Time) error {
 	_, err := s.db.Exec(`UPDATE print_attempt SET status = ?, code = NULLIF(?, ''), message = ?, completed_at = ?
 		WHERE id = ? AND status IS NULL`, status, code, message, now.UnixMilli(), attemptID)
-	return err
+	return s.changedIf(err)
 }
 
 // Acknowledge clears the device's unknown outcome after staff checked the

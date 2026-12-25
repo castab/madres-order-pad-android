@@ -39,6 +39,9 @@ data class HardwareStatus(
         }
 }
 
+/** What the station says on its own over the live stream, each time as a whole. */
+sealed interface Live
+
 @Serializable
 data class PrinterState(
     val link: PrinterLink,
@@ -48,7 +51,7 @@ data class PrinterState(
     /** Null when the printer couldn't be asked; unknown stays unknown. */
     val hardware: HardwareStatus? = null,
     val device: String = "",
-) {
+) : Live {
     /** Why an order can't be sent now, or null when it may be tried. */
     val blocker: String?
         get() = if (link == PrinterLink.READY) hardware?.blocker else message
@@ -93,6 +96,15 @@ data class SavedOrder(val ticket: OrderTicket, val attempts: List<Attempt> = emp
 
 @Serializable
 data class RecentOrders(val orders: List<SavedOrder>)
+
+/** The orders still to make, oldest first, and the last few finished, newest first: every tablet's. */
+@Serializable
+data class Queue(
+    /** One setting for every tablet. While it is off both lists are empty. */
+    val enabled: Boolean = false,
+    val open: List<SavedOrder> = emptyList(),
+    val done: List<SavedOrder> = emptyList(),
+) : Live
 
 /** What one print request came to. */
 @Serializable

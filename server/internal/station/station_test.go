@@ -80,7 +80,7 @@ func (r *rig) submit(draft, attempt string) station.Printed {
 
 func (r *rig) view(device string) station.View {
 	r.t.Helper()
-	view, err := r.station.State(device, noon.Add(-time.Hour))
+	view, err := r.station.State(device, noon.Add(-time.Hour), false)
 	if err != nil {
 		r.t.Fatal(err)
 	}

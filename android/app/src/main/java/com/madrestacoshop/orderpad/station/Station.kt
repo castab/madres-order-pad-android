@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -36,6 +37,14 @@ import java.util.UUID
 private const val SAVE_PROBLEM = "The order couldn't be saved on this tablet. Printing is paused until it is."
 private const val DRAFT_UNREADABLE =
     "The order saved on this tablet couldn't be read, so it was set aside. Check the printer before taking it again."
+/** How often the station is read. Less often while it reports on the printer by itself. */
+private const val REFRESH_MS = 10_000L
+private const val REFRESH_LIVE_MS = 30_000L
+
+/** How soon a lost live stream is asked for again: then a little later each time, up to the most. */
+private const val LIVE_RETRY_MS = 1_000L
+private const val LIVE_RETRY_MOST_MS = 5_000L
+private const val LIVE_MISSING_MS = 60_000L
 private const val OFFLINE = "Can't reach the station. The order stays on this tablet."
 private const val CHECK_FIRST = "Check the printed output first."
 private const val OTHER_STATION =
@@ -94,12 +103,17 @@ class Station(
 
     /** Held for the whole of one print or other exclusive action, so a second tap does nothing. */
     private val exclusive = Mutex()
-    private var link: Link? = null
+    private val links = MutableStateFlow<Link?>(null)
+    private var link: Link? by links::value
     private var noticeCount = 0L
 
     /** Counts changes to what the station told us, so a slow, older answer is dropped. */
     private var generation = 0L
     private var menuGeneration = 0L
+    private var printerGeneration = 0L
+
+    /** Whether the station is telling us about the printer by itself. */
+    private var printerLive = false
 
     /** Call exactly once per process. */
     fun start() {
@@ -212,6 +226,8 @@ class Station(
                 lastTicketAttempts = emptyList(),
                 latestAttempt = null,
                 latestTicket = null,
+                queue = null,
+                queueLive = false,
                 printer = PrinterState.CHECKING,
             )
         }
@@ -627,7 +643,7 @@ class Station(
             try {
                 // A nearby station answers at once, too fast to see that anything happened.
                 val shown = launch { delay(CHECK_SHOWN_MS) }
-                refreshFrom(current)
+                refreshFrom(current, checkPrinter = true)
                 shown.join()
             } finally {
                 mutableState.update { it.copy(checking = false) }
@@ -726,13 +742,32 @@ class Station(
         }
     }
 
-    private suspend fun refreshFrom(current: Link) {
+    /**
+     * Refreshes for as long as it runs, which is while the app is on screen. The live stream brings the
+     * queue and the printer's state; this brings the rest, and everything while there is no stream.
+     */
+    suspend fun keepCurrent() {
+        var waited = REFRESH_LIVE_MS
+        while (true) {
+            val now = state.value
+            val steady = printerLive && now.pending == null && now.printer.link != PrinterLink.UNREACHABLE
+            if (!steady || waited >= REFRESH_LIVE_MS) {
+                refresh()
+                waited = 0
+            }
+            delay(REFRESH_MS)
+            waited += REFRESH_MS
+        }
+    }
+
+    private suspend fun refreshFrom(current: Link, checkPrinter: Boolean = false) {
         if (link !== current) return
         val asked = ++generation
         val askedMenu = menuGeneration
+        val askedPrinter = printerGeneration
         val clock = clock()
         try {
-            val view = current.api.state(clock)
+            val view = current.api.state(clock, checkPrinter)
             // Something newer was learned while this was on its way.
             if (asked != generation || link !== current) return
             val since = businessDayStart(Instant.ofEpochMilli(clock.at), ZoneId.of(clock.zone)).toEpochMilli()
@@ -745,7 +780,7 @@ class Station(
                     latestAttempt = view.latestAttempt,
                     latestTicket = view.latestTicket,
                     today = view.today,
-                    printer = view.printer,
+                    printer = if (askedPrinter == printerGeneration) view.printer else it.printer,
                 )
             }
             view.problem?.let { notify(NoticeKind.PROBLEM, it) }
@@ -791,6 +826,103 @@ class Station(
             RecentAnswer.Unavailable("${e.message} Recent orders show once it answers.")
         } catch (e: StationError) {
             RecentAnswer.Unavailable(e.message.orEmpty())
+        }
+    }
+
+    // --- What the station says on its own ---
+
+    /**
+     * Keeps the queue and the printer's state current for as long as it runs, which is while the app
+     * is on screen. A lost connection is made again, and starts with all of both.
+     */
+    suspend fun listen() {
+        try {
+            links.collectLatest { current -> if (current != null) follow(current) }
+        } finally {
+            deaf()
+        }
+    }
+
+    private fun deaf() {
+        printerLive = false
+        mutableState.update { it.copy(queueLive = false) }
+    }
+
+    private suspend fun follow(current: Link) {
+        printerLive = false
+        var wait = LIVE_RETRY_MS
+        while (true) {
+            try {
+                current.api.live(clock()).collect { news ->
+                    wait = LIVE_RETRY_MS
+                    when (news) {
+                        is Queue -> mutableState.update { it.copy(queue = news, queueLive = true) }
+                        is PrinterState -> {
+                            printerLive = true
+                            printerGeneration++
+                            mutableState.update { it.copy(printer = news) }
+                        }
+                    }
+                }
+                // Too old for this, until it is updated.
+                printerLive = false
+                mutableState.update { it.copy(queue = null, queueLive = false) }
+                wait = LIVE_MISSING_MS
+            } catch (e: StationError) {
+                val lost = printerLive
+                deaf()
+                // What it last said of the printer may no longer hold, so find out now.
+                if (lost && e !is StationError.SignedOut) refresh()
+                if (e is StationError.SignedOut) {
+                    // Not from here: leaving ends this very loop.
+                    scope.launch { if (link === current) signedOutByStation() }
+                    return
+                }
+            }
+            delay(wait)
+            wait = maxOf(wait, minOf(wait * 2, LIVE_RETRY_MOST_MS))
+        }
+    }
+
+    /** Shows or hides the queue on every tablet. Orders are kept for it either way. */
+    fun setQueueEnabled(enabled: Boolean) = changeQueue(
+        { it.setQueueEnabled(enabled) },
+        { notify(NoticeKind.INFO, if (enabled) "The order queue is on for every tablet." else "The order queue is off for every tablet.") },
+    )
+
+    /** Takes orders off the queue and offers to put them back. */
+    fun markDone(orders: List<SavedOrder>) {
+        val ids = orders.map { it.ticket.id }
+        if (ids.isEmpty()) return
+        val what = orders.singleOrNull()?.let { "#${it.ticket.reference} is done." } ?: "${ids.size} orders are done."
+        mutableState.update { it.copy(finishing = it.finishing + ids) }
+        changeQueue(
+            {
+                try {
+                    it.markDone(ids)
+                } finally {
+                    mutableState.update { now -> now.copy(finishing = now.finishing - ids.toSet()) }
+                }
+            },
+            { notify(NoticeKind.INFO, what, reopen = ids) },
+        )
+    }
+
+    fun reopen(ticketIds: List<String>) = changeQueue(
+        { it.reopen(ticketIds) },
+        { mutableState.update { if (it.notice?.reopen == ticketIds) it.copy(notice = null) else it } },
+    )
+
+    /** The change itself shows when the station sends the new queue. Orders and prints don't wait for it. */
+    private fun changeQueue(change: suspend (StationApi) -> Unit, done: () -> Unit) {
+        val current = link ?: return
+        scope.launch {
+            try {
+                change(current.api)
+                if (link === current) done()
+            } catch (e: StationError) {
+                report(e)
+            }
         }
     }
 
@@ -851,9 +983,12 @@ class Station(
         reprint: SavedOrder? = null,
         removed: RemovedLine? = null,
         toppings: ToppingChange? = null,
+        reopen: List<String>? = null,
     ) {
         noticeCount++
-        mutableState.update { it.copy(notice = Notice(noticeCount, kind, message, reprint, removed, toppings)) }
+        mutableState.update {
+            it.copy(notice = Notice(noticeCount, kind, message, reprint, removed, reopen, toppings))
+        }
     }
 
     private suspend fun report(e: StationError) {

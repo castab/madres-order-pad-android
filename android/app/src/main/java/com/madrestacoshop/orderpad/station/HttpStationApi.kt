@@ -5,6 +5,12 @@ import com.madrestacoshop.orderpad.domain.Menu
 import com.madrestacoshop.orderpad.printing.PaperJob
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -19,6 +25,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.sse.EventSource
+import okhttp3.sse.EventSourceListener
+import okhttp3.sse.EventSources
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
@@ -30,6 +40,10 @@ private val JSON = "application/json; charset=utf-8".toMediaType()
 private const val PRINT_SECONDS = 60L
 private const val QUICK_SECONDS = 10L
 
+/** The station says something at least every 15 seconds, so by then the connection is dead. */
+private const val SILENCE_SECONDS = 45L
+
+private const val UNREADABLE = "The station's answer couldn't be read."
 private const val WRONG_STATION = "The station at this address isn't the one this tablet signed in to."
 
 /** The address as typed: "192.168.8.1", with or without https:// and a port. */
@@ -101,25 +115,68 @@ internal class Transport(
             quick.newCall(request).execute().use { response ->
                 val text = response.body.string()
                 if (response.isSuccessful) return@use wireJson.decodeFromString(answer, text)
-                val message = runCatching { wireJson.decodeFromString(ErrorBody.serializer(), text).error.message }
-                    .getOrNull().orEmpty()
-                throw when {
-                    response.code == 401 -> StationError.SignedOut()
-                    response.code in 400..499 ->
-                        StationError.Refused(message.ifEmpty { "The station refused that request." })
-                    else -> StationError.NoAnswer(true, message.ifEmpty { "The station had a problem." })
-                }
+                throw failure(response.code, text)
             }
         } catch (e: SSLException) {
             throw StationError.NoAnswer(sent, if (sent) StationError.UNREACHABLE else WRONG_STATION)
         } catch (e: IOException) {
             throw StationError.NoAnswer(sent)
         } catch (e: SerializationException) {
-            throw StationError.NoAnswer(true, "The station's answer couldn't be read.")
+            throw StationError.NoAnswer(true, UNREADABLE)
         } catch (e: IllegalArgumentException) {
-            throw StationError.NoAnswer(true, "The station's answer couldn't be read.")
+            throw StationError.NoAnswer(true, UNREADABLE)
         }
     }
+
+    private fun failure(code: Int, body: String): StationError {
+        val message = runCatching { wireJson.decodeFromString(ErrorBody.serializer(), body).error.message }
+            .getOrNull().orEmpty()
+        return when (code) {
+            401 -> StationError.SignedOut()
+            in 400..499 -> StationError.Refused(message.ifEmpty { "The station refused that request." })
+            else -> StationError.NoAnswer(true, message.ifEmpty { "The station had a problem." })
+        }
+    }
+
+    /**
+     * Listens to server-sent events named [event] until the connection is lost, which is an error.
+     * Ends quietly when the station doesn't know the address.
+     */
+    fun <T> events(url: HttpUrl, contents: Map<String, KSerializer<out T>>): Flow<T> = callbackFlow {
+        val listening = client.newBuilder().readTimeout(SILENCE_SECONDS, TimeUnit.SECONDS).build()
+        val request = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
+        val source = EventSources.createFactory(listening).newEventSource(
+            request,
+            object : EventSourceListener() {
+                override fun onEvent(eventSource: EventSource, id: String?, type: String?, data: String) {
+                    val content = contents[type] ?: return
+                    val value = try {
+                        wireJson.decodeFromString(content, data)
+                    } catch (e: IllegalArgumentException) {
+                        close(StationError.NoAnswer(true, UNREADABLE))
+                        return
+                    }
+                    trySend(value)
+                }
+
+                override fun onClosed(eventSource: EventSource) {
+                    close(StationError.NoAnswer(true))
+                }
+
+                override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
+                    val refused = response?.takeUnless { it.isSuccessful }
+                    when {
+                        refused?.code == 404 -> close()
+                        refused != null ->
+                            close(failure(refused.code, runCatching { refused.body.string() }.getOrDefault("")))
+                        else -> close(StationError.NoAnswer(true))
+                    }
+                }
+            },
+        )
+        awaitClose { source.cancel() }
+        // None may be dropped: a later event can be about something else.
+    }.buffer(Channel.UNLIMITED).flowOn(io)
 }
 
 @Serializable
@@ -136,6 +193,12 @@ private data class Move(val offset: Int)
 
 @Serializable
 private data class Count(val count: Int)
+
+@Serializable
+private data class Enabled(val enabled: Boolean)
+
+@Serializable
+private data class Tickets(val ticketIds: List<String>)
 
 @Serializable
 private data class Checked(val checkedOutput: Boolean)
@@ -157,13 +220,15 @@ class HttpStationApi(address: HttpUrl, token: String, client: OkHttpClient) : St
         http.call("POST", path(*segments), Empty.serializer(), body)
     }
 
-    override suspend fun state(clock: Clock): StationView = http.call(
+    private fun HttpUrl.Builder.at(clock: Clock): HttpUrl = this
+        .addQueryParameter("at", clock.at.toString())
+        .addQueryParameter("zone", clock.zone)
+        .addQueryParameter("offset", clock.utcOffsetSeconds.toString())
+        .build()
+
+    override suspend fun state(clock: Clock, checkPrinter: Boolean): StationView = http.call(
         "GET",
-        http.url("v1", "state")
-            .addQueryParameter("at", clock.at.toString())
-            .addQueryParameter("zone", clock.zone)
-            .addQueryParameter("offset", clock.utcOffsetSeconds.toString())
-            .build(),
+        http.url("v1", "state").apply { if (checkPrinter) addQueryParameter("check", "true") }.at(clock),
         StationView.serializer(),
     )
 
@@ -182,6 +247,21 @@ class HttpStationApi(address: HttpUrl, token: String, client: OkHttpClient) : St
 
     override suspend fun recent(): List<SavedOrder> =
         http.call("GET", path("orders"), RecentOrders.serializer()).orders
+
+    override fun live(clock: Clock): Flow<Live> = http.events(
+        http.url("v1", "events").at(clock),
+        mapOf("queue" to Queue.serializer(), "printer" to PrinterState.serializer()),
+    )
+
+    override suspend fun setQueueEnabled(enabled: Boolean) {
+        http.call("PUT", path("queue"), Empty.serializer(), encode(Enabled.serializer(), Enabled(enabled)))
+    }
+
+    override suspend fun markDone(ticketIds: List<String>) =
+        post("queue", "done", body = encode(Tickets.serializer(), Tickets(ticketIds)))
+
+    override suspend fun reopen(ticketIds: List<String>) =
+        post("queue", "reopen", body = encode(Tickets.serializer(), Tickets(ticketIds)))
 
     override suspend fun paper(ticketId: String, reprint: Boolean, customerCopy: Boolean): PaperJob = http.call(
         "GET",

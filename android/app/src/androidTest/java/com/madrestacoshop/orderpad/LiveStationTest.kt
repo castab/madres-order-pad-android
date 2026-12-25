@@ -77,6 +77,8 @@ class LiveStationTest {
             compose.onNodeWithText("SIMULATED PRINTER — nothing is printed").assertExists()
 
             act("an empty draft", { state.draft.isBlank }) { newOrder(checkedOutput = true) }
+            waitFor("the queue") { state.queueLive }
+            act("the queue switched on", { state.queue?.enabled == true }) { setQueueEnabled(true) }
             val number = state.nextNumber
             compose.onNodeWithTag("protein-Asada").performScrollTo().performClick()
             compose.onNodeWithTag("protein-Asada").performScrollTo().performClick()
@@ -86,6 +88,16 @@ class LiveStationTest {
             assertTrue(state.draft.isBlank)
             assertEquals(number, state.lastTicket?.number)
             assertEquals("José test", state.lastTicket?.customerName)
+
+            waitFor("the order on the queue") { state.queue!!.open.lastOrNull()?.ticket?.id == state.lastTicket?.id }
+            val waiting = state.queue!!.open.last()
+            act("the order done", { state.queue!!.done.firstOrNull()?.ticket?.id == waiting.ticket.id }) {
+                markDone(listOf(waiting))
+            }
+            act("the order put back", { state.queue!!.open.lastOrNull()?.ticket?.id == waiting.ticket.id }) {
+                reopen(listOf(waiting.ticket.id))
+            }
+            act("the queue switched off", { state.queue?.enabled == false }) { setQueueEnabled(false) }
 
             compose.onNodeWithContentDescription("Recent orders").performClick()
             waitFor("the recent orders") {

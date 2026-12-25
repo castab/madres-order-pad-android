@@ -3,6 +3,7 @@
 gradlew text eol=lf
 *.sh text eol=lf
 *.go text eol=lf
+*.sql text eol=lf
 go.mod text eol=lf
 go.sum text eol=lf
 # Router scripts break with CRLF endings.

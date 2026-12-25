@@ -50,6 +50,9 @@ func serve(data, listen, device string) error {
 		return err
 	}
 	defer records.Close()
+	if u := records.Upgrade; u.From != u.To {
+		logger.Info("database upgraded", "from", u.From, "to", u.To, "backup", u.Backup)
+	}
 
 	var out printer.Printer
 	var simulated *printer.Simulated
@@ -65,7 +68,7 @@ func serve(data, listen, device string) error {
 	}
 
 	codes := &auth.Codes{}
-	owner := &station.Station{Store: records, Printer: out, Codes: codes, Check: identity.Check}
+	owner := &station.Station{Store: records, Printer: out, Codes: codes, Check: identity.Check, Log: logger}
 	interrupted, err := owner.Start()
 	if err != nil {
 		return err
@@ -73,6 +76,10 @@ func serve(data, listen, device string) error {
 	if interrupted > 0 {
 		logger.Warn("unfinished prints are now unknown; nothing is resent", "count", interrupted)
 	}
+
+	observing, stopObserving := context.WithCancel(context.Background())
+	defer stopObserving()
+	go owner.ObservePrinter(observing, station.CheckEvery)
 
 	server := &api.Server{
 		Station: owner, Store: records, Codes: codes, Limiter: &auth.Limiter{},
@@ -90,6 +97,7 @@ func serve(data, listen, device string) error {
 		// Handshake noise from other devices on the Wi-Fi isn't worth the flash.
 		ErrorLog: log.New(io.Discard, "", 0),
 	}
+	public.RegisterOnShutdown(server.CloseStreams)
 	listener, err := net.Listen("tcp", listen)
 	if err != nil {
 		return err

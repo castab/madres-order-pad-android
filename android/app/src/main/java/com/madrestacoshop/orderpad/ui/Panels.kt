@@ -105,6 +105,9 @@ private fun Toast(notice: Notice, state: StationState, vm: OrderViewModel) {
             notice.removed?.let { removed ->
                 ToastButton("Undo", enabled = state.canEdit) { vm.station.undoRemove(removed) }
             }
+            notice.reopen?.let { orders ->
+                ToastButton("Undo", enabled = state.queueLive) { vm.station.reopen(orders) }
+            }
             notice.toppings?.let { change ->
                 ToastButton("Undo", enabled = state.canEdit) {
                     vm.closeDrawer()
@@ -134,13 +137,13 @@ private fun ToastButton(text: String, enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** Comes and goes by itself, so it must not stand above anything staff tap. */
 @Composable
 fun PrinterNotice(printer: PrinterState, vm: OrderViewModel) {
     val blocker = printer.blocker
     if (printer.link != PrinterLink.CHECKING && blocker != null) {
         SectionCard(color = Brand.ExceptionTint, borderColor = Brand.Exception) {
             val away = printer.link == PrinterLink.UNREACHABLE
-            // Kept low, as it pushes the proteins down when it appears.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(
