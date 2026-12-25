@@ -159,7 +159,7 @@ func TestNothingWorksWithoutSigningIn(t *testing.T) {
 	r := newRig(t)
 	r.want(200, "GET", "/v1/health", nil)
 	for _, call := range [][2]string{
-		{"GET", "/v1/state" + clockQuery}, {"POST", "/v1/orders"}, {"POST", "/v1/codes"},
+		{"GET", "/v1/state" + clockQuery}, {"GET", "/v1/orders"}, {"POST", "/v1/orders"}, {"POST", "/v1/codes"},
 		{"POST", "/v1/unpair"}, {"POST", "/v1/printer/test"}, {"POST", "/v1/menu/choices"},
 		{"DELETE", "/v1/menu/choices/x"}, {"POST", "/v1/numbers/reset"}, {"POST", "/v1/sim"},
 		{"GET", "/v1/orders/x/paper"}, {"POST", "/v1/preview"}, {"POST", "/v1/orders/resolve"},
@@ -240,6 +240,11 @@ func TestOrderingEndToEnd(t *testing.T) {
 	r.want(200, "POST", "/v1/orders/"+id+"/reprint", map[string]any{"attemptId": "attempt-2"})
 	if len(r.printer.Jobs()) != 2 {
 		t.Fatal("no reprint")
+	}
+	recent := r.want(200, "GET", "/v1/orders", nil).body["orders"].([]any)
+	if len(recent) != 1 || recent[0].(map[string]any)["ticket"].(map[string]any)["id"] != id ||
+		len(recent[0].(map[string]any)["attempts"].([]any)) != 2 {
+		t.Fatal(recent)
 	}
 	if strings.Contains(strings.ToLower(r.logs.String()), "secretname") {
 		t.Fatal("a customer name was logged:\n" + r.logs.String())

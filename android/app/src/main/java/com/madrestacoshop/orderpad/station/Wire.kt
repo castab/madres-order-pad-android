@@ -84,6 +84,16 @@ data class Attempt(
     val unresolved: Boolean get() = status == AttemptStatus.UNKNOWN && !acknowledged
 }
 
+/** An order the station keeps, with every try at printing it, oldest first. */
+@Serializable
+data class SavedOrder(val ticket: OrderTicket, val attempts: List<Attempt> = emptyList()) {
+    /** Whether it came with a customer slip. Reprints repeat the original, so any attempt can say. */
+    val customerCopy: Boolean get() = (attempts.firstOrNull { !it.reprint } ?: attempts.firstOrNull())?.customerCopy == true
+}
+
+@Serializable
+data class RecentOrders(val orders: List<SavedOrder>)
+
 /** What one print request came to. */
 @Serializable
 data class Outcome(
@@ -119,6 +129,8 @@ data class StationView(
     val lastTicket: OrderTicket? = null,
     val lastTicketAttempts: List<Attempt> = emptyList(),
     val latestAttempt: Attempt? = null,
+    /** What [latestAttempt] printed, which may be older than [lastTicket]. */
+    val latestTicket: OrderTicket? = null,
     val today: Tally = Tally(),
     val printer: PrinterState,
     val printing: Boolean = false,

@@ -53,7 +53,11 @@ class FakeStation : StationApi {
 
     private fun message(status: AttemptStatus) = "Printer says $status."
 
+    /** Whether each print, in order, included a customer slip. */
+    val customerCopies = mutableListOf<Boolean>()
+
     private fun printed(ticket: OrderTicket, attemptId: String, reprint: Boolean, customerCopy: Boolean): Printed {
+        customerCopies += customerCopy
         val attempt = Attempt(
             id = attemptId,
             ticketId = ticket.id,
@@ -108,6 +112,11 @@ class FakeStation : StationApi {
             printed(tickets.first { it.id == ticketId }, request.attemptId, reprint = true, request.customerCopy)
         }
 
+    override suspend fun recent(): List<SavedOrder> {
+        enter("recent")
+        return tickets.asReversed().map { ticket -> SavedOrder(ticket, attempts.filter { it.ticketId == ticket.id }) }
+    }
+
     override suspend fun resolve(attemptId: String): Resolved {
         enter("resolve")
         val attempt = attempts.firstOrNull { it.id == attemptId } ?: return Resolved(false)
@@ -124,6 +133,7 @@ class FakeStation : StationApi {
             lastTicket = last,
             lastTicketAttempts = attempts.filter { it.ticketId == last?.id },
             latestAttempt = attempts.lastOrNull(),
+            latestTicket = attempts.lastOrNull()?.let { latest -> tickets.first { it.id == latest.ticketId } },
             today = Tally(tickets.sumOf { ticket -> ticket.plates.sumOf { it.tacoCount } }),
             printer = PrinterState(PrinterLink.READY, "Ready.", PrinterKind.SIMULATED),
         )

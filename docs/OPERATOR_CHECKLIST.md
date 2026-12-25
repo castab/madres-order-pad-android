@@ -9,7 +9,6 @@ For an event. The router runs the order station; the tablet takes orders.
 - [ ] Spare 80 mm paper rolls packed.
 - [ ] Tablet charged, and set to the correct date, time and time zone (tickets and
       **Today** follow the tablet's clock).
-- [ ] Screen timeout set long enough for service (Settings > Display).
 - [ ] If the tablet has never signed in, or was signed out: a sign-in code.
 
 ## At the table
@@ -32,8 +31,23 @@ printer: nothing will print.
 1. Tap a protein once per taco.
 2. To change toppings, tap the line. Choose **All** or **Just 1** when asked.
 3. Add sides. Use **+ New plate** for another plate.
-4. Name and **Customer copy** are optional.
-5. **Print order**. Hand the pickup slip to the customer and the ticket to the cook.
+4. Add a name to call out, or leave it blank and call the number.
+5. **Print order**. The ticket goes to the cook. You can start tapping the next
+   order right away.
+
+New tacos go on the highlighted plate. Changing anything on another plate makes that
+one the highlighted plate.
+
+**Customer copy** is a switch that stays as you leave it. Turn it on when it gets
+busy and you stop asking for names: every order then also prints a numbered slip
+for the customer. Turn it off when things slow down.
+
+Removed the wrong line, or changed the toppings of too many tacos? Tap **Undo** in the
+message at the top. To start the whole
+order over, tap **Clear** beside **This order**; it asks first, and nothing prints.
+
+The screen stays on while the app is showing, so keep the tablet charged. Press the
+power button when you're done.
 
 ## When something goes wrong
 
@@ -42,10 +56,13 @@ printer: nothing will print.
 | **Can't reach station** | Check the tablet is on the router's Wi-Fi and the router has power. **Try again**. The order stays on the tablet. |
 | **Cover open** or **Out of paper** | Fix it, **Check printer**, then **Print order** again. |
 | "The printer didn't answer…", or the printer isn't ready | Check the printer's power, cable, cover and paper. Then **Check printer**, then **Print order** again. |
+| **"This order was not sent"** | It came back in place of the order you had started, which is kept. Tap **Print order** to try again, or **Change this order**. Your next order returns after it. |
 | **Waiting to hear from the station** | The order may have printed. Look at the paper. Leave the order; the tablet asks again, or tap **Ask again**. |
 | **"#NNNN is saved but was not printed"** | Fix the printer, then **Reprint saved order**. **New order** drops it from the screen; the tacos stay in Today. |
 | **"Outcome unknown"** | **Look at the printer first.** Tick **I checked the output**. If the ticket is missing or cut off, **Reprint**; if it is complete, choose **New order** or **Continue without reprinting**. |
-| Customer or cook lost a ticket | Printer icon at the top right reprints the last order, marked **REPRINT**. |
+| Customer or cook lost a ticket | **Reprint #NNNN** at the top right prints the last order again, marked **REPRINT**, with a customer slip if it had one the first time. For an older one, tap **Recent**, find it by number or name, and tap **Reprint** beside it. |
+| Someone asks what was on an order | **Recent**, then tap the order to see its plates and sides. It lists the last 50 sent from this tablet since it was signed in. |
+| "Plate N has sides but no tacos" | Nothing was printed. Add tacos to that plate or remove it, then **Print order** again. |
 | "Saving needs attention" / **Retry saving** | The tablet couldn't save the order being built. Tap **Retry saving**. |
 | The sign-in screen | The station signed this tablet out. Sign in with a new code; the order is still there. |
 

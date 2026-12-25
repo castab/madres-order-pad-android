@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -45,6 +46,7 @@ import com.madrestacoshop.orderpad.station.PrinterLink
 import com.madrestacoshop.orderpad.station.PrinterState
 import com.madrestacoshop.orderpad.station.Notice
 import com.madrestacoshop.orderpad.station.NoticeKind
+import com.madrestacoshop.orderpad.station.SavedOrder
 import com.madrestacoshop.orderpad.station.StationState
 import com.madrestacoshop.orderpad.ui.theme.Brand
 import kotlinx.coroutines.delay
@@ -98,21 +100,35 @@ private fun Toast(notice: Notice, state: StationState, vm: OrderViewModel) {
         Row(Modifier.padding(start = 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(symbol, style = MaterialTheme.typography.titleLarge, color = accent, fontWeight = FontWeight.Bold)
             Text(notice.message, Modifier.weight(1f, fill = false).padding(horizontal = 12.dp, vertical = 8.dp))
-            if (notice.offerReprint && state.lastTicket != null) {
-                // Smaller than a screen button to suit the toast; the touch target stays 48 dp.
-                OutlinedButton(
-                    onClick = { vm.reprint() },
-                    enabled = !state.busy && state.unresolved == null && state.pending == null,
-                    modifier = Modifier.height(36.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                ) {
-                    Text("Reprint", style = MaterialTheme.typography.labelLarge)
+            notice.removed?.let { removed ->
+                ToastButton("Undo", enabled = state.canEdit) { vm.station.undoRemove(removed) }
+            }
+            notice.toppings?.let { change ->
+                ToastButton("Undo", enabled = state.canEdit) {
+                    vm.closeDrawer()
+                    vm.station.undoToppings(change)
                 }
+            }
+            notice.reprint?.let { order ->
+                ToastButton("Reprint", enabled = state.canReprint) { vm.reprint(order) }
             }
             IconButton(onClick = { vm.station.dismissNotice(notice.id) }, modifier = Modifier.size(48.dp)) {
                 Icon(painterResource(R.drawable.ic_close), "Dismiss")
             }
         }
+    }
+}
+
+/** Smaller than a screen button to suit the toast; the touch target stays 48 dp. */
+@Composable
+private fun ToastButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.height(36.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -122,12 +138,17 @@ fun PrinterNotice(printer: PrinterState, vm: OrderViewModel) {
     if (printer.link != PrinterLink.CHECKING && blocker != null) {
         SectionCard(color = Brand.ExceptionTint, borderColor = Brand.Exception) {
             val away = printer.link == PrinterLink.UNREACHABLE
-            Text(
-                if (away) "Can't reach the station" else "Printer needs attention",
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(blocker)
-            SecondaryButton(if (away) "Try again" else "Check printer", onClick = { vm.station.checkPrinter() })
+            // Kept low, as it pushes the proteins down when it appears.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (away) "Can't reach the station" else "Printer needs attention",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(blocker)
+                }
+                SecondaryButton(if (away) "Try again" else "Check printer", onClick = { vm.station.checkPrinter() })
+            }
         }
     } else if (printer.paperLow) {
         SectionCard(color = Brand.GoldTint, borderColor = Brand.Gold) {
@@ -170,6 +191,29 @@ fun WaitingPanel(state: StationState, vm: OrderViewModel) {
     }
 }
 
+/** An order that wasn't sent, back in place of the one being built. Taps wait until it is noticed. */
+@Composable
+fun ReturnedOrderPanel(vm: OrderViewModel) {
+    SectionCard(color = Brand.GoldTint, borderColor = Brand.GoldDark) {
+        Heading("This order was not sent")
+        Text("Nothing was printed. Tap Print order to try again, or change it first.")
+        SecondaryButton("Change this order", onClick = { vm.station.resumeOrder() })
+    }
+}
+
+/** Says where the order started during a print went. */
+@Composable
+fun NextOrderNote(state: StationState) {
+    val next = state.next?.draft ?: return
+    SectionCard {
+        Text("Your next order is kept", style = MaterialTheme.typography.titleMedium)
+        Text(
+            listOfNotNull(next.name.ifBlank { null }, plural(next.tacoCount, "taco")).joinToString(" · ") +
+                ". It comes back once this one is done.",
+        )
+    }
+}
+
 /** The same for a reprint, which doesn't involve the order being built. */
 @Composable
 fun UnansweredReprint(state: StationState, vm: OrderViewModel) {
@@ -187,14 +231,17 @@ fun UnansweredReprint(state: StationState, vm: OrderViewModel) {
 @Composable
 fun RecoveryPanel(state: StationState, vm: OrderViewModel) {
     val attempt = state.unresolved ?: return
-    val ticket = state.lastTicket ?: return
-    val locked = state.lockedTicket != null
+    // Without its order there is nothing to reprint, but staff can still say they looked.
+    val order = state.unresolvedOrder
+    val locked = state.lockedTicket?.id == attempt.ticketId
     val ready = vm.outputChecked && !state.busy && state.pending == null
     SectionCard(color = Brand.ExceptionTint, borderColor = Brand.Exception) {
         Heading("Outcome unknown · check the printer before continuing")
         Text(
-            "${if (attempt.reprint) "Reprint of order" else "Order"} #${ticket.reference}" +
-                (ticket.customerName?.let { " · $it" } ?: ""),
+            listOfNotNull(
+                (if (attempt.reprint) "Reprint of order" else "Order") + order?.let { " #${it.ticket.reference}" }.orEmpty(),
+                order?.ticket?.customerName,
+            ).joinToString(" · "),
             style = MaterialTheme.typography.headlineSmall,
         )
         attempt.message?.let { Text(it) }
@@ -207,6 +254,7 @@ fun RecoveryPanel(state: StationState, vm: OrderViewModel) {
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
+                .clip(MaterialTheme.shapes.medium)
                 .toggleable(value = vm.outputChecked, role = Role.Checkbox, onValueChange = { vm.outputChecked = it }),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -215,7 +263,9 @@ fun RecoveryPanel(state: StationState, vm: OrderViewModel) {
             Text("I checked the output and am ready to continue.")
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PrimaryButton("Reprint #${ticket.reference}", onClick = { vm.reprint() }, enabled = ready)
+            if (order != null) {
+                PrimaryButton("Reprint #${order.ticket.reference}", onClick = { vm.reprint(order) }, enabled = ready)
+            }
             if (locked) {
                 SecondaryButton("New order", onClick = { vm.newOrder() }, enabled = ready)
             } else {
@@ -230,7 +280,8 @@ fun RecoveryPanel(state: StationState, vm: OrderViewModel) {
 @Composable
 fun SavedOrderPanel(state: StationState, vm: OrderViewModel) {
     val ticket = state.lockedTicket ?: return
-    val last = state.lastTicketAttempts.lastOrNull { it.ticketId == ticket.id }
+    val order = SavedOrder(ticket, state.lastTicketAttempts.filter { it.ticketId == ticket.id })
+    val last = order.attempts.lastOrNull()
     val free = !state.busy && state.pending == null
     SectionCard(color = Brand.GoldTint, borderColor = Brand.GoldDark) {
         Heading(
@@ -243,7 +294,7 @@ fun SavedOrderPanel(state: StationState, vm: OrderViewModel) {
         last?.message?.let { Text(it) }
         Text("The ticket is kept. Reprint it once the printer is ready, or start a new order.")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PrimaryButton("Reprint saved order", onClick = { vm.reprint() }, enabled = free)
+            PrimaryButton("Reprint saved order", onClick = { vm.reprint(order) }, enabled = free)
             SecondaryButton(
                 "New order",
                 onClick = { vm.confirmation = Confirmation.LeaveSavedOrder },

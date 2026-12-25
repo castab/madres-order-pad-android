@@ -67,16 +67,23 @@ fun OrderDraft.removeLine(plate: Int, line: Int): OrderDraft {
     return withPlate(plate, target.copy(lines = target.lines.filterIndexed { i, _ -> i != line }))
 }
 
-/** Changes the toppings of a whole line, or splits [justOne] taco off it. */
-fun OrderDraft.setLineToppings(plate: Int, line: Int, without: Collection<Topping>, justOne: Boolean = false): OrderDraft {
+/** Puts a removed line back on the plate it came from, joining a line that now matches it. */
+fun OrderDraft.restoreLine(plateId: Int, line: TacoLine): OrderDraft {
+    val index = plates.indexOfFirst { it.id == plateId }
+    val target = plate(index)
+    return withPlate(index, target.copy(lines = merge(target.lines, line)))
+}
+
+/** Changes the toppings of a whole line, or splits [only] so many tacos off it. */
+fun OrderDraft.setLineToppings(plate: Int, line: Int, without: Collection<Topping>, only: Int? = null): OrderDraft {
     val saved = line(plate, line)
     val next = saved.copy(without = canonicalToppings(without))
     if (next.key == saved.key) return this
     val target = plate(plate)
-    val lines = if (justOne && saved.quantity > 1) {
+    val lines = if (only != null && only < saved.quantity) {
         merge(
-            target.lines.mapIndexed { i, it -> if (i == line) it.copy(quantity = it.quantity - 1) else it },
-            next.copy(quantity = 1),
+            target.lines.mapIndexed { i, it -> if (i == line) it.copy(quantity = it.quantity - only) else it },
+            next.copy(quantity = only),
         )
     } else {
         replaceLine(target.lines, line, next)
@@ -118,6 +125,31 @@ fun OrderDraft.togglePlateTopping(plate: Int, topping: Topping): OrderDraft {
 /** Whole-plate Plain (all toppings) or All toppings (empty). */
 fun OrderDraft.setPlateToppings(plate: Int, without: Collection<Topping>): OrderDraft =
     mapPlateLines(plate) { canonicalToppings(without) }
+
+/** A plate's tacos on either side of a topping change, to take it back later. */
+data class ToppingChange(val plateId: Int, val before: List<TacoLine>, val after: List<TacoLine>) {
+    /**
+     * [draft] as if this had never been done, keeping tacos added since. Null when too much has
+     * changed to tell which tacos were which.
+     */
+    fun undone(draft: OrderDraft): OrderDraft? {
+        val index = draft.plates.indexOfFirst { it.id == plateId }
+        val plate = draft.plates.getOrNull(index) ?: return null
+        fun List<TacoLine>.count(key: LineKey) = firstOrNull { it.key == key }?.quantity ?: 0
+        val lines = (before + plate.lines + after).distinctBy { it.key }.map {
+            it.copy(quantity = before.count(it.key) + plate.lines.count(it.key) - after.count(it.key))
+        }
+        if (lines.any { it.quantity !in 0..Limits.MAX_PER_LINE }) return null
+        val next = plate.copy(lines = lines.filter { it.quantity > 0 })
+        return draft.copy(plates = draft.plates.mapIndexed { i, it -> if (i == index) next else it })
+    }
+}
+
+/** Whether going from [before] to [after] left all tacos the same in some topping they differed in. */
+fun evenedOut(before: List<TacoLine>, after: List<TacoLine>): Boolean = allToppings.any { topping ->
+    fun List<TacoLine>.mixed() = map { topping in it.without }.distinct().size > 1
+    before.mixed() && !after.mixed()
+}
 
 fun OrderDraft.toggleSide(plate: Int, side: String): OrderDraft {
     val target = plate(plate)
@@ -171,10 +203,17 @@ private fun orderPlate(plate: Plate, menu: Menu): Plate {
     )
 }
 
-/** The plates a ticket would carry: empty plates dropped, menu ordered, limits checked. */
+/**
+ * The plates a ticket would carry: empty plates dropped, menu ordered, limits checked. A plate
+ * with sides but no tacos is refused, as dropping it would lose the sides.
+ */
 fun OrderDraft.printablePlates(menu: Menu): List<Plate> {
     val filled = plates.filter { it.lines.isNotEmpty() }
     if (filled.isEmpty()) refuse("Tap a protein to start your order.")
+    val sidesOnly = plates.indexOfFirst { it.lines.isEmpty() && it.sides.isNotEmpty() }
+    if (sidesOnly >= 0) {
+        refuse("Plate ${sidesOnly + 1} has sides but no tacos. Add tacos to it, or remove the plate. Nothing was printed.")
+    }
     checkSize(filled)
     filled.forEach { plate ->
         if (plate.lines.any { it.quantity !in 1..Limits.MAX_PER_LINE }) {
@@ -183,4 +222,21 @@ fun OrderDraft.printablePlates(menu: Menu): List<Plate> {
         if (plate.lines.map { it.key }.toSet().size != plate.lines.size) refuse("A plate lists the same taco twice.")
     }
     return filled.map { orderPlate(it, menu).copy(id = 0) }
+}
+
+/** A plate, and the line on it when one is meant. */
+data class Place(val plateId: Int, val line: LineKey? = null)
+
+/**
+ * Where to look after an edit: the line that gained tacos, or the plate just switched to.
+ * Null when neither happened, as when toppings change or something is taken off.
+ */
+fun OrderDraft.placeToShow(before: OrderDraft): Place? {
+    if (tacoCount > before.tacoCount) {
+        plates.forEach { plate ->
+            val held = before.plates.firstOrNull { it.id == plate.id }?.lines.orEmpty().associate { it.key to it.quantity }
+            plate.lines.firstOrNull { it.quantity > (held[it.key] ?: 0) }?.let { return Place(plate.id, it.key) }
+        }
+    }
+    return Place(active.id).takeIf { active.id != before.active.id }
 }

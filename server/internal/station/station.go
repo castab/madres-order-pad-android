@@ -331,6 +331,16 @@ func (s *Station) Paper(deviceID, ticketID string, reprint, customerCopy bool) (
 	return ticket.Order(t, reprint, customerCopy), nil
 }
 
+// recentOrders is how far back a tablet can look up and reprint its orders.
+const recentOrders = 50
+
+// Recent lists the tablet's own latest orders, newest first.
+func (s *Station) Recent(deviceID string) ([]store.Saved, error) {
+	// State reports a result that still can't be saved; the list is useful anyway.
+	_ = s.Flush()
+	return s.Store.Recent(deviceID, recentOrders)
+}
+
 // View is everything one tablet shows.
 type View struct {
 	store.Snapshot

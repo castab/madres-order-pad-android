@@ -180,6 +180,9 @@ class HttpStationApi(address: HttpUrl, token: String, client: OkHttpClient) : St
         encode(ReprintRequest.serializer(), request), PRINT_SECONDS,
     )
 
+    override suspend fun recent(): List<SavedOrder> =
+        http.call("GET", path("orders"), RecentOrders.serializer()).orders
+
     override suspend fun paper(ticketId: String, reprint: Boolean, customerCopy: Boolean): PaperJob = http.call(
         "GET",
         http.url("v1", "orders", ticketId, "paper")

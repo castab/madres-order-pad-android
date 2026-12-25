@@ -53,9 +53,11 @@ use whatever number is next and write it here: ______
 - [ ] One job, **two cuts**, pickup slip first with no food details.
 - [ ] Ticket: 5 tacos, 2 plates, 3 Asada, 2 Chicken. Plate one: 2 Asada CON TODO and 1 Asada NO ONION, with grilled onions. Plate two: 2 Chicken PLAIN, NO SIDES.
 - [ ] Start a new draft with one **Chorizo**. Rename **Chicken** to **Pollo** in **Edit menu**.
-- [ ] Turn **Customer copy** off and reprint the last order: **one cut**, **REPRINT** warning, label still **Chicken**, same number, time and ticket ID.
-- [ ] Today still counts 5 (from an empty tally), and the Chorizo draft is untouched.
+- [ ] **Customer copy** is still on. Turn it off and reprint the last order: still **two cuts**, as it printed the first time, with the **REPRINT** warning on the ticket, label still **Chicken**, same number, time and ticket ID.
+- [ ] **Customer copy** is still off, and the Chorizo order prints with **one cut**.
+- [ ] Before the Chorizo order is printed, Today still counts 5 (from an empty tally), and the reprint left that draft untouched.
 - [ ] The next new order takes the next number.
+- [ ] Tap **Recent** and reprint the order before last: its own number and **REPRINT** on paper, and the button at the top right still names the newest order.
 - [ ] Rename **Pollo** back to **Chicken**.
 
 ## Interruptions

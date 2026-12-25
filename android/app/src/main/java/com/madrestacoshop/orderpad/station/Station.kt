@@ -5,9 +5,14 @@ import com.madrestacoshop.orderpad.domain.Menu
 import com.madrestacoshop.orderpad.domain.OrderDraft
 import com.madrestacoshop.orderpad.domain.OrderTicket
 import com.madrestacoshop.orderpad.domain.RuleViolation
+import com.madrestacoshop.orderpad.domain.ToppingChange
 import com.madrestacoshop.orderpad.domain.businessDayStart
+import com.madrestacoshop.orderpad.domain.evenedOut
 import com.madrestacoshop.orderpad.domain.orderedBy
 import com.madrestacoshop.orderpad.domain.printablePlates
+import com.madrestacoshop.orderpad.domain.removeLine
+import com.madrestacoshop.orderpad.domain.restoreLine
+import com.madrestacoshop.orderpad.domain.selectPlate
 import com.madrestacoshop.orderpad.printing.PaperJob
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -44,6 +49,13 @@ private const val STILL_PRINTING_MS = 2_000L
 /** The least time an asked-for printer check shows. */
 private const val CHECK_SHOWN_MS = 800L
 
+/** This tablet's latest orders, or why they can't be shown. */
+sealed interface RecentAnswer {
+    data class Ready(val orders: List<SavedOrder>) : RecentAnswer
+
+    data class Unavailable(val message: String) : RecentAnswer
+}
+
 /** Paper the station laid out, or why it can't be shown. */
 sealed interface PaperAnswer {
     data class Ready(val job: PaperJob) : PaperAnswer
@@ -59,6 +71,9 @@ sealed interface PaperAnswer {
  *
  * A print request is recorded on the tablet before it is sent. If no answer
  * comes, the station is asked what became of it; it is never sent again.
+ *
+ * While an order is on its way, the next one is already on screen. If the first
+ * wasn't printed it returns to the screen, and the next waits behind it.
  *
  * Call it from the main thread.
  */
@@ -125,11 +140,13 @@ class Station(
                 customerCopy = draft.customerCopy,
                 lockedTicket = draft.locked,
                 pending = draft.pending,
+                next = draft.next,
                 menu = cache?.menu ?: Menu(),
                 nextNumber = cache?.nextNumber ?: 1,
                 lastTicket = cache?.lastTicket,
                 lastTicketAttempts = cache?.lastTicketAttempts.orEmpty(),
                 latestAttempt = cache?.latestAttempt,
+                latestTicket = cache?.latestTicket,
                 today = cache?.takeIf { saved -> saved.todaySince == since }?.today ?: it.today,
             )
         }
@@ -194,6 +211,7 @@ class Station(
                 lastTicket = null,
                 lastTicketAttempts = emptyList(),
                 latestAttempt = null,
+                latestTicket = null,
                 printer = PrinterState.CHECKING,
             )
         }
@@ -218,13 +236,106 @@ class Station(
             return
         }
         if (next == current.draft) return
-        mutableState.update { it.copy(draft = next) }
+        mutableState.update {
+            // An Undo that no longer fits what is on the plate is withdrawn.
+            val stale = it.notice?.toppings?.let { change -> change.undone(next) == null } == true
+            it.copy(draft = next, notice = if (stale) null else it.notice)
+        }
         persistSoon()
     }
 
+    /** Takes a line off a plate, which becomes the active one, and offers to put it back. */
+    fun removeLine(plate: Int, line: Int) {
+        val before = state.value.draft
+        val from = before.plates.getOrNull(plate) ?: return
+        val taco = from.lines.getOrNull(line) ?: return
+        edit { it.removeLine(plate, line).selectPlate(plate) }
+        if (state.value.draft == before) return
+        val where = if (before.plates.size > 1) " from plate ${plate + 1}" else ""
+        notify(NoticeKind.INFO, "Removed ${taco.quantity} ${taco.displayName}$where.", removed = RemovedLine(from.id, taco))
+    }
+
+    /** Puts a removed line back, beside anything changed since. */
+    fun undoRemove(removed: RemovedLine) {
+        mutableState.update { if (it.notice?.removed == removed) it.copy(notice = null) else it }
+        edit { it.restoreLine(removed.plateId, removed.line) }
+    }
+
+    /**
+     * Changes toppings on a plate, which becomes the active one. When tacos that differed end up
+     * alike, tapping again can't tell them apart, so an Undo is offered. False if it was refused.
+     */
+    fun changeToppings(plate: Int, wholePlate: Boolean, change: (OrderDraft) -> OrderDraft): Boolean {
+        val before = state.value.draft
+        val from = before.plates.getOrNull(plate) ?: return false
+        // Several taps in a row are taken back together, to where the first one started.
+        val earlier = state.value.notice?.toppings?.takeIf { it.plateId == from.id }
+        val origin = earlier?.undone(before)?.plates?.get(plate)?.lines ?: from.lines
+        var refused = true
+        edit { draft -> change(draft).selectPlate(plate).also { refused = false } }
+        val after = state.value.draft.plates.getOrNull(plate)?.lines ?: return false
+        if (refused || after == from.lines) return !refused
+        val lost = if (wholePlate) evenedOut(from.lines, after) else after.size < from.lines.size
+        when {
+            after.toSet() == origin.toSet() -> mutableState.update { if (it.notice?.toppings != null) it.copy(notice = null) else it }
+            earlier != null || lost -> {
+                val where = if (before.plates.size > 1) " on plate ${plate + 1}" else ""
+                notify(NoticeKind.INFO, "Changed toppings$where.", toppings = ToppingChange(from.id, origin, after))
+            }
+        }
+        return true
+    }
+
+    /** Gives tacos back the toppings they had, keeping any added since. */
+    fun undoToppings(change: ToppingChange) {
+        mutableState.update { if (it.notice?.toppings == change) it.copy(notice = null) else it }
+        edit { change.undone(it) ?: it }
+    }
+
+    /**
+     * Throws away the order being built. Confirmed by the screen first. It never left this tablet,
+     * so the station isn't asked, and a reprint still waiting for its answer keeps waiting.
+     */
+    fun clearDraft() {
+        if (!state.value.canEdit) return
+        mutableState.update { it.withNextOrder().copy(notice = null) }
+        persistSoon()
+    }
+
+    /** Goes back to changing an order that returned unsent. The next one keeps waiting. */
+    fun resumeOrder() {
+        mutableState.update { if (it.returned) it.copy(resumed = true) else it }
+    }
+
+    /** Puts the next order on screen: the one held back, or a new one. */
+    private fun StationState.withNextOrder(): StationState = copy(
+        draftId = next?.draftId ?: newId(),
+        draft = next?.draft ?: OrderDraft(),
+        next = null,
+        resumed = false,
+        notice = notice?.withoutUndo(),
+    )
+
+    /** Puts an order that was on its way back on screen, holding back the one started since. */
+    private fun StationState.withSentOrderBack(): StationState {
+        val back = sent ?: return this
+        return copy(
+            draftId = back.draftId,
+            draft = back.draft,
+            sent = null,
+            next = HeldOrder(draftId, draft).takeUnless { draft.isBlank },
+            resumed = false,
+            notice = notice?.withoutUndo(),
+        )
+    }
+
+    /** An Undo belongs to the order it was offered for. */
+    private fun Notice.withoutUndo(): Notice? = takeIf { it.removed == null && it.toppings == null }
+
+    /** Stays as set, order after order, until someone switches it. */
     fun setCustomerCopy(value: Boolean) {
         val current = state.value
-        if (current.loading || current.busy || current.awaiting) return
+        if (current.loading || current.awaiting) return
         mutableState.update { it.copy(customerCopy = value) }
         persistSoon()
     }
@@ -232,12 +343,15 @@ class Station(
     /** Writes the draft as it is now; returns once it is on disk. */
     private suspend fun persist(): Boolean = writes.withLock {
         val current = state.value
+        // An order on its way is written as the one on screen, which it is again after a restart.
+        val order = current.withSentOrderBack()
         val record = DeviceDraft(
-            current.draftId,
-            current.draft,
-            current.customerCopy,
-            current.lockedTicket,
-            current.pending,
+            order.draftId,
+            order.draft,
+            order.customerCopy,
+            order.lockedTicket,
+            order.pending,
+            order.next,
         )
         try {
             withContext(io) { files.writeDraft(record) }
@@ -258,35 +372,33 @@ class Station(
     }
 
     private fun startOver() {
-        mutableState.update {
-            it.copy(
-                draftId = newId(),
-                draft = OrderDraft(),
-                customerCopy = false,
-                lockedTicket = null,
-                pending = null,
-            )
-        }
+        mutableState.update { it.withNextOrder().copy(lockedTicket = null, pending = null) }
     }
 
+    /** Nothing was printed, so an order that was on its way is back on screen. */
     private fun clearPending() {
-        mutableState.update { it.copy(pending = null) }
+        mutableState.update { it.withSentOrderBack().copy(pending = null) }
         persistSoon()
     }
 
     // --- Printing ---
 
-    /** Asks the station to number, save and print the draft, once. */
+    /**
+     * Asks the station to number, save and print the draft, once. The next order can be started
+     * right away, so nothing tapped during the print is lost.
+     */
     fun submit() = exclusively { current ->
         val before = state.value
         if (before.lockedTicket != null || before.unresolved != null || before.pending != null) return@exclusively
         // Refuse an unprintable order before involving the station.
         val plates = before.draft.printablePlates(before.menu)
         val pending = PendingPrint(newId(), reprint = false, station = current.station)
-        if (!record(pending)) return@exclusively
         val clock = clock()
-        mutableState.update { it.copy(sending = "the order") }
-        deliver(current) {
+        mutableState.update {
+            it.withNextOrder().copy(sent = HeldOrder(before.draftId, before.draft), sending = "the order")
+        }
+        if (!record(pending)) return@exclusively
+        deliver(current, before.customerCopy) {
             current.api.submit(
                 SubmitRequest(
                     before.draftId,
@@ -302,12 +414,15 @@ class Station(
         }
     }
 
-    /** A new attempt for the last saved order: same number, ticket and labels. */
-    fun reprint(checkedOutput: Boolean = false) = exclusively { current ->
+    /**
+     * A new attempt for a saved order: same number, ticket and labels, and a customer slip if it
+     * had one. Without an [order], the one whose outcome is unknown, or else the last.
+     */
+    fun reprint(order: SavedOrder? = null, checkedOutput: Boolean = false) = exclusively { current ->
         val before = state.value
         if (before.pending != null) return@exclusively
-        val ticket = before.lastTicket ?: before.lockedTicket
-        if (ticket == null) {
+        val saved = order ?: before.unresolvedOrder ?: before.lastOrder ?: before.lockedTicket?.let { SavedOrder(it) }
+        if (saved == null) {
             notify(NoticeKind.PROBLEM, "There's no order to reprint yet.")
             return@exclusively
         }
@@ -315,11 +430,13 @@ class Station(
             notify(NoticeKind.PROBLEM, CHECK_FIRST)
             return@exclusively
         }
+        val ticket = saved.ticket
         val pending = PendingPrint(newId(), reprint = true, ticket, current.station)
         if (!record(pending)) return@exclusively
         mutableState.update { it.copy(sending = "order #${ticket.reference}") }
-        deliver(current) {
-            current.api.reprint(ticket.id, ReprintRequest(pending.attemptId, checkedOutput, before.customerCopy))
+        // What the order printed the first time, whatever the switch says for the next one.
+        deliver(current, saved.customerCopy) {
+            current.api.reprint(ticket.id, ReprintRequest(pending.attemptId, checkedOutput, saved.customerCopy))
         }
     }
 
@@ -327,12 +444,16 @@ class Station(
     private suspend fun record(pending: PendingPrint): Boolean {
         mutableState.update { it.copy(pending = pending) }
         if (persist()) return true
-        mutableState.update { it.copy(pending = null) }
+        mutableState.update { it.withSentOrderBack().copy(pending = null) }
         notify(NoticeKind.PROBLEM, "Nothing was sent. $SAVE_PROBLEM")
         return false
     }
 
-    private suspend fun deliver(current: Link, send: suspend () -> Printed): Unit = withContext(NonCancellable) {
+    private suspend fun deliver(
+        current: Link,
+        customerCopy: Boolean,
+        send: suspend () -> Printed,
+    ): Unit = withContext(NonCancellable) {
         try {
             val printed = send()
             val attempt = printed.attempt?.takeIf { it.id.isNotEmpty() } ?: Attempt(
@@ -340,7 +461,7 @@ class Station(
                 ticketId = printed.ticket.id,
                 createdAtMillis = now().toEpochMilli(),
                 reprint = state.value.pending?.reprint == true,
-                customerCopy = state.value.customerCopy,
+                customerCopy = customerCopy,
             )
             val outcome = printed.outcome
             settle(printed.ticket, attempt.copy(status = outcome.status, message = outcome.message), outcome)
@@ -361,6 +482,9 @@ class Station(
                 offline()
                 notify(NoticeKind.PROBLEM, "${e.message} Nothing was sent. The order is still here.")
             }
+        } finally {
+            // Without an answer it can't stay out of sight. Either way, sending is over.
+            mutableState.update { it.withSentOrderBack().copy(sending = null) }
         }
         refreshFrom(current)
     }
@@ -372,29 +496,30 @@ class Station(
         val accepted = outcome.status == AttemptStatus.ACCEPTED
         generation++
         mutableState.update {
-            it.copy(
-                lastTicket = ticket,
-                lastTicketAttempts = if (it.lastTicket?.id == ticket.id) {
-                    it.lastTicketAttempts.filterNot { each -> each.id == attempt.id } + attempt
-                } else {
-                    listOf(attempt)
-                },
-                latestAttempt = attempt,
-                pending = null,
-            )
+            val next = it.copy(latestAttempt = attempt, latestTicket = ticket, pending = null)
+            when {
+                it.lastTicket?.id == ticket.id -> next.copy(
+                    lastTicketAttempts = it.lastTicketAttempts.filterNot { each -> each.id == attempt.id } + attempt,
+                )
+                // Reprinting an older order doesn't make it the last one.
+                pending.reprint && it.lastTicket != null -> next
+                else -> next.copy(lastTicket = ticket, lastTicketAttempts = listOf(attempt))
+            }
         }
         when {
+            // The next order is on screen already.
+            accepted && before.sent != null -> mutableState.update { it.copy(sent = null) }
             // Only the draft this ticket came from is cleared; another one is kept.
             accepted && (!pending.reprint || before.lockedTicket?.id == ticket.id) -> startOver()
-            accepted -> mutableState.update { it.copy(customerCopy = false) }
-            !pending.reprint -> mutableState.update { it.copy(lockedTicket = ticket) }
+            !accepted && !pending.reprint -> mutableState.update { it.withSentOrderBack().copy(lockedTicket = ticket) }
         }
         persist()
-        announce(ticket, outcome)
+        announce(SavedOrder(ticket, listOf(attempt)), outcome, pending.reprint)
     }
 
-    private fun announce(ticket: OrderTicket, outcome: Outcome) {
-        val order = "#${ticket.reference}"
+    private fun announce(saved: SavedOrder, outcome: Outcome, reprint: Boolean) {
+        val reference = saved.ticket.reference
+        val order = if (reprint) "the reprint of #$reference" else "#$reference"
         when (outcome.status) {
             AttemptStatus.ACCEPTED -> {
                 val message = when {
@@ -402,9 +527,9 @@ class Station(
                     outcome.confirmed -> "Sent $order to the printer."
                     else -> "Sent $order. Check the paper: the printer doesn't report status."
                 }
-                notify(NoticeKind.SUCCESS, message, offerReprint = true)
+                notify(NoticeKind.SUCCESS, message, reprint = saved)
             }
-            AttemptStatus.FAILED -> notify(NoticeKind.PROBLEM, "$order was not printed. ${outcome.message}")
+            AttemptStatus.FAILED -> notify(NoticeKind.PROBLEM, "${order.replaceFirstChar { it.uppercaseChar() }} was not printed. ${outcome.message}")
             // The recovery panel explains an unknown outcome and stays until checked.
             AttemptStatus.UNKNOWN, null -> Unit
         }
@@ -517,7 +642,7 @@ class Station(
 
     // --- Recovery and housekeeping ---
 
-    /** Releases a locked order, or discards the draft. Confirmed by the screen first. */
+    /** Releases a locked order. Confirmed by the screen first. */
     fun newOrder(checkedOutput: Boolean = false) = exclusively { current ->
         if (state.value.pending != null) return@exclusively
         if (!checked(current, checkedOutput)) return@exclusively
@@ -618,6 +743,7 @@ class Station(
                     lastTicket = view.lastTicket,
                     lastTicketAttempts = view.lastTicketAttempts,
                     latestAttempt = view.latestAttempt,
+                    latestTicket = view.latestTicket,
                     today = view.today,
                     printer = view.printer,
                 )
@@ -629,6 +755,7 @@ class Station(
                 view.lastTicket,
                 view.lastTicketAttempts,
                 view.latestAttempt,
+                view.latestTicket,
                 view.today,
                 since,
             )
@@ -655,6 +782,18 @@ class Station(
         }
     }
 
+    /** This tablet's latest orders. They are read when asked for and not kept. */
+    suspend fun recent(): RecentAnswer {
+        val current = link ?: return RecentAnswer.Unavailable(OFFLINE)
+        return try {
+            RecentAnswer.Ready(current.api.recent())
+        } catch (e: StationError.NoAnswer) {
+            RecentAnswer.Unavailable("${e.message} Recent orders show once it answers.")
+        } catch (e: StationError) {
+            RecentAnswer.Unavailable(e.message.orEmpty())
+        }
+    }
+
     // --- Paper on screen ---
 
     /** What the draft would print. The station keeps nothing from it. */
@@ -663,7 +802,7 @@ class Station(
         val plates = try {
             current.draft.printablePlates(current.menu)
         } catch (e: RuleViolation) {
-            return PaperAnswer.Unavailable("Add a taco to see the ticket.")
+            return PaperAnswer.Unavailable(if (current.draft.tacoCount == 0) "Add a taco to see the ticket." else e.message.orEmpty())
         }
         val clock = clock()
         return paper { api ->
@@ -706,9 +845,15 @@ class Station(
         return Clock(instant.toEpochMilli(), zoneId.id, zoneId.rules.getOffset(instant).totalSeconds)
     }
 
-    private fun notify(kind: NoticeKind, message: String, offerReprint: Boolean = false) {
+    private fun notify(
+        kind: NoticeKind,
+        message: String,
+        reprint: SavedOrder? = null,
+        removed: RemovedLine? = null,
+        toppings: ToppingChange? = null,
+    ) {
         noticeCount++
-        mutableState.update { it.copy(notice = Notice(noticeCount, kind, message, offerReprint)) }
+        mutableState.update { it.copy(notice = Notice(noticeCount, kind, message, reprint, removed, toppings)) }
     }
 
     private suspend fun report(e: StationError) {

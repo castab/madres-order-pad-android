@@ -23,6 +23,10 @@ data class PendingPrint(
     val station: String,
 )
 
+/** An order under its own ID, so it is still the same order when it comes back to the screen. */
+@Serializable
+data class HeldOrder(val draftId: String, val draft: OrderDraft)
+
 /** The order being built. It lives only on this tablet. */
 @Serializable
 data class DeviceDraft(
@@ -32,6 +36,8 @@ data class DeviceDraft(
     /** The saved ticket this draft was submitted as and hasn't been released from. */
     val locked: OrderTicket? = null,
     val pending: PendingPrint? = null,
+    /** The order started while this one was being sent; it follows once this one is done with. */
+    val next: HeldOrder? = null,
 )
 
 /** What the station said last, so the screen is usable while it can't be reached. */
@@ -42,6 +48,7 @@ data class StationCache(
     val lastTicket: OrderTicket? = null,
     val lastTicketAttempts: List<Attempt> = emptyList(),
     val latestAttempt: Attempt? = null,
+    val latestTicket: OrderTicket? = null,
     val today: Tally = Tally(),
     /** The start of the business day [today] was counted for. */
     val todaySince: Long = 0,

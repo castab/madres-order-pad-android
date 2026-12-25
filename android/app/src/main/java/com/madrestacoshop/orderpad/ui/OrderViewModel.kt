@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.madrestacoshop.orderpad.domain.LineKey
+import com.madrestacoshop.orderpad.station.SavedOrder
 import com.madrestacoshop.orderpad.station.Station
 
 enum class TallyPanel { ORDER, TODAY }
@@ -20,9 +21,11 @@ sealed interface Drawer {
 }
 
 sealed interface Confirmation {
-    data object DiscardDraft : Confirmation
+    data object ClearDraft : Confirmation
 
     data object LeaveSavedOrder : Confirmation
+
+    data class Reprint(val order: SavedOrder) : Confirmation
 
     data object ResetTally : Confirmation
 
@@ -33,14 +36,21 @@ sealed interface Confirmation {
 
 private const val REPRINT_DEBOUNCE_MS = 1_500L
 
+/** Long enough to outlast a double tap, short enough not to slow down removing two things. */
+private const val REMOVE_DEBOUNCE_MS = 500L
+
 /** Screen-only state: it survives rotation but is deliberately not saved across restarts. */
-class OrderViewModel(val station: Station) : ViewModel() {
+class OrderViewModel(
+    val station: Station,
+    private val elapsed: () -> Long = SystemClock::elapsedRealtime,
+) : ViewModel() {
     var tallyPanel by mutableStateOf<TallyPanel?>(null)
     var toolsOpen by mutableStateOf(false)
+    var recentOpen by mutableStateOf(false)
     var drawer by mutableStateOf<Drawer?>(null)
 
-    /** Topping changes apply to one taco split from the open line. */
-    var splitOne by mutableStateOf(false)
+    /** How many tacos of the open line topping changes apply to; null for all of them. */
+    var only by mutableStateOf<Int?>(null)
     var confirmingPlate by mutableStateOf<Int?>(null)
     var confirmation by mutableStateOf<Confirmation?>(null)
 
@@ -48,28 +58,40 @@ class OrderViewModel(val station: Station) : ViewModel() {
     var outputChecked by mutableStateOf(false)
 
     private var lastReprintAt: Long? = null
+    private var lastRemoveAt: Long? = null
 
     fun toggleDrawer(next: Drawer) {
         drawer = if (drawer == next) null else next
-        splitOne = false
+        only = null
     }
 
     fun closeDrawer() {
         drawer = null
-        splitOne = false
+        only = null
     }
 
     fun toggleTally(panel: TallyPanel) {
         tallyPanel = if (tallyPanel == panel) null else panel
     }
 
+    /**
+     * Runs [remove] unless something was removed a moment ago: what is left moves up under the
+     * finger, so the second half of a double tap would remove that too.
+     */
+    fun removing(remove: () -> Unit) {
+        val now = elapsed()
+        lastRemoveAt?.let { if (now - it < REMOVE_DEBOUNCE_MS) return }
+        lastRemoveAt = now
+        remove()
+    }
+
     /** Ignores a second tap arriving right after the first. */
-    fun reprint() {
-        val now = SystemClock.elapsedRealtime()
+    fun reprint(order: SavedOrder) {
+        val now = elapsed()
         lastReprintAt?.let { if (now - it < REPRINT_DEBOUNCE_MS) return }
         lastReprintAt = now
         closeDrawer()
-        station.reprint(checkedOutput = outputChecked)
+        station.reprint(order, checkedOutput = outputChecked)
         outputChecked = false
     }
 
@@ -77,6 +99,12 @@ class OrderViewModel(val station: Station) : ViewModel() {
         closeDrawer()
         confirmingPlate = null
         station.submit()
+    }
+
+    fun clearDraft() {
+        closeDrawer()
+        confirmingPlate = null
+        station.clearDraft()
     }
 
     fun newOrder() {

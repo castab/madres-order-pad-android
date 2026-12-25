@@ -1,11 +1,20 @@
 package com.madrestacoshop.orderpad.station
 
+import com.madrestacoshop.orderpad.domain.Topping
+import com.madrestacoshop.orderpad.domain.changeQuantity
+import com.madrestacoshop.orderpad.domain.selectPlate
+import com.madrestacoshop.orderpad.domain.setLineToppings
+import com.madrestacoshop.orderpad.domain.setPlateToppings
+import com.madrestacoshop.orderpad.domain.togglePlateTopping
 import com.madrestacoshop.orderpad.domain.ChoiceCategory
+import com.madrestacoshop.orderpad.domain.addPlate
 import com.madrestacoshop.orderpad.domain.addTaco
+import com.madrestacoshop.orderpad.domain.toggleSide
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -76,6 +85,160 @@ class StationTest {
         assertEquals(2L, station.now.nextNumber)
         assertEquals("Sent #0001 to the printer.", station.now.notice?.message)
         assertNull(onDisk().pending)
+    }
+
+    @Test
+    fun customerCopyStaysOnUntilSwitchedOff() = runTest {
+        val station = open()
+        station.setCustomerCopy(true)
+        repeat(2) {
+            station.tap()
+            station.submit()
+        }
+        assertEquals(listOf(true, true), fake.customerCopies)
+        assertTrue(station.now.customerCopy)
+
+        station.tap()
+        station.newOrder()
+        assertTrue(station.now.customerCopy)
+        assertTrue(open().now.customerCopy)
+    }
+
+    @Test
+    fun aReprintRepeatsTheOriginalAndLeavesTheSwitchAlone() = runTest {
+        val station = open()
+        station.tap()
+        station.submit()
+        station.setCustomerCopy(true)
+        station.tap("Chicken")
+
+        station.reprint()
+        assertEquals("Sent the reprint of #0001 to the printer.", station.now.notice?.message)
+        assertTrue(station.now.customerCopy)
+        assertEquals(1, station.now.draft.tacoCount)
+
+        station.submit()
+        station.setCustomerCopy(false)
+        station.reprint()
+        // Order one had no slip and order two did, for the order and its reprint alike.
+        assertEquals(listOf(false, false, true, true), fake.customerCopies)
+        assertFalse(station.now.customerCopy)
+    }
+
+    @Test
+    fun anOlderOrderCanBeReprintedWithoutBecomingTheLast() = runTest {
+        val station = open()
+        station.setCustomerCopy(true)
+        station.tap()
+        station.submit()
+        station.setCustomerCopy(false)
+        station.tap()
+        station.submit()
+        station.tap("Chicken")
+
+        val recent = (station.recent() as RecentAnswer.Ready).orders
+        assertEquals(listOf(2L, 1L), recent.map { it.ticket.number })
+        // The station can't be read afterwards, so this is what the tablet worked out itself.
+        fake.awayAfterThis = true
+        station.reprint(recent.last())
+
+        assertEquals("Sent the reprint of #0001 to the printer.", station.now.notice?.message)
+        assertEquals(1L, station.now.notice?.reprint?.ticket?.number)
+        assertEquals(listOf(true, false, true), fake.customerCopies)
+        assertEquals(2L, station.now.lastTicket?.number)
+        assertEquals("Chicken", station.now.draft.active.lines.single().protein)
+        assertTrue(station.recent() is RecentAnswer.Unavailable)
+    }
+
+    @Test
+    fun anUnknownReprintOfAnOlderOrderIsAboutThatOrder() = runTest {
+        val station = open()
+        repeat(2) {
+            station.tap()
+            station.submit()
+        }
+        val older = (station.recent() as RecentAnswer.Ready).orders.last()
+        fake.status = AttemptStatus.UNKNOWN
+        station.reprint(older)
+
+        assertEquals(1L, station.now.unresolvedOrder?.ticket?.number)
+        assertEquals(2L, station.now.lastTicket?.number)
+        assertNull(station.now.lockedTicket)
+        // It is still the order in question after a restart without the station.
+        fake.away = true
+        assertEquals(1L, open().now.unresolvedOrder?.ticket?.number)
+        fake.away = false
+
+        fake.status = AttemptStatus.ACCEPTED
+        station.reprint(checkedOutput = true)
+        assertNull(station.now.unresolved)
+        assertEquals("Sent the reprint of #0001 to the printer.", station.now.notice?.message)
+    }
+
+    @Test
+    fun aRemovedLineCanBePutBack() = runTest {
+        val station = open()
+        repeat(2) { station.tap() }
+        station.removeLine(0, 0)
+        assertEquals("Removed 2 Asada.", station.now.notice?.message)
+        station.tap("Chicken")
+
+        station.undoRemove(station.now.notice!!.removed!!)
+
+        assertEquals(listOf("Asada" to 2, "Chicken" to 1), station.now.draft.active.lines.map { it.protein to it.quantity })
+        assertNull(station.now.notice)
+    }
+
+    @Test
+    fun clearingTheDraftNeedsNoStationAndLeavesAWaitingReprintAlone() = runTest {
+        val station = open()
+        station.setCustomerCopy(true)
+        station.tap()
+        station.submit()
+        fake.cut = FakeStation.Cut.ANSWER_LOST
+        fake.awayAfterThis = true
+        station.reprint()
+        val waiting = station.now.pending!!
+        station.tap("Chicken")
+        val before = station.now.draftId
+        val asked = fake.calls.size
+
+        station.clearDraft()
+
+        assertTrue(station.now.draft.isBlank)
+        assertNotEquals(before, station.now.draftId)
+        assertEquals(asked, fake.calls.size)
+        assertEquals(waiting, station.now.pending)
+        assertEquals(waiting, onDisk().pending)
+        assertTrue(station.now.customerCopy)
+        assertTrue(onDisk().draft.isBlank)
+    }
+
+    @Test
+    fun aSavedOrderCannotBeClearedAway() = runTest {
+        val station = open()
+        fake.status = AttemptStatus.FAILED
+        station.tap()
+        station.submit()
+
+        station.clearDraft()
+
+        assertEquals(1L, station.now.lockedTicket?.number)
+        assertEquals(1, station.now.draft.tacoCount)
+    }
+
+    @Test
+    fun sidesWithoutTacosStopThePrintAndKeepTheOrder() = runTest {
+        val station = open()
+        station.tap()
+        station.edit { it.addPlate().toggleSide(1, "Grilled peppers") }
+
+        station.submit()
+
+        assertEquals(0, fake.count("submit"))
+        assertTrue(station.now.notice!!.message.startsWith("Plate 2 has sides but no tacos."))
+        assertEquals(2, station.now.draft.plates.size)
+        assertTrue(station.now.canEdit)
     }
 
     @Test
@@ -299,6 +462,210 @@ class StationTest {
         assertEquals(1, fake.count("submit"))
         assertEquals(0, fake.count("reprint"))
         assertFalse(station.now.busy)
+    }
+
+    /** Prints two Asada, with Chicken tapped for the next order before the answer arrives. */
+    private fun printThenStartTheNext(station: Station) {
+        repeat(2) { station.tap() }
+        fake.onPrintRequest = { station.tap("Chicken") }
+        station.submit()
+        fake.onPrintRequest = {}
+    }
+
+    private val Station.proteins: List<String>
+        get() = now.draft.plates.flatMap { it.lines }.map { "${it.quantity} ${it.protein}" }
+
+    @Test
+    fun tapsDuringAPrintStartTheNextOrder() = runTest {
+        val station = open()
+        var saved: DeviceDraft? = null
+        repeat(2) { station.tap() }
+        val first = station.now.draftId
+        fake.onPrintRequest = {
+            assertTrue(station.now.draft.isBlank)
+            repeat(12) { station.tap("Chicken") }
+            station.setCustomerCopy(true)
+            station.submit()
+            delay(1)
+            saved = onDisk()
+        }
+        station.submit()
+        advanceTimeBy(10)
+
+        assertEquals(1, fake.count("submit"))
+        assertEquals(listOf("12 Chicken"), station.proteins)
+        assertNotEquals(first, station.now.draftId)
+        assertTrue(station.now.canEdit)
+        assertEquals(2, station.now.lastTicket?.tacoCount)
+        assertEquals(listOf(false), fake.customerCopies)
+        // On disk it was still the first order's request, with the next one behind it.
+        assertEquals(first, saved!!.draftId)
+        assertEquals(2, saved!!.draft.tacoCount)
+        assertEquals(12, saved!!.next?.draft?.tacoCount)
+        assertEquals(12, onDisk().draft.tacoCount)
+        assertNull(onDisk().next)
+
+        fake.onPrintRequest = {}
+        station.submit()
+        assertEquals(2, fake.count("submit"))
+        assertEquals(12, station.now.lastTicket?.tacoCount)
+    }
+
+    @Test
+    fun anOrderThatWasNotSentReturnsAndTheNextOneWaits() = runTest {
+        val station = open()
+        fake.cut = FakeStation.Cut.BEFORE_SENDING
+        printThenStartTheNext(station)
+
+        assertEquals(listOf("2 Asada"), station.proteins)
+        assertTrue(station.now.returned)
+        // A tap meant for the next order doesn't change this one.
+        station.tap("Chicken")
+        assertEquals(listOf("2 Asada"), station.proteins)
+
+        station.submit()
+        assertEquals(2, station.now.lastTicket?.tacoCount)
+        assertEquals(listOf("1 Chicken"), station.proteins)
+        assertNull(station.now.next)
+        assertTrue(station.now.canEdit)
+    }
+
+    @Test
+    fun aReturnedOrderCanBeChangedOrCleared() = runTest {
+        val station = open()
+        fake.cut = FakeStation.Cut.BEFORE_SENDING
+        printThenStartTheNext(station)
+
+        station.resumeOrder()
+        station.tap()
+        assertEquals(listOf("3 Asada"), station.proteins)
+        station.clearDraft()
+        assertEquals(listOf("1 Chicken"), station.proteins)
+    }
+
+    @Test
+    fun anOrderThatReturnsAloneCanBeChangedRightAway() = runTest {
+        val station = open()
+        station.tap()
+        fake.cut = FakeStation.Cut.BEFORE_SENDING
+        station.submit()
+        assertFalse(station.now.returned)
+        assertTrue(station.now.canEdit)
+        assertNull(station.now.next)
+    }
+
+    @Test
+    fun aFailedOrUnknownPrintKeepsTheNextOrder() = runTest {
+        for (status in listOf(AttemptStatus.FAILED, AttemptStatus.UNKNOWN)) {
+            val station = open()
+            fake.status = status
+            printThenStartTheNext(station)
+            assertEquals(2, station.now.lockedTicket?.tacoCount)
+            assertEquals(listOf("2 Asada"), station.proteins)
+            assertFalse(station.now.canEdit)
+
+            fake.status = AttemptStatus.ACCEPTED
+            station.reprint(checkedOutput = true)
+            assertNull(station.now.lockedTicket)
+            assertEquals(listOf("1 Chicken"), station.proteins)
+            station.clearDraft()
+        }
+    }
+
+    @Test
+    fun aLostAnswerAndARestartKeepTheNextOrder() = runTest {
+        val station = open()
+        fake.cut = FakeStation.Cut.ANSWER_LOST
+        fake.awayAfterThis = true
+        printThenStartTheNext(station)
+        assertTrue(station.now.awaiting)
+        assertEquals(listOf("2 Asada"), station.proteins)
+
+        fake.away = false
+        val after = open()
+        assertEquals(1, fake.count("submit"))
+        assertNull(after.now.pending)
+        assertEquals(listOf("1 Chicken"), after.proteins)
+        assertTrue(after.now.canEdit)
+    }
+
+    @Test
+    fun aRequestThatCannotBeSavedKeepsTheOrderOnScreen() = runTest {
+        val files = FailingFiles(folder.root)
+        val station = open(files)
+        repeat(2) { station.tap() }
+        val id = station.now.draftId
+        files.failing = true
+        station.submit()
+        assertEquals(0, fake.count("submit"))
+        assertEquals(id, station.now.draftId)
+        assertEquals(listOf("2 Asada"), station.proteins)
+        assertNull(station.now.sent)
+    }
+
+    private fun Station.toppings(line: Int, only: Int? = null, vararg without: Topping) =
+        changeToppings(0, wholePlate = false) { it.setLineToppings(0, line, without.toList(), only) }
+
+    private val Station.lines: Set<Triple<String, Int, List<Topping>>>
+        get() = now.draft.plates[0].lines.map { Triple(it.protein, it.quantity, it.without) }.toSet()
+
+    @Test
+    fun toppingsThatMergeTacosCanBeUndone() = runTest {
+        val station = open()
+        repeat(3) { station.tap() }
+        station.toppings(0, 1, Topping.ONION)
+        val before = station.lines
+        assertNull(station.now.notice?.toppings)
+
+        station.toppings(station.now.draft.plates[0].lines.indexOfFirst { it.without.isNotEmpty() })
+        assertEquals(1, station.lines.size)
+        station.tap()
+        station.tap("Chicken")
+        station.undoToppings(station.now.notice!!.toppings!!)
+
+        assertEquals(
+            setOf(Triple("Asada", 3, emptyList()), Triple("Asada", 1, listOf(Topping.ONION)), Triple("Chicken", 1, emptyList<Topping>())),
+            station.lines,
+        )
+        assertEquals(2, before.size)
+        assertNull(station.now.notice)
+    }
+
+    @Test
+    fun plateToppingsTappedTwiceAreUndoneTogether() = runTest {
+        val station = open()
+        repeat(3) { station.tap() }
+        station.toppings(0, 1, Topping.ONION)
+        val before = station.lines
+        repeat(2) { station.changeToppings(0, wholePlate = true) { it.togglePlateTopping(0, Topping.ONION) } }
+        assertEquals(setOf(Triple("Asada", 3, emptyList<Topping>())), station.lines)
+
+        station.undoToppings(station.now.notice!!.toppings!!)
+        assertEquals(before, station.lines)
+    }
+
+    @Test
+    fun anUndoThatNoLongerFitsIsWithdrawn() = runTest {
+        val station = open()
+        repeat(3) { station.tap() }
+        station.toppings(0, 1, Topping.ONION)
+        station.changeToppings(0, wholePlate = true) { it.setPlateToppings(0, listOf(Topping.ONION)) }
+        assertNotNull(station.now.notice?.toppings)
+        station.edit { it.changeQuantity(0, 0, -1) }
+        station.edit { it.changeQuantity(0, 0, -1) }
+        assertNull(station.now.notice?.toppings)
+    }
+
+    @Test
+    fun workingOnAPlateSelectsIt() = runTest {
+        val station = open()
+        repeat(2) { station.tap() }
+        station.edit { it.addPlate() }
+        station.changeToppings(0, wholePlate = true) { it.togglePlateTopping(0, Topping.ONION) }
+        assertEquals(0, station.now.draft.activePlate)
+        station.edit { it.selectPlate(1) }
+        station.removeLine(0, 0)
+        assertEquals(0, station.now.draft.activePlate)
     }
 
     @Test

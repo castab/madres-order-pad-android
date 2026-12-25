@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -34,15 +35,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
@@ -64,6 +66,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -80,11 +83,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.madrestacoshop.orderpad.R
+import com.madrestacoshop.orderpad.domain.ProteinCount
 import com.madrestacoshop.orderpad.domain.cleanCustomerName
 import com.madrestacoshop.orderpad.domain.formatReference
 import com.madrestacoshop.orderpad.domain.rename
-import com.madrestacoshop.orderpad.domain.sortedByCount
-import com.madrestacoshop.orderpad.domain.tacosByProtein
 import com.madrestacoshop.orderpad.domain.typedCustomerName
 import com.madrestacoshop.orderpad.station.PrinterKind
 import com.madrestacoshop.orderpad.station.PrinterLink
@@ -144,8 +146,7 @@ fun OrderScreen(vm: OrderViewModel) {
         val rightWidth = (maxWidth * 0.42f).coerceIn(340.dp, 480.dp)
 
         Column(Modifier.fillMaxSize()) {
-            Header(state, printer, vm)
-            // Toasts float over the tallies, clear of the order tools and the print button.
+            Header(state, printer, vm, wide)
             Box(Modifier.weight(1f)) {
                 Column(
                     Modifier
@@ -155,28 +156,39 @@ fun OrderScreen(vm: OrderViewModel) {
                         ),
                 ) {
                     VariantBanner(printer.kind)
-                    if (!cramped) TallyBar(state, vm)
                     if (wide) {
                         val builderScroll = rememberScrollState()
                         val scope = rememberCoroutineScope()
                         Row(Modifier.weight(1f)) {
-                            Column(
-                                Modifier.weight(1f).fillMaxHeight().verticalScroll(builderScroll).padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                StorageNotice(state, vm)
-                                PrinterNotice(printer, vm)
-                                UnansweredReprint(state, vm)
-                                MainCard(state, vm)
-                                OrderTools(state, printer, vm)
+                            // Toasts float over the tally, clear of the order and the print button.
+                            Box(Modifier.weight(1f).fillMaxHeight()) {
+                                Column {
+                                    if (!cramped) TodayBar(state, vm)
+                                    Column(
+                                        Modifier.weight(1f).verticalScroll(builderScroll).padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        StorageNotice(state, vm)
+                                        PrinterNotice(printer, vm)
+                                        UnansweredReprint(state, vm)
+                                        MainCard(state, vm)
+                                        NextOrderNote(state)
+                                        OrderTools(state, printer, vm)
+                                    }
+                                }
+                                NoticeToast(state, vm, Modifier.align(Alignment.TopCenter))
                             }
                             Surface(Modifier.width(rightWidth).fillMaxHeight(), color = Brand.Card) {
                                 Column {
+                                    OrderSummary(state, vm, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
                                     Column(
-                                        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+                                        Modifier
+                                            .weight(1f)
+                                            .verticalScroll(rememberScrollState())
+                                            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
                                     ) {
                                         // A plate picked here is brought into view in the builder.
-                                        OrderList(state, vm, Modifier.testTag("order-list")) {
+                                        OrderList(state, vm, Modifier.testTag("order-list"), follow = true) {
                                             scope.launch { builderScroll.animateScrollTo(0) }
                                         }
                                     }
@@ -186,12 +198,13 @@ fun OrderScreen(vm: OrderViewModel) {
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         NameField(state, vm, name)
-                                        PrintControls(state, printer, vm, compact = cramped)
+                                        PrintControls(state, vm, compact = cramped)
                                     }
                                 }
                             }
                         }
                     } else {
+                        if (!cramped) TodayBar(state, vm)
                         Column(
                             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -200,22 +213,26 @@ fun OrderScreen(vm: OrderViewModel) {
                             PrinterNotice(printer, vm)
                             UnansweredReprint(state, vm)
                             MainCard(state, vm)
+                            NextOrderNote(state)
+                            OrderSummary(state, vm)
                             OrderList(state, vm, Modifier.testTag("order-list"))
                             NameField(state, vm, name)
                             OrderTools(state, printer, vm)
                         }
                         Surface(color = Brand.Card, shadowElevation = 8.dp) {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                PrintControls(state, printer, vm, compact = cramped)
+                                PrintControls(state, vm, compact = cramped)
                             }
                         }
                     }
                 }
-                NoticeToast(state, vm, Modifier.align(Alignment.TopCenter))
+                if (!wide) NoticeToast(state, vm, Modifier.align(Alignment.TopCenter))
             }
         }
     }
 
+    if (vm.recentOpen) RecentOrdersDialog(state, vm)
+    // After the dialog above, so that it opens over it.
     Confirmations(vm)
 }
 
@@ -228,12 +245,13 @@ private fun MainCard(state: StationState, vm: OrderViewModel) {
         state.awaiting -> WaitingPanel(state, vm)
         state.unresolved != null -> RecoveryPanel(state, vm)
         state.lockedTicket != null -> SavedOrderPanel(state, vm)
+        state.returned -> ReturnedOrderPanel(vm)
         else -> BuilderCard(state, vm)
     }
 }
 
 @Composable
-private fun Header(state: StationState, printer: PrinterState, vm: OrderViewModel) {
+private fun Header(state: StationState, printer: PrinterState, vm: OrderViewModel, wide: Boolean) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -256,16 +274,46 @@ private fun Header(state: StationState, printer: PrinterState, vm: OrderViewMode
             )
         }
         PrinterChip(printer, state.checking) { vm.station.checkPrinter() }
-        IconButton(
-            onClick = { vm.reprint() },
-            enabled = state.lastTicket != null && !state.busy && state.unresolved == null && state.pending == null,
-            modifier = Modifier.size(52.dp),
-            colors = IconButtonDefaults.iconButtonColors(
-                contentColor = Brand.Page,
-                disabledContentColor = Brand.Page.copy(alpha = 0.35f),
-            ),
-        ) {
-            Icon(painterResource(R.drawable.ic_print), "Reprint last order")
+        // Names the order it would print again, and asks before it does.
+        val last = state.lastOrder
+        HeaderButton(
+            icon = R.drawable.ic_print,
+            label = if (last == null) "Reprint" else "Reprint #${last.ticket.reference}",
+            description = if (last == null) "Reprint last order" else "Reprint order #${last.ticket.reference}",
+            showLabel = wide,
+            enabled = last != null && state.canReprint,
+        ) { last?.let { vm.confirmation = Confirmation.Reprint(it) } }
+        HeaderButton(R.drawable.ic_history, "Recent", "Recent orders", showLabel = wide) { vm.recentOpen = true }
+    }
+}
+
+/** A button on the brown bar; only its icon shows where space is short. */
+@Composable
+private fun HeaderButton(
+    icon: Int,
+    label: String,
+    description: String,
+    showLabel: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.heightIn(min = 52.dp).semantics { contentDescription = description },
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        colors = ButtonDefaults.textButtonColors(
+            contentColor = Brand.Page,
+            disabledContentColor = Brand.Page.copy(alpha = 0.35f),
+        ),
+    ) {
+        Icon(painterResource(icon), null)
+        if (showLabel) {
+            Text(
+                label,
+                Modifier.padding(start = 8.dp).clearAndSetSemantics {},
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
     }
 }
@@ -293,6 +341,7 @@ private fun PrinterChip(printer: PrinterState, checking: Boolean, onClick: () ->
     Surface(
         Modifier
             .heightIn(min = 48.dp)
+            .clip(MaterialTheme.shapes.large)
             .clickable(role = Role.Button, onClickLabel = "Check printer", onClick = onClick)
             .semantics { contentDescription = "Printer status: $label" },
         shape = MaterialTheme.shapes.large,
@@ -330,54 +379,42 @@ private fun VariantBanner(kind: PrinterKind?) {
     )
 }
 
+@Composable
+private fun TodayBar(state: StationState, vm: OrderViewModel) {
+    val open = vm.tallyPanel == TallyPanel.TODAY
+    Column(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TallyButton(
+            title = "Today",
+            number = state.today.tacos,
+            unit = "sent",
+            open = open,
+            onClick = { vm.toggleTally(TallyPanel.TODAY) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (open) Breakdown(state.today.byProtein)
+    }
+}
+
+/** How many of each protein. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TallyBar(state: StationState, vm: OrderViewModel) {
-    val draft = state.draft
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TallyButton(
-                title = "This order",
-                number = draft.tacoCount,
-                unit = (if (draft.tacoCount == 1) "taco" else "tacos") +
-                    if (draft.plates.size > 1) " · ${draft.plates.size} plates" else "",
-                open = vm.tallyPanel == TallyPanel.ORDER,
-                onClick = { vm.toggleTally(TallyPanel.ORDER) },
-                modifier = Modifier.weight(1f),
-            )
-            TallyButton(
-                title = "Today",
-                number = state.today.tacos,
-                unit = "sent",
-                open = vm.tallyPanel == TallyPanel.TODAY,
-                onClick = { vm.toggleTally(TallyPanel.TODAY) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-        vm.tallyPanel?.let { panel ->
-            val counts = if (panel == TallyPanel.ORDER) {
-                sortedByCount(tacosByProtein(draft.plates))
-            } else {
-                state.today.byProtein
-            }
-            FlowRow(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .testTag("tally-breakdown"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (counts.isEmpty()) Text("No tacos yet.", color = Brand.BrownMuted)
-                counts.forEach {
-                    Surface(shape = MaterialTheme.shapes.large, color = Brand.GoldTint) {
-                        Text(
-                            "${it.count} ${it.protein}",
-                            Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
+fun Breakdown(counts: List<ProteinCount>) {
+    FlowRow(
+        Modifier.fillMaxWidth().testTag("tally-breakdown"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (counts.isEmpty()) Text("No tacos yet.", color = Brand.BrownMuted)
+        counts.forEach {
+            Surface(shape = MaterialTheme.shapes.large, color = Brand.GoldTint) {
+                Text(
+                    "${it.count} ${it.protein}",
+                    Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
         }
     }
@@ -395,6 +432,7 @@ private fun TallyButton(
     Surface(
         modifier
             .heightIn(min = 56.dp)
+            .clip(MaterialTheme.shapes.medium)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = "$title: $number $unit"
@@ -422,7 +460,9 @@ private fun TallyButton(
 @Composable
 private fun NameField(state: StationState, vm: OrderViewModel, name: NameFocus) {
     val focus = LocalFocusManager.current
-    val fallback = state.lockedTicket?.let { "Order #${it.reference}" } ?: "Order #${formatReference(state.nextNumber)}"
+    // The order still on its way takes the next number.
+    val number = state.nextNumber + if (state.sent != null) 1 else 0
+    val fallback = state.lockedTicket?.let { "Order #${it.reference}" } ?: "Order #${formatReference(number)}"
     // The field owns the text while a draft is open. Copying the collected state back
     // on every change would undo keystrokes that are newer than the last collection.
     var field by remember(state.draftId) {
@@ -463,49 +503,51 @@ private fun NameField(state: StationState, vm: OrderViewModel, name: NameFocus) 
 }
 
 @Composable
-private fun PrintControls(state: StationState, printer: PrinterState, vm: OrderViewModel, compact: Boolean) {
+private fun PrintControls(state: StationState, vm: OrderViewModel, compact: Boolean) {
     val tacos = state.draft.tacoCount
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
+            .clip(MaterialTheme.shapes.medium)
             .toggleable(
                 value = state.customerCopy,
-                enabled = !state.loading && !state.busy && !state.awaiting,
-                role = Role.Checkbox,
+                enabled = !state.loading && !state.awaiting,
+                role = Role.Switch,
                 onValueChange = { vm.station.setCustomerCopy(it) },
             ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Checkbox(
-            checked = state.customerCopy,
-            onCheckedChange = null,
-            enabled = !state.loading && !state.busy && !state.awaiting,
-        )
-        Column {
+        Column(Modifier.weight(1f)) {
             Text("Customer copy", style = MaterialTheme.typography.titleMedium)
             if (!compact) {
                 Text(
-                    "Also prints a slip with the order number and name",
+                    if (state.customerCopy) {
+                        "On: every order also prints a numbered slip"
+                    } else {
+                        "Off: only the kitchen ticket prints"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = Brand.BrownMuted,
                 )
             }
         }
+        Switch(
+            checked = state.customerCopy,
+            onCheckedChange = null,
+            enabled = !state.loading && !state.awaiting,
+        )
     }
-    val problem = state.sending?.let { "Sending $it…" } ?: printer.blocker.takeIf { printer.link != PrinterLink.CHECKING }
-    if (problem != null) {
-        Text(problem, style = MaterialTheme.typography.bodyMedium, color = Brand.Exception)
-    }
+    // A printer problem shows in the header and on its own card, not here as well.
     PrimaryButton(
         when {
-            state.busy && state.sending != null -> "Sending…"
+            state.busy && state.sending != null -> "Sending ${state.sending}…"
             tacos == 0 -> "Print order"
             else -> "Print order · ${plural(tacos, "taco")}"
         },
         onClick = { vm.print() },
-        enabled = state.canEdit && tacos > 0 && state.storageProblem == null && state.pending == null,
+        enabled = !state.busy && (state.canEdit || state.returned) && tacos > 0 && state.storageProblem == null && state.pending == null,
         modifier = Modifier.fillMaxWidth().testTag("print-order"),
     )
 }
@@ -515,16 +557,26 @@ private fun Confirmations(vm: OrderViewModel) {
     val confirmation = vm.confirmation ?: return
     val close = { vm.confirmation = null }
     val (title, message, action) = when (confirmation) {
-        Confirmation.DiscardDraft -> Triple(
-            "Discard this order?",
+        Confirmation.ClearDraft -> Triple(
+            "Clear this order?",
             "The tacos, sides and name on screen are removed. Nothing was printed.",
-            "Discard order",
+            "Clear order",
         )
         Confirmation.LeaveSavedOrder -> Triple(
             "Start a new order?",
-            "The saved ticket was not confirmed as printed. It stays the last order, so it can be reprinted until you send another one.",
+            "The saved ticket was not confirmed as printed. It stays in Recent orders, where it can be reprinted.",
             "Start new order",
         )
+        is Confirmation.Reprint -> {
+            val ticket = confirmation.order.ticket
+            Triple(
+                "Reprint order #${ticket.reference}?",
+                listOfNotNull(ticket.customerName, plural(ticket.tacoCount, "taco")).joinToString(" · ") +
+                    ". The ticket prints again, marked REPRINT" +
+                    (if (confirmation.order.customerCopy) ", with its customer slip." else "."),
+                "Reprint",
+            )
+        }
         Confirmation.ResetTally -> Triple(
             "Reset Today's tally?",
             "Today's count starts again at zero. Saved orders and order numbers are kept.",
@@ -545,11 +597,16 @@ private fun Confirmations(vm: OrderViewModel) {
         title = title,
         message = message,
         confirmLabel = action,
-        danger = true,
+        danger = confirmation !is Confirmation.Reprint,
         onConfirm = {
             close()
             when (confirmation) {
-                Confirmation.DiscardDraft, Confirmation.LeaveSavedOrder -> vm.newOrder()
+                Confirmation.ClearDraft -> vm.clearDraft()
+                Confirmation.LeaveSavedOrder -> vm.newOrder()
+                is Confirmation.Reprint -> {
+                    vm.recentOpen = false
+                    vm.reprint(confirmation.order)
+                }
                 Confirmation.ResetTally -> vm.station.resetTally()
                 Confirmation.ResetNumbers -> vm.station.resetNumbers()
                 Confirmation.SignOut -> vm.station.signOut()

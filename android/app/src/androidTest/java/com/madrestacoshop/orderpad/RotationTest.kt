@@ -1,6 +1,7 @@
 package com.madrestacoshop.orderpad
 
 import android.content.pm.ActivityInfo
+import android.view.WindowManager
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -10,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.madrestacoshop.orderpad.station.FakeStation
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -39,6 +41,10 @@ class RotationTest {
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitFor { !station.state.value.loading && station.state.value.menu.proteins.isNotEmpty() }
+
+            scenario.onActivity {
+                assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0)
+            }
 
             compose.onNodeWithTag("protein-Asada").performScrollTo().performClick()
             scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }

@@ -71,6 +71,7 @@ func (s *Server) Handler() http.Handler {
 	paired("POST /v1/unpair", s.unpair)
 	paired("POST /v1/codes", s.codes)
 	paired("GET /v1/state", s.state)
+	paired("GET /v1/orders", s.recent)
 	paired("POST /v1/orders", s.submit)
 	paired("POST /v1/orders/resolve", s.resolve)
 	paired("POST /v1/orders/{id}/reprint", s.reprint)
@@ -371,6 +372,14 @@ func (s *Server) preview(_ http.ResponseWriter, r *http.Request, _ string) (any,
 	}
 	return s.Station.Preview(order.SubmittedCustomerName(in.Name), in.Plates, in.CustomerCopy,
 		in.now(), in.Zone, in.UTCOffsetSeconds)
+}
+
+func (s *Server) recent(_ http.ResponseWriter, _ *http.Request, deviceID string) (any, error) {
+	orders, err := s.Station.Recent(deviceID)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"orders": orders}, nil
 }
 
 // resolve settles a print request whose reply was lost.

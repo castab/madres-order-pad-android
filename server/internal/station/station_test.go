@@ -3,6 +3,7 @@ package station_test
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -271,6 +272,42 @@ func TestNumbersAndTallyAreSharedAndLastOrderIsPerTablet(t *testing.T) {
 	after := r.view(r.tablet)
 	if after.Today.Tacos != 0 || after.NextNumber != 1 || after.LastTicket.Number != 1 {
 		t.Fatalf("got %+v", after.Snapshot)
+	}
+}
+
+func TestRecentOrdersAreTheTabletsOwnNewestFirst(t *testing.T) {
+	r := newRig(t)
+	if recent, err := r.station.Recent(r.tablet); err != nil || recent == nil || len(recent) != 0 {
+		t.Fatal(recent, err)
+	}
+	other := r.device("other")
+	if _, err := r.station.Submit(order_(other, "draft-x", "attempt-x", 3)); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 52 {
+		r.submit(fmt.Sprintf("draft-%d", i), fmt.Sprintf("attempt-%d", i))
+	}
+	recent, err := r.station.Recent(r.tablet)
+	if err != nil || len(recent) != 50 || recent[0].Ticket.Number != 53 || recent[49].Ticket.Number != 4 {
+		t.Fatal(len(recent), err)
+	}
+}
+
+func TestAnUnknownReprintOfAnOlderOrderNamesThatOrder(t *testing.T) {
+	r := newRig(t)
+	older := r.submit("draft-1", "attempt-1").Ticket
+	r.submit("draft-2", "attempt-2")
+	r.printer.SetMode(printer.ModeDiesMidSend)
+	if _, err := r.station.Reprint(r.tablet, older.ID, "attempt-3", false, false); err != nil {
+		t.Fatal(err)
+	}
+	view := r.view(r.tablet)
+	if !view.LatestAttempt.Unresolved() || view.LatestTicket.ID != older.ID || view.LastTicket.Number != 2 {
+		t.Fatalf("got %+v", view.Snapshot)
+	}
+	recent, err := r.station.Recent(r.tablet)
+	if err != nil || len(recent) != 2 || len(recent[1].Attempts) != 2 || len(recent[0].Attempts) != 1 {
+		t.Fatal(recent, err)
 	}
 }
 

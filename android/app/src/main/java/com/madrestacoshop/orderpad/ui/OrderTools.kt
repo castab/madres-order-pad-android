@@ -50,7 +50,7 @@ import com.madrestacoshop.orderpad.ui.theme.Brand
 private val PRINTED_TIME = DateTimeFormatter.ofPattern("EEE MM/dd h:mm a", Locale.US)
 
 /** The local time at the moment of submission, as the ticket prints it: "THU 12/23 3:05 PM". */
-private fun localTime(createdAtMillis: Long, utcOffsetSeconds: Int): String =
+internal fun localTime(createdAtMillis: Long, utcOffsetSeconds: Int): String =
     PRINTED_TIME.format(Instant.ofEpochMilli(createdAtMillis).atOffset(ZoneOffset.ofTotalSeconds(utcOffsetSeconds)))
         .uppercase(Locale.US)
 
@@ -339,21 +339,9 @@ private fun RenameDialog(state: StationState, vm: OrderViewModel, choice: MenuCh
 
 @Composable
 private fun HousekeepingCard(state: StationState, vm: OrderViewModel) {
-    val idle = !state.busy && state.unresolved == null && state.pending == null
-    val settled = idle && state.lockedTicket == null
+    val settled = !state.busy && state.unresolved == null && state.pending == null && state.lockedTicket == null
     SectionCard {
-        Heading("Order and counters")
-        SecondaryButton(
-            "New order",
-            onClick = {
-                vm.confirmation = when {
-                    state.lockedTicket != null -> Confirmation.LeaveSavedOrder
-                    else -> Confirmation.DiscardDraft
-                }
-            },
-            enabled = idle && (state.lockedTicket != null || !state.draft.isBlank || state.draft.plates.size > 1),
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Heading("Counters")
         SecondaryButton(
             "Reset Today's tally",
             onClick = { vm.confirmation = Confirmation.ResetTally },

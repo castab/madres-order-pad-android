@@ -33,6 +33,9 @@ interface StationApi {
 
     suspend fun reprint(ticketId: String, request: ReprintRequest): Printed
 
+    /** This tablet's own latest orders, newest first. */
+    suspend fun recent(): List<SavedOrder>
+
     suspend fun paper(ticketId: String, reprint: Boolean, customerCopy: Boolean): PaperJob
 
     suspend fun preview(request: PreviewRequest): PaperJob

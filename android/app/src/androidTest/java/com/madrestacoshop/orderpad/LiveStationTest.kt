@@ -87,6 +87,14 @@ class LiveStationTest {
             assertEquals(number, state.lastTicket?.number)
             assertEquals("José test", state.lastTicket?.customerName)
 
+            compose.onNodeWithContentDescription("Recent orders").performClick()
+            waitFor("the recent orders") {
+                runCatching {
+                    compose.onNodeWithText("#${state.lastTicket!!.reference} · José test", substring = true).assertExists()
+                }.isSuccess
+            }
+            compose.onNodeWithContentDescription("Close recent orders").performClick()
+
             compose.onNodeWithText("Order tools  +").performScrollTo().performClick()
             compose.onNodeWithText("View last receipt").performScrollTo().performClick()
             waitFor("the receipt") {

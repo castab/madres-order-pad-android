@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -52,25 +53,37 @@ fun BuilderCard(state: StationState, vm: OrderViewModel, modifier: Modifier = Mo
     val station = vm.station
 
     SectionCard(modifier) {
-        if (multi) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                draft.plates.forEachIndexed { index, each ->
-                    FilterChip(
-                        selected = index == draft.activePlate,
-                        enabled = state.canEdit,
-                        onClick = {
-                            vm.splitOne = false
-                            station.edit { it.selectPlate(index) }
-                        },
-                        label = { Text("Plate ${index + 1} · ${each.tacoCount}", style = MaterialTheme.typography.titleSmall) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Brand.BrownSelected,
-                            selectedLabelColor = Brand.Page,
-                        ),
-                    )
-                }
+        // Shown for a lone plate too, so starting another moves nothing under the finger: a second
+        // tap on "+ New plate" lands on the plate it just made.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            draft.plates.forEachIndexed { index, each ->
+                FilterChip(
+                    selected = index == draft.activePlate,
+                    enabled = state.canEdit,
+                    onClick = {
+                        vm.only = null
+                        station.edit { it.selectPlate(index) }
+                    },
+                    label = { Text("Plate ${index + 1} · ${each.tacoCount}", style = MaterialTheme.typography.titleSmall) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Brand.BrownSelected,
+                        selectedLabelColor = Brand.Page,
+                    ),
+                )
             }
+            SecondaryButton(
+                "+ New plate",
+                onClick = {
+                    vm.closeDrawer()
+                    station.edit { it.addPlate() }
+                },
+                enabled = state.canEdit && plate.lines.isNotEmpty(),
+            )
         }
         Text(
             if (multi) "Add tacos to plate ${draft.activePlate + 1}" else "Add tacos",
@@ -112,16 +125,6 @@ fun BuilderCard(state: StationState, vm: OrderViewModel, modifier: Modifier = Mo
                 )
             }
         }
-
-        SecondaryButton(
-            "+ New plate",
-            onClick = {
-                vm.closeDrawer()
-                station.edit { it.addPlate() }
-            },
-            enabled = state.canEdit && plate.lines.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 
@@ -138,6 +141,7 @@ private fun ProteinTile(
         modifier = modifier
             .heightIn(min = 112.dp)
             .testTag("protein-$name")
+            .clip(MaterialTheme.shapes.large)
             .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Add one $name", onClick = onClick)
             .semantics { stateDescription = "$count on this plate" },
         shape = MaterialTheme.shapes.large,

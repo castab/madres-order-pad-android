@@ -42,7 +42,7 @@ On the tablet, in the app's private files:
 
 | File | Holds |
 | --- | --- |
-| `draft.json` | The order being built, and the print request waiting for an answer |
+| `draft.json` | The order being built, the print request waiting for an answer, and an order started while that one was being sent |
 | `station-cache.json` | The last menu and state, so the order can be edited while disconnected |
 | `station-link.json` | The station's address and pinned key, and the token, encrypted with an Android Keystore key |
 
@@ -62,6 +62,7 @@ HTTPS under `/v1`. Every request except `health` and `pair` carries
 | `POST /pair`, `POST /unpair` | Spend a code for a token; sign this tablet out |
 | `POST /codes` | Print new sign-in slips |
 | `GET /state` | Menu, next number, Today, this tablet's last order and attempts, printer |
+| `GET /orders` | This tablet's latest 50 orders with their attempts, newest first |
 | `POST /orders` | Save, number and print once |
 | `POST /orders/resolve` | What became of a request that got no answer |
 | `POST /orders/{id}/reprint`, `POST /attempts/{id}/acknowledge` | Reprint; "I checked the output" |
@@ -84,6 +85,12 @@ One press of **Print order**:
 5. **Send**, outside any transaction. A print that has started is finished even if
    the tablet disconnects.
 6. **Transaction `finish`:** records `accepted`, `failed` or `unknown`, once.
+
+The next order can be started while one is being sent. It has its own draft ID, and
+until the answer arrives `draft.json` still names the sent order as the current one,
+with the next one behind it. If the sent order was refused, failed, or its outcome is
+unknown, it returns to the screen and the next one waits until it is done with. A
+second **Print order** does nothing until the first is settled.
 
 A repeated draft ID or attempt ID returns the stored result and sends nothing. When
 the station starts, any attempt still pending becomes `unknown`.

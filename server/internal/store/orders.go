@@ -111,6 +111,27 @@ func oneTicket(tx *sql.Tx, where string, args ...any) (*order.Ticket, error) {
 	return &t, err
 }
 
+func ticketsWhere(tx *sql.Tx, where string, args ...any) ([]order.Ticket, error) {
+	rows, err := tx.Query("SELECT json FROM ticket "+where, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var tickets []order.Ticket
+	for rows.Next() {
+		var data string
+		if err := rows.Scan(&data); err != nil {
+			return nil, err
+		}
+		t, err := decodeTicket(data)
+		if err != nil {
+			return nil, err
+		}
+		tickets = append(tickets, t)
+	}
+	return tickets, rows.Err()
+}
+
 func requireNothingPending(tx *sql.Tx) error {
 	var pending int
 	if err := tx.QueryRow("SELECT COUNT(*) FROM print_attempt WHERE status IS NULL").Scan(&pending); err != nil {
@@ -190,7 +211,10 @@ type Snapshot struct {
 	LastTicket         *order.Ticket `json:"lastTicket"`
 	LastTicketAttempts []Attempt     `json:"lastTicketAttempts"`
 	LatestAttempt      *Attempt      `json:"latestAttempt"`
-	Today              order.Tally   `json:"today"`
+	// LatestTicket is what LatestAttempt printed: a reprint may be of an order
+	// older than LastTicket.
+	LatestTicket *order.Ticket `json:"latestTicket"`
+	Today        order.Tally   `json:"today"`
 }
 
 // Snapshot reads the menu, numbering and station-wide tally, with this
@@ -220,26 +244,18 @@ func (s *Store) Snapshot(deviceID string, since time.Time) (snap Snapshot, err e
 		if snap.LatestAttempt, err = latestAttempt(tx, deviceID); err != nil {
 			return err
 		}
-		rows, err := tx.Query("SELECT json FROM ticket WHERE submission_seq > ? AND created_at >= ? ORDER BY submission_seq",
+		if snap.LatestAttempt != nil {
+			if snap.LatestTicket, err = oneTicket(tx, "WHERE id = ?", snap.LatestAttempt.TicketID); err != nil {
+				return err
+			}
+		}
+		tickets, err := ticketsWhere(tx, "WHERE submission_seq > ? AND created_at >= ? ORDER BY submission_seq",
 			resetSeq, since.UnixMilli())
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		var tickets []order.Ticket
-		for rows.Next() {
-			var data string
-			if err := rows.Scan(&data); err != nil {
-				return err
-			}
-			t, err := decodeTicket(data)
-			if err != nil {
-				return err
-			}
-			tickets = append(tickets, t)
-		}
 		snap.Today = order.TallyOf(tickets)
-		return rows.Err()
+		return nil
 	})
 	return
 }
@@ -248,6 +264,26 @@ func (s *Store) Snapshot(deviceID string, since time.Time) (snap Snapshot, err e
 type Saved struct {
 	Ticket   order.Ticket `json:"ticket"`
 	Attempts []Attempt    `json:"attempts"`
+}
+
+// Recent lists the device's own latest orders, newest first.
+func (s *Store) Recent(deviceID string, limit int) (recent []Saved, err error) {
+	err = s.tx(func(tx *sql.Tx) error {
+		recent = []Saved{}
+		tickets, err := ticketsWhere(tx, "WHERE device_id = ? ORDER BY submission_seq DESC LIMIT ?", deviceID, limit)
+		if err != nil {
+			return err
+		}
+		for _, t := range tickets {
+			attempts, err := attemptsFor(tx, t.ID)
+			if err != nil {
+				return err
+			}
+			recent = append(recent, Saved{Ticket: t, Attempts: attempts})
+		}
+		return nil
+	})
+	return
 }
 
 // NextNumber is the number the next order would get.

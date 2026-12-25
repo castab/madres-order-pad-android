@@ -4,6 +4,7 @@ import com.madrestacoshop.orderpad.domain.Topping.CABBAGE
 import com.madrestacoshop.orderpad.domain.Topping.CILANTRO
 import com.madrestacoshop.orderpad.domain.Topping.ONION
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,7 +36,7 @@ class DraftOpsTest {
 
     @Test
     fun `just one splits a taco off and the rest stay standard`() {
-        val draft = draftOf("Asada", "Asada", "Asada").setLineToppings(0, 0, listOf(ONION), justOne = true)
+        val draft = draftOf("Asada", "Asada", "Asada").setLineToppings(0, 0, listOf(ONION), only = 1)
         assertEquals(
             listOf(Triple("Asada", 2, emptyList()), Triple("Asada", 1, listOf(ONION))),
             lines(draft),
@@ -44,7 +45,7 @@ class DraftOpsTest {
 
     @Test
     fun `restoring a split taco merges it back`() {
-        val split = draftOf("Asada", "Asada").setLineToppings(0, 0, listOf(ONION), justOne = true)
+        val split = draftOf("Asada", "Asada").setLineToppings(0, 0, listOf(ONION), only = 1)
         val merged = split.setLineToppings(0, 1, emptyList())
         assertEquals(listOf(Triple("Asada", 2, emptyList<Topping>())), lines(merged))
     }
@@ -52,7 +53,7 @@ class DraftOpsTest {
     @Test
     fun `changing a whole line into an existing one merges quantities`() {
         val draft = draftOf("Asada", "Asada", "Asada")
-            .setLineToppings(0, 0, listOf(ONION), justOne = true)
+            .setLineToppings(0, 0, listOf(ONION), only = 1)
             .setLineToppings(0, 0, listOf(ONION))
         assertEquals(listOf(Triple("Asada", 3, listOf(ONION))), lines(draft))
     }
@@ -69,7 +70,7 @@ class DraftOpsTest {
     fun `a mixed plate topping is left off every line, then restored, keeping other omissions`() {
         val mixed = draftOf("Asada", "Asada", "Chicken")
             // The split taco is appended, so Chicken stays the second line.
-            .setLineToppings(0, 0, listOf(ONION), justOne = true)
+            .setLineToppings(0, 0, listOf(ONION), only = 1)
             .setLineToppings(0, 1, listOf(CABBAGE))
         assertEquals(PlateToppingState.MIXED, plateToppingState(mixed.plates[0], ONION))
 
@@ -91,7 +92,7 @@ class DraftOpsTest {
     @Test
     fun `whole plate plain and all toppings merge lines, and later taps are standard`() {
         val plain = draftOf("Asada", "Asada")
-            .setLineToppings(0, 0, listOf(ONION), justOne = true)
+            .setLineToppings(0, 0, listOf(ONION), only = 1)
             .setPlateToppings(0, allToppings)
         assertEquals(listOf(Triple("Asada", 2, allToppings)), lines(plain))
         val next = plain.addTaco("Asada")
@@ -156,7 +157,7 @@ class DraftOpsTest {
         assertEquals(30, full.lineCount)
         val asada = full.plates[0].lines.indexOfFirst { it.protein == "Asada" }
         val refused = assertThrows(RuleViolation::class.java) {
-            full.setLineToppings(0, asada, listOf(ONION), justOne = true)
+            full.setLineToppings(0, asada, listOf(ONION), only = 1)
         }
         assertTrue(refused.message!!.contains("30"))
         assertEquals(31, full.tacoCount)
@@ -165,7 +166,7 @@ class DraftOpsTest {
     @Test
     fun `print order follows the menu, standard first, retired names last`() {
         val draft = draftOf("Retired", "Chicken", "Asada", "Asada")
-            .setLineToppings(0, 2, listOf(CILANTRO, ONION), justOne = false)
+            .setLineToppings(0, 2, listOf(CILANTRO, ONION))
             .addTaco("Asada")
             .addTaco("Asada", listOf(ONION))
             .toggleSide(0, "Grilled peppers")
@@ -187,6 +188,25 @@ class DraftOpsTest {
     }
 
     @Test
+    fun `a plate with sides but no tacos is refused, not dropped`() {
+        val draft = draftOf("Asada").addPlate().toggleSide(1, "Grilled peppers")
+        val refused = assertThrows(RuleViolation::class.java) { draft.printablePlates(menu) }
+        assertTrue(refused.message!!.startsWith("Plate 2 has sides but no tacos."))
+        assertEquals(2, draft.addTaco("Chicken").printablePlates(menu).size)
+    }
+
+    @Test
+    fun `a removed line goes back to its own plate beside later changes`() {
+        val draft = draftOf("Asada", "Asada", "Chicken")
+        val asada = draft.plates[0].lines[0]
+        val later = draft.removeLine(0, 0).addTaco("Asada").addPlate().addTaco("Chorizo")
+        val back = later.restoreLine(draft.plates[0].id, asada)
+        assertEquals(3, back.plates[0].lines.single { it.protein == "Asada" }.quantity)
+        assertEquals(1, back.plates[1].tacoCount)
+        assertThrows(RuleViolation::class.java) { draft.restoreLine(99, asada) }
+    }
+
+    @Test
     fun `names are capitalized, stripped of controls and limited by code points`() {
         assertEquals("José", typedCustomerName("josé"))
         assertEquals("AB", typedCustomerName("a\u001B\n\u2028B"))
@@ -194,5 +214,19 @@ class DraftOpsTest {
         assertEquals(80, codePointLength(typedCustomerName(emoji)))
         assertEquals(null, submittedCustomerName("   "))
         assertEquals("Peña", submittedCustomerName("  peña  "))
+    }
+
+    @Test
+    fun theListFollowsAddedTacosAndPlateChangesOnly() {
+        val one = OrderDraft().addTaco("Asada").addTaco("Chicken")
+        assertEquals(Place(1, LineKey("Chicken")), one.placeToShow(OrderDraft().addTaco("Asada")))
+        assertEquals(Place(1, LineKey("Asada")), one.addTaco("Asada").placeToShow(one))
+        assertNull(one.placeToShow(one))
+        assertNull(one.setLineToppings(0, 0, listOf(ONION)).placeToShow(one))
+        assertNull(one.removeLine(0, 0).placeToShow(one))
+
+        val two = one.addPlate()
+        assertEquals(Place(2), two.placeToShow(one))
+        assertEquals(Place(1), two.selectPlate(0).placeToShow(two))
     }
 }
