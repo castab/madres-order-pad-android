@@ -23,11 +23,13 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.lifecycleScope
+import androidx.test.platform.app.InstrumentationRegistry
 import com.madrestacoshop.orderpad.domain.Topping
 import com.madrestacoshop.orderpad.domain.addTaco
 import com.madrestacoshop.orderpad.domain.togglePlateTopping
 import com.madrestacoshop.orderpad.domain.toggleSide
 import com.madrestacoshop.orderpad.station.AttemptStatus
+import com.madrestacoshop.orderpad.station.FakeInstaller
 import com.madrestacoshop.orderpad.station.FakePairing
 import com.madrestacoshop.orderpad.station.FakeStation
 import com.madrestacoshop.orderpad.station.HardwareStatus
@@ -40,6 +42,7 @@ import com.madrestacoshop.orderpad.ui.OrderViewModel
 import com.madrestacoshop.orderpad.ui.theme.OrderPadTheme
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -53,6 +56,9 @@ class ScreenTest {
     private val fake = FakeStation()
     private val pairing = FakePairing(fake)
     private lateinit var station: Station
+    private val installer = FakeInstaller(
+        File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "test-update.apk"),
+    )
 
     /** The clock double taps are measured with; it moves only when a test moves it. */
     private var elapsed = 0L
@@ -62,7 +68,7 @@ class ScreenTest {
 
     @Before
     fun show() {
-        station = stationOver(fake, pairing)
+        station = stationOver(fake, pairing, installer)
         compose.runOnUiThread {
             station.start()
             // As the activity does while it is on screen.
@@ -547,6 +553,22 @@ class ScreenTest {
     }
 
     private fun inPanel(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(isDialog()))
+
+    @Test
+    fun aNewerAppWaitsInOrderToolsUntilAskedFor() {
+        fake.appVersion = installer.versionCode + 1
+        fake.app = "the newer app".toByteArray()
+        compose.runOnUiThread { station.refresh() }
+        waitFor { station.state.value.update != null }
+        // Only a dot shows over the order.
+        compose.onNodeWithText("Install update").assertDoesNotExist()
+
+        compose.onNodeWithContentDescription("Order tools").performClick()
+        compose.onNodeWithText("Install update").performScrollTo().performClick()
+        waitFor { installer.installed.size == 1 }
+
+        assertEquals("the newer app", installer.installed.single())
+    }
 
     @Test
     fun orderToolsOpenOverTheOrderAndSayWhatHappened() {

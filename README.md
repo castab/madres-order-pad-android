@@ -5,7 +5,8 @@ An order pad for Madres Taco Shop that works with no internet connection:
 - an **Android tablet** app (Samsung Galaxy Tab S6 Lite) that takes the order, and
 - an **order station**, a small Go service that keeps the database, numbers the
   orders and drives an Epson TM-T88V over Ethernet. It is meant to run on a
-  GL.iNet GL-MT3000 (Beryl AX) travel router.
+  GL.iNet GL-MT3000 (Beryl AX) travel router, and it
+  [hands tablets the app's updates](#install-and-update-the-tablet).
 
 ```
 Tablet (builds the order)  --Wi-Fi, HTTPS-->  orderpadd on the router  --LAN port-->  TM-T88V
@@ -111,6 +112,28 @@ and flipping between them leaves the order being built as it was.
 - Switching it off keeps what was unfinished: switch it on again the same day and those
   orders are back. **Mark all done** clears them.
 
+## Make a release key
+
+The app the router hands out is signed with a key of your own, made once. Android only
+accepts an update signed with the same key as the app already installed, so **back up
+the key file and its password** somewhere off the computer. If either is lost, every
+tablet has to be uninstalled and signed in again.
+
+```powershell
+& "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -v -keystore "$env:USERPROFILE\orderpad-release.keystore" -alias orderpad -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Then name it in `%USERPROFILE%\.gradle\gradle.properties`, which is outside the
+repository. Use forward slashes. With `keytool`'s default format the two passwords
+are the same.
+
+```properties
+ORDERPAD_KEYSTORE=C:/Users/YOU/orderpad-release.keystore
+ORDERPAD_KEYSTORE_PASSWORD=your password
+ORDERPAD_KEY_ALIAS=orderpad
+ORDERPAD_KEY_PASSWORD=your password
+```
+
 ## Install on the router
 
 **Not yet done on a real router.** The scripts have run in an ARM64 Linux container
@@ -125,6 +148,11 @@ settings page is open to anyone on its Wi-Fi.
 ```powershell
 .\server\deploy\build.ps1
 ```
+
+It builds the station and the release app from the same checkout. The app's build
+number is the number of Git commits, so **commit first**: tablets are only offered a
+higher number than they have. `-StationOnly` leaves the app out, and the one already
+on the router stays.
 
 **2. Copy it over and install.** `-O` is needed because the router has no SFTP:
 
@@ -173,9 +201,13 @@ Test-NetConnection 192.168.192.168 -Port 9100
 **5. Sign the tablet in** (next section). Its sign-in screen already has the
 router's usual address, `192.168.8.1:8443`.
 
-To update later, repeat steps 1 and 2. Orders, tablets and settings are kept. Update
-the station before the app: an older app works with a newer station, and a newer app
-hides the queue when its station has none.
+To update later, repeat steps 1 and 2, then
+[install the update on each tablet](#install-and-update-the-tablet). Orders, tablets
+and settings are kept. An app that hasn't been updated yet keeps working with the newer
+station.
+
+A firmware upgrade does not keep the tablet app on the router, to save space there.
+Run steps 1 and 2 again after one.
 
 If an update changes the database, the station first writes a copy beside it, such as
 `station-before-v2.db`. An older station refuses the upgraded database. To go back,
@@ -223,7 +255,8 @@ From the `android` folder:
 ```
 
 The last needs an emulator or device, and **removes the app from it afterwards**,
-along with its sign-in and any order in progress.
+along with its sign-in and any order in progress. Without a release key,
+`assembleRelease` builds an unsigned APK.
 
 One more test drives a real station with its simulated printer, and is skipped
 unless a station is named. Start the station as above, make a code, put both
@@ -246,10 +279,15 @@ go vet ./...
 `server/testdata/golden` holds the lines and printer bytes the earlier Kotlin
 formatter produced; the Go tests require the station to match them exactly.
 
-## Install on the tablet
+## Install and update the tablet
 
-1. On the tablet, enable Developer options and **USB debugging**, then connect it.
-2. From the `android` folder:
+**A new tablet** gets the app by cable, once. Make the [release key](#make-a-release-key)
+first, then enable Developer options and **USB debugging** on the tablet, connect it,
+and from the `android` folder:
+
+```powershell
+.\gradlew.bat assembleRelease
+```
 
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -d install -r app\build\outputs\apk\release\app-release.apk
@@ -257,11 +295,16 @@ formatter produced; the Go tests require the station to match them exactly.
 
 Or copy the APK to the tablet and open it, allowing installs from that app.
 
-**Keep your signing key.** There is no production key: even the release APK is
-signed with this computer's debug key. An update signed with a different key can
-only be installed after uninstalling, which erases the tablet's sign-in and any
-order in progress (orders already sent stay on the station). Back up
-`%USERPROFILE%\.android\debug.keystore`.
+**Updates come from the router.** When it carries a newer app, the gear shows a dot.
+Open **Order tools** and tap **Install update**. The first time, Android asks you to
+let the app install apps; allow it, go back and tap again. Then confirm. Android may
+also offer to have Play Protect scan the app, which sends it to Google and needs
+internet. The app closes while it installs; if it doesn't come back, tap its icon. The
+sign-in and any order in progress are kept. Nothing installs by itself.
+
+A tablet with a build signed by another key, such as the debug-signed builds used
+before there was a release key, has to be uninstalled once first. That erases its
+sign-in and any order in progress; orders already sent stay on the station.
 
 ## When something goes wrong
 
@@ -283,8 +326,8 @@ Ethernet (2026-12-24):
 | Check | Result |
 | --- | --- |
 | Station tests (`go test`), including a fake port-9100 printer | All passed |
-| App unit tests (`testDebugUnitTest`) | 85 passed |
-| App screen and rotation tests on the emulator | 27 passed |
+| App unit tests (`testDebugUnitTest`) | 95 passed (2026-12-25) |
+| App screen and rotation tests on the emulator | 28 passed (2026-12-25) |
 | `LiveStationTest`: emulator app against the station on the computer | Passed: sign-in, order, queue, preview, menu edits, reprint, resets, sign-out |
 | Order queue by hand on the emulator, with a second signed-in client | Orders and **Done** show on both at once; 22 open orders; a failed print; the station stopped and restarted with the queue open |
 | Printer status by hand on the emulator, changed from a second client | Cover open, out of paper, unplugged, paper low and ready each showed within a second, with no request from the tablet |
@@ -295,6 +338,8 @@ Ethernet (2026-12-24):
 | Real printer with its cover open, then with the roll out (DIP switch 2-1 ON) | The station says which, and refuses an order and a test slip; no order number used. A test slip after reloading was confirmed by the printer and looked right on paper |
 | The release APK on the real SM-P610 (Android 13), against the ARM64 station build in a container on the computer | Installed, signed in over Wi-Fi, and looks much as it does on the emulator |
 | Lint | 0 errors |
+| App update from a station on the computer, on the emulator with debug builds (2026-12-25) | Build 101 updated to 102 from Order tools, still signed in, with its order in progress. A damaged package was refused and orders still printed. Play Protect offered to scan the app; **Install without scanning** was chosen |
+| `install.sh` with the tablet app, in an x86 Linux container with stand-ins (2026-12-25) | Copies the app, keeps it through an update without one, and still starts the station when the app doesn't fit |
 | Router package in an ARM64 Alpine container, with stand-ins for `uci` and `procd` | Install, reinstall, pairing, an order to the simulated printer, backup, and the printer-network script's apply and undo |
 
 Not verified:
@@ -303,6 +348,8 @@ Not verified:
   power-on, and whether the printer gets its address if it powers up before the
   router is ready.
 - **The tablet:** the order queue, tickets printed from it, Wi-Fi drops, restarts and battery.
+- **App updates on real hardware:** an app signed with a release key, the router's free
+  space, and what the tablet asks while updating.
 - **On the real printer:** paper running out or a cable pulled during a print, long
   tickets.
 - **Older Android.** The app targets Android 10 and up; only Android 13 (the
@@ -315,6 +362,8 @@ Not verified:
   a print as unknown, so look at the paper before reprinting.
 - Every print needs the router. There is no offline queue.
 - A numbered order that was never printed still counts in **Today**.
+- Android never installs an older version, so putting an older package on the router
+  doesn't take tablets back.
 - There is no export of past orders. **Recent** lists the last 50 sent from the
   tablet; signing in again starts that list over, though the station keeps them all.
 - The queue doesn't track single tacos, print or make a sound.

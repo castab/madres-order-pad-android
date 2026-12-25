@@ -83,7 +83,8 @@ HTTPS under `/v1`. Every request except `health` and `pair` carries
 | `GET /health` | Alive and version |
 | `POST /pair`, `POST /unpair` | Spend a code for a token; sign this tablet out |
 | `POST /codes` | Print new sign-in slips |
-| `GET /state` | Menu, next number, Today, this tablet's last order and attempts, and the printer as last seen. `check=true` asks the printer now |
+| `GET /state` | Menu, next number, Today, this tablet's last order and attempts, and the printer as last seen. `check=true` asks the printer now. `app` describes the tablet app the station carries, if any |
+| `GET /app/apk` | That app's package |
 | `GET /orders` | This tablet's latest 50 orders with their attempts, newest first |
 | `POST /orders` | Save, number and print once |
 | `POST /orders/resolve` | What became of a request that got no answer |
@@ -95,6 +96,21 @@ HTTPS under `/v1`. Every request except `health` and `pair` carries
 | `POST /printer/test` | Test slip |
 | `/menu/choices…`, `POST /tally/reset`, `POST /numbers/reset` | Menu edits and resets |
 | `POST /sim` | Printer faults, only with the simulated printer |
+
+## App updates
+
+The station can carry the tablet app, so that one router update covers both. Started
+with `-app DIR`, it reads `app.apk` and `app.json` there once: the version, and the
+package's SHA-256. If the two don't match it logs why and offers nothing; printing is
+unaffected. `build.ps1` writes both from one checkout, and the app's version code is
+the number of Git commits.
+
+`GET /state` then includes `"app": {"versionCode","versionName","size","sha256"}`. A
+tablet with a lower version code shows it in Order tools. On a tap it downloads the
+package over the pinned connection, checks the size and hash, and hands it to
+Android's package installer, which asks the person and accepts only a newer version
+signed with the same key. Orders and prints carry on during the download. The app is
+not replaced while a print waits for its answer, and the draft is on disk first.
 
 ## The queue
 

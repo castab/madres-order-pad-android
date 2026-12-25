@@ -20,7 +20,7 @@ print protocol. Behavior was modeled on the web app
 | `android/app/src/sharedTest` | `FakeStation`, used by unit and screen tests |
 | `server/cmd/orderpadd` | The service and its `access` and `backup` commands |
 | `server/internal` | Station packages, listed in the architecture note |
-| `server/deploy` | Router build and OpenWrt scripts |
+| `server/deploy` | Router build (station and the app it hands out) and OpenWrt scripts |
 
 ## Check your work
 
@@ -66,9 +66,13 @@ go run ./cmd/orderpadd serve -printer sim -listen 127.0.0.1:8443 -data data
   with `& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices`.
 - Use `-printer sim` unless the task needs the real printer.
 - Change the router or the real station, or delete station data, only when asked.
-- The APK is signed with this computer's debug key. A build signed with another key
-  can't update the installed app without uninstalling it.
-- **The repository is meant to be public.** Never commit credentials, signing keys,
+- Release builds are signed with a key outside the repository (see the README); debug
+  builds use this computer's debug key. A build signed with another key can't update
+  the installed app without uninstalling it.
+- The app's version code is the Git commit count, and tablets only take a higher one.
+  `-PorderpadVersionCode=N` overrides it for testing. If a device holds a newer build,
+  `connectedDebugAndroidTest` runs no tests and can still exit 0: check the test count.
+- **The repository is public.** Never commit credentials, signing keys,
   databases, real customer names or home-network details. Commit with a GitHub
   no-reply email address. Commit or push only when asked.
 

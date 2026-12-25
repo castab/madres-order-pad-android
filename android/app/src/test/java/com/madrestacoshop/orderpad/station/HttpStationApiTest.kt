@@ -85,6 +85,38 @@ class HttpStationApiTest {
         assertEquals("America/Chicago", request.url.queryParameter("zone"))
     }
 
+    @Test
+    fun savesTheAppPackage(): Unit = runBlocking {
+        answer("a pretend package")
+        val into = folder.newFile()
+
+        api().downloadApp(into)
+
+        assertEquals("a pretend package", into.readText())
+        val request = server.takeRequest()
+        assertEquals("/v1/app/apk", request.url.encodedPath)
+        assertEquals("Bearer secret-token", request.headers["Authorization"])
+    }
+
+    @Test
+    fun aStationWithNoAppSaysSo(): Unit = runBlocking {
+        answer("""{"error":{"code":"refused","message":"The station has no app to send."}}""", 404)
+
+        val refused = failure<StationError.Refused> { api().downloadApp(folder.newFile()) }
+
+        assertEquals("The station has no app to send.", refused.message)
+    }
+
+    @Test
+    fun readsTheAppTheStationOffers(): Unit = runBlocking {
+        answer(VIEW)
+        answer(VIEW.dropLast(1) + ""","app":{"versionCode":21,"versionName":"2.0.0","size":5,"sha256":"ab"}}""")
+
+        // An older station says nothing of an app.
+        assertNull(api().state(CLOCK).app)
+        assertEquals(AppRelease(21, "2.0.0", 5, "ab"), api().state(CLOCK).app)
+    }
+
     private fun events(body: String) = MockResponse.Builder().addHeader("Content-Type", "text/event-stream").body(body)
 
     private val open = """{"enabled":true,"open":[],"done":[]}"""

@@ -6,6 +6,24 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Each commit is a newer version, so a station built from a later commit offers its
+// app to tablets. Without Git history the build still works, as version 1.
+val commitCount = runCatching {
+    providers.exec {
+        commandLine("git", "rev-list", "--count", "HEAD")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim().toInt()
+}.getOrDefault(1)
+
+// The release key stays outside the repository, named in the Gradle properties of
+// whoever builds (see the README). Without it the release APK is unsigned.
+val releaseKey = listOf(
+    "ORDERPAD_KEYSTORE",
+    "ORDERPAD_KEYSTORE_PASSWORD",
+    "ORDERPAD_KEY_ALIAS",
+    "ORDERPAD_KEY_PASSWORD",
+).mapNotNull { providers.gradleProperty(it).orNull }.takeIf { it.size == 4 }
+
 android {
     namespace = "com.madrestacoshop.orderpad"
     compileSdk = 37
@@ -15,16 +33,26 @@ android {
         applicationId = "com.madrestacoshop.orderpad"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2
+        versionCode = providers.gradleProperty("orderpadVersionCode").orNull?.toInt() ?: commitCount
         versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        releaseKey?.let { (store, storePass, alias, keyPass) ->
+            create("release") {
+                storeFile = file(store)
+                storePassword = storePass
+                keyAlias = alias
+                keyPassword = keyPass
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Installed by hand on the business's own tablet; there is no production key.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 

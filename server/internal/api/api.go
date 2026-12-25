@@ -44,6 +44,8 @@ type Server struct {
 	Simulated *printer.Simulated
 	Log       *slog.Logger
 	Version   string
+	// App is the tablet app to hand out. It is nil when the station carries none.
+	App *App
 
 	streams streams
 }
@@ -94,6 +96,7 @@ func (s *Server) Handler() http.Handler {
 	paired("POST /v1/queue/done", s.markDone)
 	paired("POST /v1/queue/reopen", s.reopen)
 	mux.HandleFunc("GET /v1/events", s.events)
+	mux.HandleFunc(downloadRoute, s.download)
 	paired("POST /v1/tally/reset", s.resetTally)
 	paired("POST /v1/numbers/reset", s.resetNumbers)
 	if s.Simulated != nil {
@@ -282,7 +285,15 @@ func (s *Server) state(_ http.ResponseWriter, r *http.Request, deviceID string) 
 	if err != nil {
 		return nil, err
 	}
-	return s.Station.State(deviceID, order.BusinessDayStart(c.now(), c.location()), r.URL.Query().Get("check") == "true")
+	view, err := s.Station.State(deviceID, order.BusinessDayStart(c.now(), c.location()), r.URL.Query().Get("check") == "true")
+	if err != nil {
+		return nil, err
+	}
+	out := stateView{View: view}
+	if s.App != nil {
+		out.App = &s.App.Release
+	}
+	return out, nil
 }
 
 // draft is the part of a tablet's order that the station needs to lay it out.

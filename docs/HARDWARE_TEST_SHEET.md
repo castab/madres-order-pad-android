@@ -33,6 +33,15 @@ computer.
 - [ ] The tablet signs in, and stays signed in after a reboot of both.
 - [ ] `orderpad access revoke` sends the tablet back to sign-in with its order intact.
 
+## App updates
+
+- [ ] `install.sh` with a full package: `logread -e orderpad` says it is handing out the app.
+- [ ] A tablet with an older build shows a dot on the gear within a minute, and **App update** in **Order tools**.
+- [ ] The first **Install update** leads to Android's switch for installing apps; after allowing it, the next one asks to confirm.
+- [ ] The app updates, comes back (by itself or from its icon), is still signed in and has the order that was in progress. An order then prints.
+- [ ] Note how long the download took, and anything else Android asked (such as Play Protect): ______
+- [ ] A package signed with another key is refused, and the app says so.
+
 ## Paper
 
 - [ ] Test slip prints, says **TEST — DO NOT PREPARE** and cuts.

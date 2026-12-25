@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
+import java.io.File
+import java.security.MessageDigest
 
 private fun choice(category: ChoiceCategory, name: String) = MenuChoice(name.lowercase(), category, name)
 
@@ -209,6 +211,7 @@ class FakeStation : StationApi {
             latestTicket = attempts.lastOrNull()?.let { latest -> tickets.first { it.id == latest.ticketId } },
             today = Tally(tickets.sumOf { ticket -> ticket.plates.sumOf { it.tacoCount } }),
             printer = printer,
+            app = app?.let { AppRelease(appVersion, "2.0.0", it.size.toLong(), sha256(it)) },
         )
         onState()
         return view
@@ -277,6 +280,43 @@ class FakeStation : StationApi {
     }
 
     override suspend fun simulate(mode: SimulatedMode) = enter("simulate")
+
+    /** The app package the station carries, if any, and which version it says it is. */
+    var app: ByteArray? = null
+    var appVersion = 0
+
+    /** When set, what arrives is not what was offered. */
+    var damaged = false
+
+    /** Runs while a package is on its way. */
+    var onDownload: suspend () -> Unit = {}
+
+    override suspend fun downloadApp(into: File) {
+        enter("downloadApp")
+        onDownload()
+        val bytes = app ?: throw StationError.Refused("The station has no app to send.")
+        into.writeBytes(if (damaged) bytes.copyOf(bytes.size - 1) else bytes)
+    }
+
+    private fun sha256(bytes: ByteArray) =
+        MessageDigest.getInstance("SHA-256").digest(bytes).toHexString()
+}
+
+/** Stands in for Android: keeps what it was asked to install. */
+class FakeInstaller(override val download: File, override val versionCode: Int = 20) : AppInstaller {
+    var mayInstall = true
+    var asked = 0
+    val installed = mutableListOf<String>()
+
+    override fun allowed() = mayInstall
+
+    override fun askToAllow() {
+        asked++
+    }
+
+    override fun install() {
+        installed += download.readText()
+    }
 }
 
 /** Signed in to [station] under [key] until told to forget it. */

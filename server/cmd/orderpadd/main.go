@@ -1,7 +1,7 @@
 // Command orderpadd is the order station: it owns the database and the receipt
 // printer and serves paired tablets over HTTPS.
 //
-//	orderpadd [serve] -printer HOST[:PORT]|sim [-listen ADDR] [-data DIR]
+//	orderpadd [serve] -printer HOST[:PORT]|sim [-listen ADDR] [-data DIR] [-app DIR]
 //	orderpadd access mint [-n COUNT] [-no-print]
 //	orderpadd access status
 //	orderpadd access revoke DEVICE-ID|all
@@ -24,7 +24,7 @@ import (
 var version = "dev"
 
 const usage = `usage:
-  orderpadd [serve] -printer HOST[:PORT]|sim [-listen ADDR] [-data DIR]
+  orderpadd [serve] -printer HOST[:PORT]|sim [-listen ADDR] [-data DIR] [-app DIR]
   orderpadd access mint [-n COUNT] [-no-print] [-data DIR]
   orderpadd access status [-data DIR]
   orderpadd access revoke [-data DIR] DEVICE-ID|all
@@ -63,6 +63,7 @@ func run(args []string) error {
 		set, data := flags("serve")
 		listen := set.String("listen", "127.0.0.1:8443", "address to serve tablets on; never a WAN address")
 		device := set.String("printer", "", "printer as HOST[:PORT], or sim")
+		app := set.String("app", "", "directory holding the tablet app to hand out")
 		if err := set.Parse(args); err != nil {
 			return err
 		}
@@ -70,7 +71,7 @@ func run(args []string) error {
 			// No default: a station must never fall back to a pretend printer.
 			return errUsage
 		}
-		return serve(*data, *listen, *device)
+		return serve(*data, *listen, *device, *app)
 	case "access":
 		if len(args) == 0 {
 			return errUsage

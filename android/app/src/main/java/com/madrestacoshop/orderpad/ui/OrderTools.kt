@@ -43,6 +43,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.madrestacoshop.orderpad.BuildConfig
 import com.madrestacoshop.orderpad.R
+import com.madrestacoshop.orderpad.station.AppRelease
 import com.madrestacoshop.orderpad.station.AttemptStatus
 import com.madrestacoshop.orderpad.domain.ChoiceCategory
 import com.madrestacoshop.orderpad.domain.MenuChoice
@@ -79,6 +80,7 @@ fun OrderToolsDialog(state: StationState, printer: PrinterState, vm: OrderViewMo
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                state.update?.let { UpdateCard(state, it, vm) }
                 PrinterCard(state, printer, vm)
                 state.queue?.let { QueueCard(it.enabled, state.queueLive, vm) }
                 if (state.lockedTicket == null) DraftPreviewCard(state, vm)
@@ -90,6 +92,25 @@ fun OrderToolsDialog(state: StationState, printer: PrinterState, vm: OrderViewMo
             // The screen leaves its toast to this panel, which would cover it.
             NoticeToast(state, vm, Modifier.align(Alignment.TopCenter))
         }
+    }
+}
+
+@Composable
+private fun UpdateCard(state: StationState, update: AppRelease, vm: OrderViewModel) {
+    SectionCard {
+        Heading("App update")
+        Text("Version ${update.versionName} (build ${update.versionCode}) is ready on the station.")
+        PrimaryButton(
+            if (state.updating) "Downloading…" else "Install update",
+            onClick = { vm.station.updateApp() },
+            enabled = !state.updating && !state.busy && state.pending == null,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            "The app closes while it installs. If it doesn't come back, tap its icon. The order being built is kept.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Brand.BrownMuted,
+        )
     }
 }
 
@@ -413,7 +434,7 @@ private fun HousekeepingCard(state: StationState, vm: OrderViewModel) {
         )
         Text(
             "Orders are saved on the station. The order being built stays on this tablet. " +
-                "Version ${BuildConfig.VERSION_NAME}.",
+                "Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}).",
             style = MaterialTheme.typography.bodySmall,
             color = Brand.BrownMuted,
         )

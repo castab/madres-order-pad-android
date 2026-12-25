@@ -68,6 +68,10 @@ data class StationState(
     val sending: String? = null,
     val storageProblem: String? = null,
     val notice: Notice? = null,
+    /** A newer app the station has for this tablet. Null when it has none. */
+    val update: AppRelease? = null,
+    /** That app is on its way to the tablet. Orders and prints carry on meanwhile. */
+    val updating: Boolean = false,
 ) {
     /** An unknown outcome nobody has checked: nothing else prints until they do. */
     val unresolved: Attempt? get() = latestAttempt?.takeIf { it.unresolved }

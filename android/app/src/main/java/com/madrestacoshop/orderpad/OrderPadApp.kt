@@ -2,6 +2,7 @@ package com.madrestacoshop.orderpad
 
 import android.app.Application
 import androidx.annotation.VisibleForTesting
+import com.madrestacoshop.orderpad.station.AndroidInstaller
 import com.madrestacoshop.orderpad.station.DeviceFiles
 import com.madrestacoshop.orderpad.station.KeystoreSecrets
 import com.madrestacoshop.orderpad.station.Station
@@ -21,6 +22,7 @@ class OrderPadApp : Application() {
             pairing = StationPairing(filesDir, KeystoreSecrets()),
             files = DeviceFiles(filesDir),
             scope = scope,
+            installer = AndroidInstaller(this),
         ).also {
             created = it
             it.start()

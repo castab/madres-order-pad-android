@@ -10,6 +10,9 @@ For an event. The router runs the order station; the tablet takes orders.
 - [ ] Tablet charged, and set to the correct date, time and time zone (tickets and
       **Today** follow the tablet's clock).
 - [ ] If the tablet has never signed in, or was signed out: a sign-in code.
+- [ ] If the router was updated: join the tablet to it, and when the gear shows a dot,
+      open **Order tools** and tap **Install update**, and confirm. If the app doesn't
+      come back by itself, tap its icon. Do this before the event, not during service.
 
 ## At the table
 

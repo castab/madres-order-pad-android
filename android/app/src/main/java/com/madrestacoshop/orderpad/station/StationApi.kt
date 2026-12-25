@@ -4,6 +4,7 @@ import com.madrestacoshop.orderpad.domain.ChoiceCategory
 import com.madrestacoshop.orderpad.domain.Menu
 import com.madrestacoshop.orderpad.printing.PaperJob
 import kotlinx.coroutines.flow.Flow
+import java.io.File
 
 /** Why a request to the station didn't succeed. The message is shown to staff. */
 sealed class StationError(message: String) : Exception(message) {
@@ -76,6 +77,9 @@ interface StationApi {
     suspend fun resetNumbers()
 
     suspend fun simulate(mode: SimulatedMode)
+
+    /** Saves the station's app package to [into]. */
+    suspend fun downloadApp(into: File)
 
     suspend fun unpair()
 }

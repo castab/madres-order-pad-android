@@ -22,9 +22,10 @@ chmod 700 /etc/orderpad
 
 # Copy beside, then rename, so a program still running can be replaced.
 put() {
-	cp "$1" "$2.new"
-	chmod 755 "$2.new"
-	mv "$2.new" "$2"
+	cp "$1" "$2.new" && chmod 755 "$2.new" && mv "$2.new" "$2" || {
+		rm -f "$2.new"
+		return 1
+	}
 }
 put orderpadd /usr/lib/orderpad/orderpadd
 put printer-network.sh /usr/lib/orderpad/printer-network.sh
@@ -34,6 +35,16 @@ put orderpad.init /etc/init.d/orderpad
 [ -f /etc/config/orderpad ] || cp orderpad.config /etc/config/orderpad
 
 /etc/init.d/orderpad enable
+
+# The tablet app, if the package has one; otherwise the one already here stays. The
+# station runs without it, so a failed copy must not stop the install. It is large, so
+# firmware upgrades don't keep it: run this script again after one.
+if [ -f app.apk ]; then
+	mkdir -p /usr/lib/orderpad-app
+	if ! { put app.apk /usr/lib/orderpad-app/app.apk && put app.json /usr/lib/orderpad-app/app.json; }; then
+		echo "The tablet app couldn't be copied, so tablets won't be offered it." >&2
+	fi
+fi
 
 # What a firmware upgrade that keeps settings must carry over. /etc/config,
 # where the settings are, is carried anyway.
