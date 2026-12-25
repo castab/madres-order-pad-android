@@ -318,3 +318,9 @@ Not verified:
 - There is no export of past orders. **Recent** lists the last 50 sent from the
   tablet; signing in again starts that list over, though the station keeps them all.
 - The queue doesn't track single tacos, print or make a sound.
+
+## License
+
+The code is under the [MIT License](LICENSE). The Madres Taco Shop name, logo and
+wordmark are not covered by it. The Jost font keeps its own
+[SIL Open Font License](android/licenses/Jost-OFL.txt).
