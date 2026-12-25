@@ -1,0 +1,110 @@
+# AGENTS.md
+
+An order pad for Madres Taco Shop that works with no internet. An Android tablet app
+(`android/`, Kotlin and Compose) takes orders. A Go "station" (`server/`) on a
+GL.iNet GL-MT3000 router keeps the database, numbers orders and prints them on an
+Epson TM-T88V. They talk HTTPS over the router's Wi-Fi.
+
+Read [README.md](README.md) for setup, running, router install and what has been
+verified, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, API and
+print protocol. Behavior was modeled on the web app
+[castab/madres-order-pad](https://github.com/castab/madres-order-pad/tree/517679c3996a044cceef1b340bfa479507aac972).
+
+## Layout
+
+| Path | Holds |
+| --- | --- |
+| `android/app/src/main/java/com/madrestacoshop/orderpad/domain` | Menu, draft edits, limits, tally. No Android code |
+| `.../station` | `Station`, the one owner of the draft and of all talk with the station |
+| `.../ui` | Compose screens that show `StationState` and call `Station` |
+| `android/app/src/sharedTest` | `FakeStation`, used by unit and screen tests |
+| `server/cmd/orderpadd` | The service and its `access` and `backup` commands |
+| `server/internal` | Station packages, listed in the architecture note |
+| `server/deploy` | Router build and OpenWrt scripts |
+
+## Check your work
+
+The development machine is Windows; commands are PowerShell.
+
+In `server/` (Go 1.27+):
+
+```powershell
+go test ./...
+```
+
+```powershell
+go vet ./...
+```
+
+```powershell
+gofmt -l .
+```
+
+In `android/` (JDK 17+, and `local.properties` with `sdk.dir`):
+
+```powershell
+.\gradlew.bat testDebugUnitTest lintDebug
+```
+
+```powershell
+.\gradlew.bat connectedDebugAndroidTest
+```
+
+The last runs the screen tests on an emulator or device. To try the app against a
+station without a printer, run this in `server/`, then follow "Try it on this
+computer" in the README:
+
+```powershell
+go run ./cmd/orderpadd serve -printer sim -listen 127.0.0.1:8443 -data data
+```
+
+## Take care
+
+- `connectedDebugAndroidTest` **removes the app afterwards**, with its sign-in and
+  any order in progress. It and `installDebug` act on every connected device, so
+  keep the real tablet out of reach unless asked. `adb` isn't on `PATH`; list devices
+  with `& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices`.
+- Use `-printer sim` unless the task needs the real printer.
+- Change the router or the real station, or delete station data, only when asked.
+- The APK is signed with this computer's debug key. A build signed with another key
+  can't update the installed app without uninstalling it.
+- **The repository is meant to be public.** Never commit credentials, signing keys,
+  databases, real customer names or home-network details. Commit with a GitHub
+  no-reply email address. Commit or push only when asked.
+
+## Behavior to preserve
+
+- **Never print twice.** Only a button press sends a print. Neither side resends;
+  a lost answer is settled by asking the station what happened.
+- No internet at run time, so no cloud services. The router's clock is not trusted:
+  order times come from the tablet, and the business day starts at 4:00 AM.
+- No prices, accounts or web pages.
+- Customer names and request bodies are never logged.
+- The **Customer copy** switch stays as the user left it.
+- Only orders sent while the queue is on join the queue.
+
+## Changes that touch both sides
+
+- **Order rules** (limits, names, toppings, menu, business day) exist in both
+  `android/.../domain` and `server/internal/order`. Change them together.
+- **API:** `station/Wire.kt` and `server/internal/api`. Stations are updated before
+  apps, so an older app must still work with a newer station: added JSON fields are
+  ignored, but a new enum value fails to decode.
+- **Station check:** the constants in `station/Pinning.kt` and
+  `server/internal/auth/cert.go` must match. Both have a test with the same vector.
+- **Database:** add the next numbered file in `server/internal/store/migrations`.
+  Never edit one that has run anywhere, or the station refuses to start. Each
+  upgrade runs in one transaction, so no `VACUUM` or `PRAGMA foreign_keys`.
+- **Paper output:** `server/testdata/golden` is frozen output from the old Kotlin
+  formatter, and nothing regenerates it. Edit it only for an intended change.
+
+## Conventions
+
+- Dependency versions are pinned in `android/gradle/libs.versions.toml`; upgrade only
+  on purpose.
+- UI text is written inline in Kotlin, in English; `strings.xml` holds only the name.
+- Router scripts are POSIX `sh` with LF line endings (see `.gitattributes`).
+- Commit subjects are imperative sentences; the body explains the change in behavior.
+- When behavior changes, update the README, `docs/` and affected screenshots.
+- Report only what was actually run. Mark `docs/HARDWARE_TEST_SHEET.md` only from
+  tests on the real tablet, router and printer.
