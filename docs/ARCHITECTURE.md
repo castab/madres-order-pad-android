@@ -246,6 +246,8 @@ It is laid out to be hard to misread at a glance:
 - **COOK** totals each protein, and how many plates get each side. Its narrow type
   keeps it from looking like tacos to build. It is left out when it would only repeat
   the order: one plate, with each protein on one row.
+- A customer name prints in full: as large as the number when it fits on one row, a size
+  smaller on up to two rows, and otherwise narrow, so it can't outweigh the order.
 - The last lines repeat the number and count, so a ticket cut short is noticed.
 
 The app only draws the lines it is sent, so a layout change needs no app update as long

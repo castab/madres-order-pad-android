@@ -1764,13 +1764,13 @@
                         "type": "line",
                         "runs": [
                             {
-                                "text": "MAXIMILIANO ALEJANDRO",
+                                "text": "MAXIMILIANO ALEJANDRO DE LA SANTÍSIMA",
                                 "bold": true,
                                 "inverse": false
                             }
                         ],
                         "font": "A",
-                        "widthScale": 2,
+                        "widthScale": 1,
                         "heightScale": 2,
                         "align": "LEFT"
                     },
@@ -1778,55 +1778,13 @@
                         "type": "line",
                         "runs": [
                             {
-                                "text": "DE LA SANTÍSIMA",
+                                "text": "TRINIDAD FERNÁNDEZ-VILLALOBOS PEÑARANDA XY",
                                 "bold": true,
                                 "inverse": false
                             }
                         ],
                         "font": "A",
-                        "widthScale": 2,
-                        "heightScale": 2,
-                        "align": "LEFT"
-                    },
-                    {
-                        "type": "line",
-                        "runs": [
-                            {
-                                "text": "TRINIDAD",
-                                "bold": true,
-                                "inverse": false
-                            }
-                        ],
-                        "font": "A",
-                        "widthScale": 2,
-                        "heightScale": 2,
-                        "align": "LEFT"
-                    },
-                    {
-                        "type": "line",
-                        "runs": [
-                            {
-                                "text": "FERNÁNDEZ-VILLALOBOS",
-                                "bold": true,
-                                "inverse": false
-                            }
-                        ],
-                        "font": "A",
-                        "widthScale": 2,
-                        "heightScale": 2,
-                        "align": "LEFT"
-                    },
-                    {
-                        "type": "line",
-                        "runs": [
-                            {
-                                "text": "PEÑARANDA XY",
-                                "bold": true,
-                                "inverse": false
-                            }
-                        ],
-                        "font": "A",
-                        "widthScale": 2,
+                        "widthScale": 1,
                         "heightScale": 2,
                         "align": "LEFT"
                     },
@@ -2064,8 +2022,8 @@
                     }
                 ]
             },
-            "escpos": "G0AbdBAdYgEbYQAbTQEdIQAbRQFNQURSRVMgVEFDTyBTSE9QICAgICAgICAgICAgICAgICAgICAgICBTVU4gMTIvMjAgNDoyNSBQTQobYQEbTQAdIREbRQEjMTIzNDU2NwobYQEbTQAdIQEbRQFNQVhJTUlMSUFOTyBBTEVKQU5EUk8gREUgTEEgU0FOVM1TSU1BChthARtNAB0hARtFAVRSSU5JREFEIEZFUk7BTkRFWi1WSUxMQUxPQk9TIFBF0UFSQU5EQSBYWQobYQEbTQAdIQAbRQE1MCBUQUNPUwobYQEbTQEdIQAbRQBLZWVwIHRoaXMgc2xpcCB0byBwaWNrIHVwIHlvdXIgb3JkZXIKHVZCEBtAG3QQHWIBG2EBG00AHSERG0UBHUIBICAgICAgIFJFUFJJTlQgICAgICAgHUIAChthARtNAR0hABtFAR1CASAgICAgICAgQ2hlY2sgZm9yIHRoZSBmaXJzdCBjb3B5IGJlZm9yZSBidWlsZGluZyAgICAgICAgHUIAChthABtNAB0hAAobYQAbTQAdIQAbRQE1MCBUQUNPUyAgICAgICAgICAgICAgICAgU1VOIDEyLzIwIDQ6MjUgUE0KG2EAG00AHSEiG0UBIzEyMzQ1NjcKG2EAG00AHSERG0UBTUFYSU1JTElBTk8gQUxFSkFORFJPChthABtNAB0hERtFAURFIExBIFNBTlTNU0lNQQobYQAbTQAdIREbRQFUUklOSURBRAobYQAbTQAdIREbRQFGRVJOwU5ERVotVklMTEFMT0JPUwobYQAbTQAdIREbRQFQRdFBUkFOREEgWFkKG2EAG00AHSEAG0UBPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09ChthABtNAB0hERtFATUwIEFBQUFBQUFBQUFBQUFBQUFBQQobYQAbTQAdIREbRQEgICBBQUFBQUFBQUFBQUFBQUFBQUEKG2EAG00AHSERG0UBICAgQUFBQQobYQAbTQAdIREbRQAgICAbRQEdQgEgTk8gQ0lMQU5UUk8gHUIAChthABtNAB0hERtFACAgIBtFAR1CASBOTyBPTklPTiAdQgAKG2EAG00AHSEAChthABtNAB0hERtFASArIFFRUVFRUVFRUVFRUVFRUVFRUQobYQAbTQAdIREbRQEgICBRUVFRUVFRUVFRUVFRUVFRUVEKG2EAG00AHSERG0UBICAgUVFRUQobYQAbTQAdIREbRQEgKyBWRVJZIExPTkcgR1JJTExFRAobYQAbTQAdIREbRQEgICBWRUdFVEFCTEVTIE9GIFRIRQobYQAbTQAdIREbRQEgICBEQVkKG2EAG00AHSEAG0UBPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09ChthARtNAB0hABtFAUVORCBPRiAjMTIzNDU2NyC3IDUwIFRBQ09TChthARtNAR0hABtFAFRpY2tldCBJRDogNmYxZDJjM2ItMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDQzCgodVkIQG0AbdBAdYgE=",
-            "estimatedMm": 235
+            "escpos": "G0AbdBAdYgEbYQAbTQEdIQAbRQFNQURSRVMgVEFDTyBTSE9QICAgICAgICAgICAgICAgICAgICAgICBTVU4gMTIvMjAgNDoyNSBQTQobYQEbTQAdIREbRQEjMTIzNDU2NwobYQEbTQAdIQEbRQFNQVhJTUlMSUFOTyBBTEVKQU5EUk8gREUgTEEgU0FOVM1TSU1BChthARtNAB0hARtFAVRSSU5JREFEIEZFUk7BTkRFWi1WSUxMQUxPQk9TIFBF0UFSQU5EQSBYWQobYQEbTQAdIQAbRQE1MCBUQUNPUwobYQEbTQEdIQAbRQBLZWVwIHRoaXMgc2xpcCB0byBwaWNrIHVwIHlvdXIgb3JkZXIKHVZCEBtAG3QQHWIBG2EBG00AHSERG0UBHUIBICAgICAgIFJFUFJJTlQgICAgICAgHUIAChthARtNAR0hABtFAR1CASAgICAgICAgQ2hlY2sgZm9yIHRoZSBmaXJzdCBjb3B5IGJlZm9yZSBidWlsZGluZyAgICAgICAgHUIAChthABtNAB0hAAobYQAbTQAdIQAbRQE1MCBUQUNPUyAgICAgICAgICAgICAgICAgU1VOIDEyLzIwIDQ6MjUgUE0KG2EAG00AHSEiG0UBIzEyMzQ1NjcKG2EAG00AHSEBG0UBTUFYSU1JTElBTk8gQUxFSkFORFJPIERFIExBIFNBTlTNU0lNQQobYQAbTQAdIQEbRQFUUklOSURBRCBGRVJOwU5ERVotVklMTEFMT0JPUyBQRdFBUkFOREEgWFkKG2EAG00AHSEAG0UBPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09ChthABtNAB0hERtFATUwIEFBQUFBQUFBQUFBQUFBQUFBQQobYQAbTQAdIREbRQEgICBBQUFBQUFBQUFBQUFBQUFBQUEKG2EAG00AHSERG0UBICAgQUFBQQobYQAbTQAdIREbRQAgICAbRQEdQgEgTk8gQ0lMQU5UUk8gHUIAChthABtNAB0hERtFACAgIBtFAR1CASBOTyBPTklPTiAdQgAKG2EAG00AHSEAChthABtNAB0hERtFASArIFFRUVFRUVFRUVFRUVFRUVFRUQobYQAbTQAdIREbRQEgICBRUVFRUVFRUVFRUVFRUVFRUVEKG2EAG00AHSERG0UBICAgUVFRUQobYQAbTQAdIREbRQEgKyBWRVJZIExPTkcgR1JJTExFRAobYQAbTQAdIREbRQEgICBWRUdFVEFCTEVTIE9GIFRIRQobYQAbTQAdIREbRQEgICBEQVkKG2EAG00AHSEAG0UBPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09ChthARtNAB0hABtFAUVORCBPRiAjMTIzNDU2NyC3IDUwIFRBQ09TChthARtNAR0hABtFAFRpY2tldCBJRDogNmYxZDJjM2ItMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDQzCgodVkIQG0AbdBAdYgE=",
+            "estimatedMm": 215
         },
         {
             "name": "hostile control bytes",
@@ -2817,8 +2775,8 @@
                             }
                         ],
                         "font": "A",
-                        "widthScale": 2,
-                        "heightScale": 2,
+                        "widthScale": 3,
+                        "heightScale": 3,
                         "align": "LEFT"
                     },
                     {
@@ -2902,8 +2860,8 @@
                     }
                 ]
             },
-            "escpos": "G0AbdBAdYgEbYQAbTQEdIQAbRQFNQURSRVMgVEFDTyBTSE9QICAgICAgICAgICAgICAgICAgICAgIE1PTiAxMi8yMSAxMjowMCBBTQobYQEbTQAdIREbRQEjMTIzNDU2Nzg5MDEyMzQ1NjcKG2EBG00AHSEBG0UBSk9TyQobYQEbTQAdIQAbRQExIFRBQ08KG2EBG00BHSEAG0UAS2VlcCB0aGlzIHNsaXAgdG8gcGljayB1cCB5b3VyIG9yZGVyCh1WQhAbQBt0EB1iARthABtNAB0hABtFATEgVEFDTyAgICAgICAgICAgICAgICAgIE1PTiAxMi8yMSAxMjowMCBBTQobYQAbTQAdIREbRQEjMTIzNDU2Nzg5MDEyMzQ1NjcKG2EAG00AHSERG0UBSk9TyQobYQAbTQAdIQAbRQE9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0KG2EAG00AHSERG0UBIDEgQVNBREEbRQAgY29uIHRvZG8KG2EAG00AHSEAG0UBPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09ChthARtNAB0hABtFAUVORCBPRiAjMTIzNDU2Nzg5MDEyMzQ1NjcgtyAxIFRBQ08KG2EBG00BHSEAG0UAVGlja2V0IElEOiA2ZjFkMmMzYi0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwNDMKCh1WQhAbQBt0EB1iAQ==",
-            "estimatedMm": 111
+            "escpos": "G0AbdBAdYgEbYQAbTQEdIQAbRQFNQURSRVMgVEFDTyBTSE9QICAgICAgICAgICAgICAgICAgICAgIE1PTiAxMi8yMSAxMjowMCBBTQobYQEbTQAdIREbRQEjMTIzNDU2Nzg5MDEyMzQ1NjcKG2EBG00AHSEBG0UBSk9TyQobYQEbTQAdIQAbRQExIFRBQ08KG2EBG00BHSEAG0UAS2VlcCB0aGlzIHNsaXAgdG8gcGljayB1cCB5b3VyIG9yZGVyCh1WQhAbQBt0EB1iARthABtNAB0hABtFATEgVEFDTyAgICAgICAgICAgICAgICAgIE1PTiAxMi8yMSAxMjowMCBBTQobYQAbTQAdIREbRQEjMTIzNDU2Nzg5MDEyMzQ1NjcKG2EAG00AHSEiG0UBSk9TyQobYQAbTQAdIQAbRQE9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0KG2EAG00AHSERG0UBIDEgQVNBREEbRQAgY29uIHRvZG8KG2EAG00AHSEAG0UBPT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09ChthARtNAB0hABtFAUVORCBPRiAjMTIzNDU2Nzg5MDEyMzQ1NjcgtyAxIFRBQ08KG2EBG00BHSEAG0UAVGlja2V0IElEOiA2ZjFkMmMzYi0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwNDMKCh1WQhAbQBt0EB1iAQ==",
+            "estimatedMm": 114
         },
         {
             "name": "noon east of Greenwich",

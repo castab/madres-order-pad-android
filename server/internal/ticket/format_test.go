@@ -112,6 +112,36 @@ func TestLongNamesKeepQuantityAndConTodo(t *testing.T) {
 	expectInOrder(t, rows(t, plate(nil, line(4, "\u200b"))), "4 ? con todo")
 }
 
+func TestCustomerNameSizes(t *testing.T) {
+	type row struct {
+		text          string
+		width, height int
+	}
+	for name, want := range map[string][]row{
+		"Marisol":                  {{"#0007 MARISOL", 3, 3}},
+		"Marisola":                 {{"#0007 MARISOLA", 3, 3}},
+		"Christopher":              {{"#0007", 3, 3}, {"CHRISTOPHER", 3, 3}},
+		"Maria Fernanda":           {{"#0007", 3, 3}, {"MARIA FERNANDA", 3, 3}},
+		"Maria Fernandez":          {{"#0007", 3, 3}, {"MARIA FERNANDEZ", 2, 2}},
+		"Maria Fernanda Gutierrez": {{"#0007", 3, 3}, {"MARIA FERNANDA", 2, 2}, {"GUTIERREZ", 2, 2}},
+		"Maria Fernanda Gutierrez de la Torre, two orders, picking up for the soccer team": {
+			{"#0007", 3, 3}, {"MARIA FERNANDA GUTIERREZ DE LA TORRE, TWO", 1, 2}, {"ORDERS, PICKING UP FOR THE SOCCER TEAM", 1, 2}},
+	} {
+		job := ticket.Order(order.Ticket{ID: "test", Number: 7, CustomerName: &name, Plates: []order.Plate{plate(nil, line(1, "Asada"))}}, false, false)
+		var got []row
+		// The rows between the count and time, and the rule above the order.
+		for _, e := range job.Elements[1:] {
+			if strings.HasPrefix(e.Text(), "=") {
+				break
+			}
+			got = append(got, row{e.Text(), e.WidthScale, e.HeightScale})
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: got %v, want %v", name, got, want)
+		}
+	}
+}
+
 // The biggest order the rules allow, from the menu a station starts with.
 func TestBiggestOrderFits(t *testing.T) {
 	pairs := [][]order.Topping{{cilantro, cabbage}, {cilantro, onion}, {cabbage, onion}}

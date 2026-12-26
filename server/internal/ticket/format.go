@@ -173,7 +173,8 @@ func (w *writer) prepTicket(t order.Ticket, reprint bool) {
 	w.cut(false)
 }
 
-// who is the order number and name, as large as they fit.
+// who is the order number and name. A name is as large as fits on one row, but one
+// that would fill more than two turns narrow, so it can't outweigh the order.
 func (w *writer) who(t order.Ticket) {
 	reference := "#" + t.Reference()
 	name := printableName(t.CustomerName)
@@ -183,8 +184,14 @@ func (w *writer) who(t order.Ticket) {
 	}
 	scale := min(max(FontA.Columns()/utf8.RuneCountInString(reference), 1), 3)
 	w.line(reference, style{bold: true, width: scale, height: scale})
-	if name != "" {
+	switch {
+	case name == "":
+	case utf8.RuneCountInString(name) <= FontA.Columns()/3:
+		w.line(name, style{bold: true, width: 3, height: 3})
+	case len(Wrap(name, FontA.Columns()/2)) <= 2:
 		w.line(name, style{bold: true, width: 2, height: 2})
+	default:
+		w.line(name, style{bold: true, height: 2})
 	}
 }
 
