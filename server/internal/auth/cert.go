@@ -92,7 +92,7 @@ func generate(certPath, keyPath string) error {
 	if err != nil {
 		return err
 	}
-	// Fixed, very wide dates: the router has no reliable clock.
+	// Fixed, very wide dates: the station may have no reliable clock.
 	template := &x509.Certificate{
 		SerialNumber:          serial,
 		Subject:               pkix.Name{CommonName: "orderpad station"},

@@ -29,7 +29,6 @@ import okhttp3.Response
 import okhttp3.sse.EventSource
 import okhttp3.sse.EventSourceListener
 import okhttp3.sse.EventSources
-import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
@@ -41,16 +40,13 @@ private val JSON = "application/json; charset=utf-8".toMediaType()
 private const val PRINT_SECONDS = 60L
 private const val QUICK_SECONDS = 10L
 
-/** The app package is large. The station gives up on sending it after as long. */
-private const val DOWNLOAD_SECONDS = 180L
-
 /** The station says something at least every 15 seconds, so by then the connection is dead. */
 private const val SILENCE_SECONDS = 45L
 
 private const val UNREADABLE = "The station's answer couldn't be read."
 private const val WRONG_STATION = "The station at this address isn't the one this tablet signed in to."
 
-/** The address as typed: "192.168.8.1", with or without https:// and a port. */
+/** The address as typed: an IP address or a hostname, with or without https:// and a port. */
 fun stationUrl(input: String): HttpUrl? {
     var text = input.trim().trimEnd('/')
     if ("://" !in text) text = "https://$text"
@@ -60,6 +56,9 @@ fun stationUrl(input: String): HttpUrl? {
     val typedPort = Regex(":\\d+$").containsMatchIn(text.substringAfter("://"))
     return if (typedPort) url else url.newBuilder().port(DEFAULT_PORT).build()
 }
+
+/** The address as shown and kept. It always names the port, as leaving out 443 would mean [DEFAULT_PORT]. */
+fun HttpUrl.asAddress(): String = "${if (':' in host) "[$host]" else host}:$port"
 
 /** A client that talks only to the station holding the pinned key. */
 fun stationClient(pin: String): OkHttpClient {
@@ -129,20 +128,6 @@ internal class Transport(
             throw StationError.NoAnswer(true, UNREADABLE)
         } catch (e: IllegalArgumentException) {
             throw StationError.NoAnswer(true, UNREADABLE)
-        }
-    }
-
-    /** Saves a large answer to [into] as it arrives, rather than holding it in memory. */
-    suspend fun download(url: HttpUrl, into: File): Unit = withContext(io) {
-        val patient = client.newBuilder().callTimeout(DOWNLOAD_SECONDS, TimeUnit.SECONDS).build()
-        val request = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
-        try {
-            patient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) throw failure(response.code, response.body.string())
-                into.outputStream().use { response.body.byteStream().copyTo(it) }
-            }
-        } catch (e: IOException) {
-            throw StationError.NoAnswer(true)
         }
     }
 
@@ -326,8 +311,6 @@ class HttpStationApi(address: HttpUrl, token: String, client: OkHttpClient) : St
 
     override suspend fun simulate(mode: SimulatedMode) =
         post("sim", body = encode(Simulation.serializer(), Simulation(mode)))
-
-    override suspend fun downloadApp(into: File) = http.download(path("app", "apk"), into)
 
     override suspend fun unpair() = post("unpair")
 }

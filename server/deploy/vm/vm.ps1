@@ -1,8 +1,8 @@
 # A virtual router for trying the router package: OpenWrt 21.02 on an emulated 64-bit
-# ARM machine, in a Docker container. See "Practice on a virtual router" in the README.
+# ARM machine, in a Docker container. See docs\ROUTER.md.
 #
 #   vm.ps1           makes it the first time, and starts it
-#   vm.ps1 install   installs server\dist\openwrt on it, as the README does on a router
+#   vm.ps1 install   installs server\dist\openwrt on it, as on a real router
 param([ValidateSet('start', 'install')][string]$Action = 'start')
 $ErrorActionPreference = 'Stop'
 

@@ -85,38 +85,6 @@ class HttpStationApiTest {
         assertEquals("America/Chicago", request.url.queryParameter("zone"))
     }
 
-    @Test
-    fun savesTheAppPackage(): Unit = runBlocking {
-        answer("a pretend package")
-        val into = folder.newFile()
-
-        api().downloadApp(into)
-
-        assertEquals("a pretend package", into.readText())
-        val request = server.takeRequest()
-        assertEquals("/v1/app/apk", request.url.encodedPath)
-        assertEquals("Bearer secret-token", request.headers["Authorization"])
-    }
-
-    @Test
-    fun aStationWithNoAppSaysSo(): Unit = runBlocking {
-        answer("""{"error":{"code":"refused","message":"The station has no app to send."}}""", 404)
-
-        val refused = failure<StationError.Refused> { api().downloadApp(folder.newFile()) }
-
-        assertEquals("The station has no app to send.", refused.message)
-    }
-
-    @Test
-    fun readsTheAppTheStationOffers(): Unit = runBlocking {
-        answer(VIEW)
-        answer(VIEW.dropLast(1) + ""","app":{"versionCode":21,"versionName":"2.0.0","size":5,"sha256":"ab"}}""")
-
-        // An older station says nothing of an app.
-        assertNull(api().state(CLOCK).app)
-        assertEquals(AppRelease(21, "2.0.0", 5, "ab"), api().state(CLOCK).app)
-    }
-
     private fun events(body: String) = MockResponse.Builder().addHeader("Content-Type", "text/event-stream").body(body)
 
     private val open = """{"enabled":true,"open":[],"done":[]}"""
@@ -229,6 +197,66 @@ class HttpStationApiTest {
         assertNotNull(again)
         again!!.api.state(CLOCK)
         assertEquals("Bearer the-token", server.takeRequest().headers["Authorization"])
+    }
+
+    private suspend fun signedIn(): StationPairing {
+        val pairing = StationPairing(folder.root, Reversed)
+        answer("""{"deviceId":"d1","token":"the-token"}""")
+        pairing.pair(address, check, "ABCDEFGHJK", "Tablet")
+        server.takeRequest()
+        return pairing
+    }
+
+    @Test
+    fun theSameStationIsFollowedToAHostname(): Unit = runBlocking {
+        val pairing = signedIn()
+        answer("""{"ok":true,"version":"x"}""")
+        answer(VIEW)
+
+        val link = pairing.move("localhost:${server.port}")
+
+        assertEquals("localhost:${server.port}", link.address)
+        assertEquals(pin, link.station)
+        val asked = server.takeRequest()
+        assertEquals("/v1/health", asked.url.encodedPath)
+        assertNull(asked.headers["Authorization"])
+        val again = StationPairing(folder.root, Reversed).current()!!
+        assertEquals("localhost:${server.port}", again.address)
+        again.api.state(CLOCK)
+        assertEquals("Bearer the-token", server.takeRequest().headers["Authorization"])
+    }
+
+    @Test
+    fun anAddressWithoutThisStationIsNotKept(): Unit = runBlocking {
+        val pairing = signedIn()
+        val asked = server.requestCount
+        val other = HeldCertificate.Builder().ecdsa256().build()
+        MockWebServer().use { stranger ->
+            stranger.useHttps(HandshakeCertificates.Builder().heldCertificate(other).build().sslSocketFactory())
+            stranger.start()
+            val wrong = failure<StationError.NoAnswer> { runBlocking { pairing.move("127.0.0.1:${stranger.port}") } }
+            assertTrue(wrong.message!!.contains("isn't the one"))
+            assertEquals(0, stranger.requestCount)
+            stranger.close()
+            val gone = failure<StationError.NoAnswer> { runBlocking { pairing.move("127.0.0.1:${stranger.port}") } }
+            assertEquals("Can't reach the station at that address.", gone.message)
+        }
+        assertTrue(failure<StationError.Refused> { runBlocking { pairing.move("no good") } }.message!!.contains("isn't valid"))
+
+        assertEquals("127.0.0.1:${server.port}", pairing.current()!!.address)
+        assertEquals(asked, server.requestCount)
+    }
+
+    @Test
+    fun signingOutForgetsTheTokenButNotTheAddress(): Unit = runBlocking {
+        val pairing = signedIn()
+
+        pairing.forget()
+
+        assertNull(pairing.current())
+        assertEquals("127.0.0.1:${server.port}", pairing.lastAddress())
+        val kept = File(folder.root, "station-link.json").readText()
+        assertTrue("the-token".reversed() !in kept && pin !in kept)
     }
 
     @Test

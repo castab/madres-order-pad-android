@@ -13,7 +13,7 @@ type Device struct {
 	LastSeenAt int64  `json:"lastSeenAt"`
 }
 
-// Writing on every request would wear the router's flash for nothing.
+// Writing on every request would wear its storage for nothing.
 const seenResolution = time.Hour
 
 // AddDevice records a newly paired tablet. Only the token's hash is kept.

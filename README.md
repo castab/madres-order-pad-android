@@ -4,17 +4,16 @@ An order pad for Madres Taco Shop that works with no internet connection:
 
 - an **Android tablet** app (Samsung Galaxy Tab S6 Lite) that takes the order, and
 - an **order station**, a small Go service that keeps the database, numbers the
-  orders and drives an Epson TM-T88V over Ethernet. It is meant to run on a
-  GL.iNet GL-MT3000 (Beryl AX) travel router, and it
-  [hands tablets the app's updates](#install-and-update-the-tablet).
+  orders and drives an Epson TM-T88V over Ethernet. It runs in
+  [a container](#run-the-station) on any computer the tablet can reach.
 
 ```mermaid
 flowchart LR
     tablet["<b>Tablet</b><br/>builds the order"]
-    router["<b>Router</b><br/>orderpadd: database,<br/>order numbers, menu,<br/>tally, ticket layout"]
-    printer["<b>TM-T88V printer</b><br/>on its own network, out of<br/>reach of Wi-Fi devices"]
-    tablet -- "Wi-Fi, HTTPS" --> router
-    router -- "LAN port" --> printer
+    station["<b>Station</b><br/>orderpadd: database,<br/>order numbers, menu,<br/>tally, ticket layout"]
+    printer["<b>TM-T88V printer</b>"]
+    tablet -- "HTTPS, to an IP address<br/>or hostname" --> station
+    station -- "Ethernet, port 9100" --> printer
 ```
 
 No prices, no accounts, no browser pages. The behavioral reference is
@@ -35,20 +34,21 @@ changes called out.
 
 These are from a tablet emulator with a simulated printer.
 
-> **The router has not run this yet.** The station has printed on a real TM-T88V
-> from a Windows computer, and the app runs on the real tablet against a station
+> **This has not been through a day of service.** The station has printed on a real
+> TM-T88V from a Windows computer, and the app runs on the real tablet against a station
 > there. See
 > [what has been verified](#what-has-been-verified) and the unchecked
 > [hardware test sheet](docs/HARDWARE_TEST_SHEET.md).
 
 - [Operator checklist](docs/OPERATOR_CHECKLIST.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Running the station on a GL-MT3000 router](docs/ROUTER.md)
 - [More screenshots](docs/screenshots)
 
 | Folder | Holds |
 | --- | --- |
 | `android/` | The tablet app (Gradle project) |
-| `server/` | The station (Go module), its router scripts and test fixtures |
+| `server/` | The station (Go module), its container, router scripts and test fixtures |
 
 ## Prerequisites
 
@@ -56,7 +56,8 @@ These are from a tablet emulator with a simulated printer.
   Build Tools 36.0.0, and `android\local.properties` with `sdk.dir` (Android Studio
   writes it when you open the `android` folder).
 - JDK 17 or newer in `JAVA_HOME` (built with JDK 25.0.2).
-- Go 1.27 or newer: `winget install GoLang.Go`.
+- Docker with Compose, such as Docker Desktop, to run the station.
+- Go 1.27 or newer, to work on the station: `winget install GoLang.Go`.
 - Internet for the first build, to download dependencies.
 
 Android versions are in [libs.versions.toml](android/gradle/libs.versions.toml):
@@ -74,7 +75,7 @@ describes the switch on pages 55, 60 and 62.
 
 ## Try it on this computer
 
-The same station that goes on the router runs on Windows.
+For development, the station also runs straight from its source, on Windows too.
 
 **1. Start the station** from the `server` folder. This one prints nothing:
 
@@ -130,165 +131,98 @@ and flipping between them leaves the order being built as it was.
 - Switching it off keeps what was unfinished: switch it on again the same day and those
   orders are back. **Mark all done** clears them.
 
-## Make a release key
+## Run the station
 
-The app the router hands out is signed with a key of your own, made once. Android only
-accepts an update signed with the same key as the app already installed, so **back up
-the key file and its password** somewhere off the computer. If either is lost, every
-tablet has to be uninstalled and signed in again.
+The station runs in a container on anything with Docker that stays on during service and
+can reach the printer: a small computer, a server, a laptop. Tablets only need to reach its
+address. From the `server` folder:
 
-```powershell
-& "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -v -keystore "$env:USERPROFILE\orderpad-release.keystore" -alias orderpad -keyalg RSA -keysize 4096 -validity 10000
-```
-
-Then name it in `%USERPROFILE%\.gradle\gradle.properties`, which is outside the
-repository. Use forward slashes. With `keytool`'s default format the two passwords
-are the same.
-
-```properties
-ORDERPAD_KEYSTORE=C:/Users/YOU/orderpad-release.keystore
-ORDERPAD_KEYSTORE_PASSWORD=your password
-ORDERPAD_KEY_ALIAS=orderpad
-ORDERPAD_KEY_PASSWORD=your password
-```
-
-## Install on the router
-
-**Not yet done on a real router.** The scripts have run on plain OpenWrt 21.02 in a
-[virtual router](#practice-on-a-virtual-router), not on GL.iNet's firmware, so treat
-the first install as a test.
-
-The router needs its stock firmware (OpenWrt based), SSH as `root` with your admin
-password, and its normal router mode. Set a strong admin password: the router's
-settings page is open to anyone on its Wi-Fi.
-
-**1. Build the package** (writes `server\dist\openwrt`), from the repository folder:
+**1. Name the printer.** Copy the settings file, then set `ORDERPAD_PRINTER` in `.env` to
+the printer's IP address or hostname (its status sheet shows the address), or leave `sim`
+to print nothing:
 
 ```powershell
-.\server\deploy\build.ps1
+Copy-Item .env.example .env
 ```
 
-It builds the station and the release app from the same checkout. The app's build
-number is the number of Git commits, so **commit first**: tablets are only offered a
-higher number than they have. `-StationOnly` leaves the app out, and the one already
-on the router stays.
-
-**2. Copy it over and install.** `-O` is needed because the router has no SFTP:
+**2. Build and start it:**
 
 ```powershell
-ssh root@192.168.8.1 "rm -rf /tmp/orderpad"
+docker compose up -d --build
 ```
 
+It starts again by itself with Docker. To update it, run the same command after `git pull`:
+orders, tablets and settings are kept, and an older app keeps working with a newer station.
+
+**3. Make a sign-in code** and [sign the tablet in](#sign-tablets-in):
+
 ```powershell
-scp -O -r server\dist\openwrt root@192.168.8.1:/tmp/orderpad
+docker compose exec station orderpadd access mint -no-print
 ```
 
-```powershell
-ssh root@192.168.8.1 "sh /tmp/orderpad/install.sh"
-```
+### Backend settings
 
-**3. Give the printer its own network.** Connect to the router **over Wi-Fi** for
-this: its LAN port stops being part of the LAN. The first command only shows what
-would change.
+These belong to the station. The app knows none of them, only the station's address.
+
+| Setting | Holds |
+| --- | --- |
+| `ORDERPAD_PRINTER` | The receipt printer: an IP address or a hostname, with `:PORT` if it isn't 9100; or `sim`. Required |
+| `ORDERPAD_PUBLISH` | Where tablets connect: a port, or `ADDRESS:PORT` to serve one network only. Usually `8443` |
+| `ORDERPAD_VERSION` | The version it reports, read when building. Optional, such as the output of `git describe --always` |
+
+On the router the same settings are in [a file there](docs/ROUTER.md#settings). Run by hand,
+the program takes `-printer`, `-listen` and `-data`, or
+`ORDERPAD_PRINTER`, `ORDERPAD_LISTEN` and `ORDERPAD_DATA`.
+
+**The database has no address to set.** It is an SQLite file that only the station opens,
+kept with the station's key in the Docker volume `orderpad_data`. `docker compose down -v`
+**deletes it**.
+
+### On a network
+
+- Give the station a fixed address, or a hostname the tablet's network can look up. With no
+  internet, that lookup has to come from the local network too.
+- The app checks the station's own key, so nothing in between may end the HTTPS connection.
+  A reverse proxy or tunnel must pass it through as plain TCP.
+- Don't open the station to the internet. The printer accepts anyone who can reach its port
+  9100, so keep it off networks that guests use.
+
+### Back up and move
 
 ```powershell
-ssh root@192.168.8.1 "/usr/lib/orderpad/printer-network.sh"
+docker compose exec station orderpadd backup /tmp/backup
 ```
 
 ```powershell
-ssh root@192.168.8.1 "/usr/lib/orderpad/printer-network.sh apply"
+docker compose cp station:/tmp/backup backup
+```
+
+The folder holds the orders and the station's private key: keep it somewhere private. Git
+ignores it here.
+
+**To move the station,** make a backup and stop the old station right away
+(`docker compose stop`), so that no order ends up in only one of them. Copy the folder into
+`server` on the new computer, set up `.env`, and fill the new, still empty volume before the
+first start:
+
+```powershell
+docker compose run --rm --build --user root --entrypoint sh -v "${PWD}/backup:/backup:ro" station -c "cp /backup/* /data/ && chown 10001:10001 /data/* && chmod 600 /data/*"
 ```
 
 ```powershell
-ssh root@192.168.8.1 reboot
+docker compose up -d
 ```
 
-Then cable the printer to the router's LAN port and power it on. It should be set
-to get its address automatically (the factory setting). The router hands out only
-`192.168.192.168`, which is also Epson's default address, and the station looks for
-it there. A different address goes in `/etc/config/orderpad`, followed by
-`/etc/init.d/orderpad restart`.
-
-To put the LAN port back, run `printer-network.sh undo`, then reboot.
-
-**4. Check the fence** from a computer on the router's Wi-Fi. This must fail:
-
-```powershell
-Test-NetConnection 192.168.192.168 -Port 9100
-```
-
-**5. Sign the tablet in** (next section). Its sign-in screen already has the
-router's usual address, `192.168.8.1:8443`.
-
-To update later, repeat steps 1 and 2, then
-[install the update on each tablet](#install-and-update-the-tablet). Orders, tablets
-and settings are kept. An app that hasn't been updated yet keeps working with the newer
-station.
-
-A firmware upgrade does not keep the tablet app on the router, to save space there.
-Run steps 1 and 2 again after one.
+It is then the same station to the tablets: on each, use
+[**Change address**](#when-the-station-moves).
 
 If an update changes the database, the station first writes a copy beside it, such as
-`station-before-v2.db`. An older station refuses the upgraded database. To go back,
-stop the station, put that copy in place of `station.db`, delete `station.db-wal` and
-`station.db-shm`, and install the older station; orders taken since are lost.
+`station-before-v2.db`. An older station refuses the upgraded database.
 
-## Practice on a virtual router
+### On a GL-MT3000 router
 
-`server\deploy\vm` runs OpenWrt 21.02.7 on an emulated 64-bit ARM machine inside a
-Docker container, to try the router scripts without a router. Its network is laid out
-like the GL-MT3000's: the router at `192.168.8.1`, the LAN port `eth1`, the internet
-port `eth2`. It is plain OpenWrt, not GL.iNet's firmware, and has no Wi-Fi or printer.
-
-It needs Docker Desktop. The first run downloads two OpenWrt files (13 MB) to
-`server\dist\openwrt-vm` and checks them, then builds an image of about 280 MB, which
-downloads Alpine Linux and its QEMU too. From the repository folder:
-
-```powershell
-.\server\deploy\vm\vm.ps1
-```
-
-Build a package and install it. `-StationOnly` needs no release key; leave it off to
-try [app updates](#install-and-update-the-tablet) too:
-
-```powershell
-.\server\deploy\build.ps1 -StationOnly
-```
-
-```powershell
-.\server\deploy\vm\vm.ps1 install
-```
-
-There is no printer, so have the station simulate one:
-
-```powershell
-docker exec orderpad-openwrt-vm ssh router "uci set orderpad.main.printer=sim && uci commit orderpad && /etc/init.d/orderpad restart"
-```
-
-The station is then at `127.0.0.1:28443` on this computer; a tablet emulator should
-reach it at `10.0.2.2:28443` (not yet tried). `ssh router` runs a command on the
-virtual router, so the commands in this README work there too:
-
-```powershell
-docker exec orderpad-openwrt-vm ssh router "orderpad access mint -no-print"
-```
-
-For a shell on it:
-
-```powershell
-docker exec -it orderpad-openwrt-vm ssh router
-```
-
-Shut it down with the first command below; `vm.ps1` starts it again as it was. The
-second throws it away, for a fresh one next time.
-
-```powershell
-docker exec orderpad-openwrt-vm ssh router poweroff
-```
-
-```powershell
-docker rm -f orderpad-openwrt-vm
-```
+The station can also run on the router itself, without Docker: see
+[docs/ROUTER.md](docs/ROUTER.md).
 
 ## Sign tablets in
 
@@ -296,23 +230,31 @@ A code pairs one tablet, once, within an hour; the tablet then stays signed in
 until you sign it out. The slip also carries a **station check**, which the app
 compares with the station's key before it sends the code.
 
-On the router (or add `ssh root@192.168.8.1` in front):
+On the sign-in screen, type the station's **address**: an IP address or a hostname, with a
+port if it isn't 8443, such as `192.168.1.20` or `station.example.com:443`. Then the check
+and the code.
+
+In the `server` folder, after `docker compose exec station`:
 
 | Command | Does |
 | --- | --- |
-| `orderpad access mint` | Prints a sign-in slip (`-n 3` for several, `-no-print` to show it instead) |
-| `orderpad access status` | Lists tablets and unused codes |
-| `orderpad access revoke ID` (or `all`) | Signs tablets out and cancels unused codes |
-| `orderpad backup /tmp/backup` | Copies the database and certificate into a new folder |
-| `logread -e orderpad` | The station's log: no names, orders or codes |
+| `orderpadd access mint` | Prints a sign-in slip (`-n 3` for several, `-no-print` to show it instead) |
+| `orderpadd access status` | Lists tablets and unused codes |
+| `orderpadd access revoke ID` (or `all`) | Signs tablets out and cancels unused codes |
+
+`docker compose logs` shows the station's log: no names, orders or codes.
 
 A signed-in tablet can also print slips: **Order tools > Print a sign-in code**.
 Codes made from a tablet are only printed, never shown on its screen.
 
-**Back up** before a firmware upgrade or a factory reset, and copy the folder off
-the router (`scp -O -r root@192.168.8.1:/tmp/backup .`). It contains the station's
-private key. A firmware upgrade that keeps settings should keep the station; one
-that does not, or a reset, erases it.
+### When the station moves
+
+If the **same** station gets another address, open **Order tools > Station > Change
+address** on the tablet. It looks for the station there first, and changes nothing unless it
+finds the one it is signed in to. The sign-in, the order being built and a print still
+waiting for its answer are kept.
+
+For a **different** station, sign out, then sign in to it with one of its codes.
 
 ## Build, test and lint
 
@@ -331,8 +273,7 @@ From the `android` folder:
 ```
 
 The last needs an emulator or device, and **removes the app from it afterwards**,
-along with its sign-in and any order in progress. Without a release key,
-`assembleRelease` builds an unsigned APK.
+along with its sign-in and any order in progress.
 
 One more test drives a real station with its simulated printer, and is skipped
 unless a station is named. Start the station as above, make a code, put both
@@ -357,9 +298,8 @@ formatter produced; the Go tests require the station to match them exactly.
 
 ## Install and update the tablet
 
-**A new tablet** gets the app by cable, once. Make the [release key](#make-a-release-key)
-first, then enable Developer options and **USB debugging** on the tablet, connect it,
-and from the `android` folder:
+The app is installed and updated by USB cable. On the tablet, enable Developer options and
+**USB debugging**, connect it, and from the `android` folder:
 
 ```powershell
 .\gradlew.bat assembleRelease
@@ -369,24 +309,37 @@ and from the `android` folder:
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -d install -r app\build\outputs\apk\release\app-release.apk
 ```
 
-Or copy the APK to the tablet and open it, allowing installs from that app.
+An update keeps the sign-in and any order in progress. The build number is the number of Git
+commits, and Android refuses a lower one than it has.
 
-**Updates come from the router.** When it carries a newer app, the gear shows a dot.
-Open **Order tools** and tap **Install update**. The first time, Android asks you to
-let the app install apps; allow it, go back and tap again. Then confirm. Android may
-also offer to have Play Protect scan the app, which sends it to Google and needs
-internet. The app closes while it installs; if it doesn't come back, tap its icon. The
-sign-in and any order in progress are kept. Nothing installs by itself.
+**Keep the signing key.** Android only accepts an update signed with the same key as the app
+already installed. Unless you name a key of your own, that is this computer's debug key: back
+up `%USERPROFILE%\.android\debug.keystore`. With another key the app has to be uninstalled
+first, which erases the tablet's sign-in and any order in progress; orders already sent stay
+on the station.
 
-A tablet with a build signed by another key, such as the debug-signed builds used
-before there was a release key, has to be uninstalled once first. That erases its
-sign-in and any order in progress; orders already sent stay on the station.
+To use your own key, make one:
+
+```powershell
+& "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -v -keystore "$env:USERPROFILE\orderpad-release.keystore" -alias orderpad -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Then name it in `%USERPROFILE%\.gradle\gradle.properties`, which is outside the
+repository. Use forward slashes. With `keytool`'s default format the two passwords
+are the same.
+
+```properties
+ORDERPAD_KEYSTORE=C:/Users/YOU/orderpad-release.keystore
+ORDERPAD_KEYSTORE_PASSWORD=your password
+ORDERPAD_KEY_ALIAS=orderpad
+ORDERPAD_KEY_PASSWORD=your password
+```
 
 ## When something goes wrong
 
 | On the tablet | What happened | What to do |
 | --- | --- | --- |
-| **Can't reach station** | Nothing was sent; the order stays | Check Wi-Fi and the router, then **Try again** |
+| **Can't reach station** | Nothing was sent; the order stays | Check the Wi-Fi and the station, then **Try again**. If the station moved, [change its address](#when-the-station-moves) |
 | Refused before printing | Nothing saved or sent | Fix the printer and print again |
 | **Waiting to hear from the station** | Sent, but no answer came back | It asks again by itself; or tap **Ask again** |
 | **Saved but not printed** | Order numbered; certainly nothing sent | **Reprint saved order** or **New order** |
@@ -402,9 +355,9 @@ Ethernet (2026-12-24):
 | Check | Result |
 | --- | --- |
 | Station tests (`go test`), including a fake port-9100 printer | All passed |
-| App unit tests (`testDebugUnitTest`) | 95 passed (2026-12-25) |
-| App screen and rotation tests on the emulator | 28 passed (2026-12-25) |
-| `LiveStationTest`: emulator app against the station on the computer | Passed: sign-in, order, queue, preview, menu edits, reprint, resets, sign-out |
+| App unit tests (`testDebugUnitTest`) | 94 passed (2026-12-26) |
+| App screen and rotation tests on the emulator | 28 passed (2026-12-26) |
+| `LiveStationTest`: emulator app against the station in its container (2026-12-26) | Passed: sign-in, order, queue, preview, menu edits, reprint, resets, sign-out |
 | Order queue by hand on the emulator, with a second signed-in client | Orders and **Done** show on both at once; 22 open orders; a failed print; the station stopped and restarted with the queue open |
 | Printer status by hand on the emulator, changed from a second client | Cover open, out of paper, unplugged, paper low and ready each showed within a second, with no request from the tablet |
 | Printer status on the real SM-P610 and TM-T88V (2026-12-25) | About 45 checks in a row with no false alarm; then cover open, out of paper, cover open and ready, each reported by the station as it happened |
@@ -414,10 +367,10 @@ Ethernet (2026-12-24):
 | Real printer with its cover open, then with the roll out (DIP switch 2-1 ON) | The station says which, and refuses an order and a test slip; no order number used. A test slip after reloading was confirmed by the printer and looked right on paper |
 | The release APK on the real SM-P610 (Android 13), against the ARM64 station build in a container on the computer | Installed, signed in over Wi-Fi, and looks much as it does on the emulator |
 | Lint | 0 errors |
-| App update from a station on the computer, on the emulator with debug builds (2026-12-25) | Build 101 updated to 102 from Order tools, still signed in, with its order in progress. A damaged package was refused and orders still printed. Play Protect offered to scan the app; **Install without scanning** was chosen |
-| `install.sh` with the tablet app, in an x86 Linux container with stand-ins (2026-12-25) | Copies the app, keeps it through an update without one, and still starts the station when the app doesn't fit |
+| The station's container on Docker Desktop, simulated printer (2026-12-26) | Won't start without a printer named; reports healthy; stops cleanly; restarts as the same station. Finds the printer by hostname |
+| Moving the station by hand, as [described](#back-up-and-move), with the emulator app (2026-12-26) | Backup restored into a second container. A wrong address was refused and the old one kept. **Change address** to the new one, by hostname, kept the sign-in and the order in progress, which then printed (simulated) |
 | Router package in an ARM64 Alpine container, with stand-ins for `uci` and `procd` | Install, reinstall, pairing, an order to the simulated printer, backup, and the printer-network script's apply and undo |
-| Router package on plain OpenWrt 21.02.7 in the [virtual router](#practice-on-a-virtual-router) (2026-12-25) | Install, start at power-on, restart after a crash, update, app download by a signed-in client, a firmware-upgrade backup restored onto a fresh router, and the printer-network script's apply and undo |
+| Router package on plain OpenWrt 21.02.7 in the [virtual router](docs/ROUTER.md#practice-on-a-virtual-router) (2026-12-25) | Install, start at power-on, restart after a crash, update, a firmware-upgrade backup restored onto a fresh router, and the printer-network script's apply and undo. Installed again on 2026-12-26 without the app package it used to carry. Its `printer` (by hostname) and `listen` settings took effect and survived an update |
 
 Not verified:
 
@@ -425,8 +378,8 @@ Not verified:
   devices really can't reach the printer, and whether the printer gets its address
   if it powers up before the router is ready.
 - **The tablet:** the order queue, tickets printed from it, Wi-Fi drops, restarts and battery.
-- **App updates on real hardware:** an app signed with a release key, the router's free
-  space, and what the tablet asks while updating.
+- **The container on other systems:** only Docker Desktop on Windows was tried, with the
+  simulated printer. The image builds for 64-bit ARM but wasn't run there. Nor has the address been changed on the real tablet.
 - **On the real printer:** paper running out or a cable pulled during a print, long
   tickets.
 - **Older Android.** The app targets Android 10 and up; only Android 13 (the
@@ -437,10 +390,8 @@ Not verified:
 - **A ticket interrupted by an open cover may finish printing later.** Epson's guide
   says printing recovers by itself when the cover is closed. The station reports such
   a print as unknown, so look at the paper before reprinting.
-- Every print needs the router. There is no offline queue.
+- Every print needs the station. There is no offline queue.
 - A numbered order that was never printed still counts in **Today**.
-- Android never installs an older version, so putting an older package on the router
-  doesn't take tablets back.
 - There is no export of past orders. **Recent** lists the last 50 sent from the
   tablet; signing in again starts that list over, though the station keeps them all.
 - The queue doesn't track single tacos, print or make a sound.

@@ -52,10 +52,7 @@ class StationTest {
     private val pairing = FakePairing(fake)
     private var ids = 0
 
-    private fun TestScope.open(
-        files: DeviceFiles = DeviceFiles(folder.root),
-        installer: AppInstaller? = null,
-    ): Station {
+    private fun TestScope.open(files: DeviceFiles = DeviceFiles(folder.root)): Station {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         return Station(
             pairing = pairing,
@@ -65,15 +62,7 @@ class StationTest {
             zone = { ZoneId.of("America/Chicago") },
             newId = { "id-${++ids}" },
             io = dispatcher,
-            installer = installer,
         ).also { it.start() }
-    }
-
-    private fun installer() = FakeInstaller(File(folder.root, "update.apk"), versionCode = 20)
-
-    private fun stationHas(version: Int) {
-        fake.appVersion = version
-        fake.app = "the newer app".toByteArray()
     }
 
     private val Station.now: StationState get() = state.value
@@ -875,6 +864,81 @@ class StationTest {
     }
 
     @Test
+    fun aStationThatMovedIsFoundAndSettlesTheLastPrint() = runTest {
+        val station = open()
+        station.tap()
+        fake.cut = FakeStation.Cut.ANSWER_LOST
+        fake.awayAfterThis = true
+        station.submit()
+        assertNotNull(station.now.pending)
+
+        station.changeAddress("station.example.com:8443")
+
+        assertEquals("station.example.com:8443", station.now.address)
+        assertTrue(station.now.paired)
+        assertFalse(station.now.busy || station.now.moving)
+        // Asked about, not sent again.
+        assertNull(station.now.pending)
+        assertEquals(1, fake.count("submit"))
+        assertEquals(1L, station.now.lastTicket?.number)
+        assertEquals("station.example.com:8443", open().now.address)
+    }
+
+    @Test
+    fun anAddressWithoutTheStationChangesNothing() = runTest {
+        val station = open()
+        station.tap()
+        pairing.nowhere += "elsewhere:8443"
+
+        station.changeAddress("elsewhere:8443")
+
+        assertEquals("station:8443", station.now.address)
+        assertTrue(station.now.paired)
+        assertFalse(station.now.busy || station.now.moving)
+        assertEquals("Can't reach the station at that address. The address wasn't changed.", station.now.notice?.message)
+        station.submit()
+        assertEquals(1, fake.count("submit"))
+    }
+
+    @Test
+    fun theAddressWaitsForAPrintToFinish() = runTest {
+        val arrived = CompletableDeferred<Unit>()
+        fake.onPrintRequest = { arrived.await() }
+        val station = open()
+        station.tap()
+        station.submit()
+
+        station.changeAddress("station.example.com:8443")
+        assertEquals("station:8443", station.now.address)
+        arrived.complete(Unit)
+
+        assertEquals("station.example.com:8443", station.now.address)
+        assertEquals(1, fake.count("submit"))
+        assertNull(station.now.pending)
+    }
+
+    @Test
+    fun theLiveStreamFollowsTheStationToItsNewAddress() = runTest(UnconfinedTestDispatcher()) {
+        fake.showQueue(true)
+        val station = watching()
+        val before = fake.count("live")
+
+        station.changeAddress("station.example.com:8443")
+
+        assertEquals(before + 1, fake.count("live"))
+        assertTrue(station.now.queueLive)
+    }
+
+    @Test
+    fun theAddressIsRememberedForTheNextSignIn() = runTest {
+        pairing.signedIn = false
+        pairing.address = "station.example.com:8443"
+        val station = open()
+        assertFalse(station.now.paired)
+        assertEquals("station.example.com:8443", station.now.address)
+    }
+
+    @Test
     fun aDamagedDraftIsSetAsideAndReported() = runTest {
         File(folder.root, "draft.json").writeText("{not json")
 
@@ -883,122 +947,6 @@ class StationTest {
         assertTrue(station.now.draft.isBlank)
         assertTrue(station.now.notice!!.message.contains("set aside"))
         assertTrue(File(folder.root, "draft.json.bad").exists())
-    }
-
-    @Test
-    fun onlyANewerAppIsOffered() = runTest {
-        stationHas(20)
-        val station = open(installer = installer())
-        assertNull(station.now.update)
-
-        stationHas(21)
-        station.refresh()
-
-        assertEquals(21, station.now.update?.versionCode)
-        // With no way to install it, nothing is offered.
-        assertNull(open().now.update)
-    }
-
-    @Test
-    fun theAppIsFetchedAndInstalledOnlyWhenAsked() = runTest {
-        stationHas(21)
-        val installer = installer()
-        val station = open(installer = installer)
-        station.tap()
-        assertEquals(0, fake.count("downloadApp"))
-
-        station.updateApp()
-
-        assertEquals(listOf("the newer app"), installer.installed)
-        assertFalse(station.now.updating)
-        assertFalse(station.now.busy)
-        // The order being built is on disk for when the app opens again.
-        assertEquals(1, onDisk().draft.tacoCount)
-    }
-
-    @Test
-    fun aDownloadThatDoesNotMatchIsNotInstalled() = runTest {
-        stationHas(21)
-        fake.damaged = true
-        val installer = installer()
-        val station = open(installer = installer)
-
-        station.updateApp()
-
-        assertTrue(installer.installed.isEmpty())
-        assertTrue(station.now.notice!!.message.contains("didn't match"))
-        assertFalse(station.now.updating)
-    }
-
-    @Test
-    fun aDownloadThatStopsChangesNothing() = runTest {
-        stationHas(21)
-        fake.onDownload = { throw StationError.NoAnswer(true) }
-        val installer = installer()
-        val station = open(installer = installer)
-
-        station.updateApp()
-
-        assertTrue(installer.installed.isEmpty())
-        assertTrue(station.now.notice!!.message.contains("didn't finish"))
-        assertFalse(station.now.updating)
-    }
-
-    @Test
-    fun ordersStillPrintWhileTheAppDownloads() = runTest {
-        stationHas(21)
-        val arrived = CompletableDeferred<Unit>()
-        fake.onDownload = { arrived.await() }
-        val installer = installer()
-        val station = open(installer = installer)
-
-        station.updateApp()
-        assertTrue(station.now.updating)
-        station.order()
-        assertEquals(1, fake.count("submit"))
-        assertNull(station.now.pending)
-        arrived.complete(Unit)
-
-        assertEquals(1, installer.installed.size)
-    }
-
-    @Test
-    fun nothingInstallsWhileAPrintWaitsForItsAnswer() = runTest {
-        stationHas(21)
-        val arrived = CompletableDeferred<Unit>()
-        fake.onDownload = { arrived.await() }
-        val installer = installer()
-        val station = open(installer = installer)
-        station.updateApp()
-
-        // The answer is lost while the app is still on its way.
-        station.tap()
-        fake.cut = FakeStation.Cut.ANSWER_LOST
-        fake.awayAfterThis = true
-        station.submit()
-        assertNotNull(station.now.pending)
-        arrived.complete(Unit)
-
-        assertTrue(installer.installed.isEmpty())
-        assertTrue(station.now.notice!!.message.contains("last print"))
-        // Nor is it fetched again until the print is settled.
-        station.updateApp()
-        assertEquals(1, fake.count("downloadApp"))
-    }
-
-    @Test
-    fun theFirstInstallAsksForPermission() = runTest {
-        stationHas(21)
-        val installer = installer().apply { mayInstall = false }
-        val station = open(installer = installer)
-
-        station.updateApp()
-        assertEquals(1, installer.asked)
-        assertEquals(0, fake.count("downloadApp"))
-
-        installer.mayInstall = true
-        station.updateApp()
-        assertEquals(1, installer.installed.size)
     }
 
     @Test

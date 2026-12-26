@@ -13,8 +13,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
-import java.io.File
-import java.security.MessageDigest
 
 private fun choice(category: ChoiceCategory, name: String) = MenuChoice(name.lowercase(), category, name)
 
@@ -211,7 +209,6 @@ class FakeStation : StationApi {
             latestTicket = attempts.lastOrNull()?.let { latest -> tickets.first { it.id == latest.ticketId } },
             today = Tally(tickets.sumOf { ticket -> ticket.plates.sumOf { it.tacoCount } }),
             printer = printer,
-            app = app?.let { AppRelease(appVersion, "2.0.0", it.size.toLong(), sha256(it)) },
         )
         onState()
         return view
@@ -280,56 +277,34 @@ class FakeStation : StationApi {
     }
 
     override suspend fun simulate(mode: SimulatedMode) = enter("simulate")
-
-    /** The app package the station carries, if any, and which version it says it is. */
-    var app: ByteArray? = null
-    var appVersion = 0
-
-    /** When set, what arrives is not what was offered. */
-    var damaged = false
-
-    /** Runs while a package is on its way. */
-    var onDownload: suspend () -> Unit = {}
-
-    override suspend fun downloadApp(into: File) {
-        enter("downloadApp")
-        onDownload()
-        val bytes = app ?: throw StationError.Refused("The station has no app to send.")
-        into.writeBytes(if (damaged) bytes.copyOf(bytes.size - 1) else bytes)
-    }
-
-    private fun sha256(bytes: ByteArray) =
-        MessageDigest.getInstance("SHA-256").digest(bytes).toHexString()
-}
-
-/** Stands in for Android: keeps what it was asked to install. */
-class FakeInstaller(override val download: File, override val versionCode: Int = 20) : AppInstaller {
-    var mayInstall = true
-    var asked = 0
-    val installed = mutableListOf<String>()
-
-    override fun allowed() = mayInstall
-
-    override fun askToAllow() {
-        asked++
-    }
-
-    override fun install() {
-        installed += download.readText()
-    }
 }
 
 /** Signed in to [station] under [key] until told to forget it. */
 class FakePairing(private val station: FakeStation, var key: String = "key-one") : Pairing {
     var signedIn = true
+    var address = "station:8443"
 
-    override suspend fun current(): Link? = if (signedIn) Link("https://station:8443", key, station) else null
+    /** Where the station is not to be found. */
+    val nowhere = mutableSetOf<String>()
+
+    override suspend fun current(): Link? = if (signedIn) Link(address, key, station) else null
 
     override suspend fun pair(address: String, check: String, code: String, deviceName: String): Link {
         signedIn = true
         station.signedOut = false
+        this.address = address
         return Link(address, key, station)
     }
+
+    override suspend fun move(address: String): Link {
+        if (address in nowhere) throw StationError.NoAnswer(false, "Can't reach the station at that address.")
+        // Found, so it answers again.
+        station.away = false
+        this.address = address
+        return Link(address, key, station)
+    }
+
+    override suspend fun lastAddress(): String? = address
 
     override suspend fun forget() {
         signedIn = false

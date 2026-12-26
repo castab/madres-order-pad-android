@@ -29,9 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
@@ -53,8 +51,6 @@ private const val OTHER_STATION =
     "This tablet is now signed in to a different station. Check the printer: the order may have printed."
 private const val SIGNED_OUT = "This tablet was signed out by the station. Sign in again; the order is still here."
 private const val CODE_SIMULATED = "SIMULATED"
-private const val UPDATE_WAITS = "Wait for the station to answer about the last print, then tap Install again."
-private const val NOT_UPDATED = "The app wasn't updated."
 
 /** How soon to ask again while the station is still printing our request. */
 private const val STILL_PRINTING_MS = 2_000L
@@ -98,8 +94,6 @@ class Station(
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val newId: () -> String = { UUID.randomUUID().toString() },
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    /** Without one, a newer app on the station is never offered. */
-    private val installer: AppInstaller? = null,
 ) {
     private val mutableState = MutableStateFlow(StationState())
     val state: StateFlow<StationState> = mutableState.asStateFlow()
@@ -148,13 +142,14 @@ class Station(
             }
         }
         link = pairing.current()
+        val address = link?.address ?: pairing.lastAddress().orEmpty()
         val draft = stored ?: DeviceDraft(newId())
         val since = businessDayStart(now(), zone()).toEpochMilli()
         mutableState.update {
             it.copy(
                 loading = false,
                 paired = link != null,
-                address = link?.address.orEmpty(),
+                address = address,
                 draftId = draft.draftId,
                 draft = draft.draft,
                 customerCopy = draft.customerCopy,
@@ -201,6 +196,39 @@ class Station(
         }
     }
 
+    /**
+     * Looks for the same station at another [address], after it or the network moved. The sign-in, the
+     * order and a print waiting for its answer are kept. If it isn't there, nothing changes.
+     */
+    fun changeAddress(address: String) {
+        if (link == null || state.value.loading || state.value.moving) return
+        mutableState.update { it.copy(moving = true, notice = null) }
+        scope.launch {
+            // Waits its turn: asking a dead address about a print takes up most of the time.
+            exclusive.lock()
+            mutableState.update { it.copy(busy = true) }
+            try {
+                if (link == null) return@launch
+                val next = pairing.move(address)
+                link = next
+                generation++
+                mutableState.update { it.copy(address = next.address, printer = PrinterState.CHECKING) }
+                notify(NoticeKind.INFO, "Now using the station at ${next.address}.")
+                resolve(next)
+                refreshFrom(next)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: StationError) {
+                notify(NoticeKind.PROBLEM, "${e.message} The address wasn't changed.")
+            } catch (e: Exception) {
+                notify(NoticeKind.PROBLEM, "Something went wrong. The address wasn't changed.")
+            } finally {
+                mutableState.update { it.copy(moving = false) }
+                release()
+            }
+        }
+    }
+
     fun signOut() = exclusively { current ->
         if (state.value.pending != null) {
             notify(NoticeKind.PROBLEM, "Wait for the station to answer about the last print first.")
@@ -211,7 +239,7 @@ class Station(
         } catch (e: StationError.NoAnswer) {
             notify(
                 NoticeKind.PROBLEM,
-                "Signed out on this tablet only. The station lists it until it is revoked on the router.",
+                "Signed out on this tablet only. The station lists it until it is revoked there.",
             )
         } catch (e: StationError.SignedOut) {
             // It already didn't know this tablet.
@@ -235,7 +263,6 @@ class Station(
                 queue = null,
                 queueLive = false,
                 printer = PrinterState.CHECKING,
-                update = null,
             )
         }
     }
@@ -788,7 +815,6 @@ class Station(
                     latestTicket = view.latestTicket,
                     today = view.today,
                     printer = if (askedPrinter == printerGeneration) view.printer else it.printer,
-                    update = view.app?.takeIf { app -> installer != null && app.versionCode > installer.versionCode },
                 )
             }
             view.problem?.let { notify(NoticeKind.PROBLEM, it) }
@@ -932,84 +958,6 @@ class Station(
                 report(e)
             }
         }
-    }
-
-    // --- A newer app ---
-
-    /**
-     * Downloads the station's newer app and hands it to Android, which asks before replacing this
-     * one. Only ever run from a tap. Orders and prints carry on while it downloads.
-     */
-    fun updateApp() {
-        val current = link ?: return
-        val installer = installer ?: return
-        val release = state.value.update ?: return
-        if (state.value.updating) return
-        if (!installer.allowed()) {
-            installer.askToAllow()
-            notify(NoticeKind.INFO, "Allow this app to install apps, then tap Install again.")
-            return
-        }
-        if (state.value.pending != null) {
-            notify(NoticeKind.PROBLEM, UPDATE_WAITS)
-            return
-        }
-        mutableState.update { it.copy(updating = true, notice = null) }
-        scope.launch {
-            try {
-                current.api.downloadApp(installer.download)
-                if (withContext(io) { installer.download.matches(release) }) {
-                    handOver(current, installer)
-                } else {
-                    notify(NoticeKind.PROBLEM, "$NOT_UPDATED The download didn't match the station's. Try again.")
-                    refreshFrom(current)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: StationError.NoAnswer) {
-                notify(NoticeKind.PROBLEM, "$NOT_UPDATED The download didn't finish. Check the Wi-Fi and try again.")
-            } catch (e: StationError) {
-                report(e)
-            } catch (e: Exception) {
-                notify(NoticeKind.PROBLEM, "$NOT_UPDATED Something went wrong. Try again.")
-            } finally {
-                mutableState.update { it.copy(updating = false) }
-            }
-        }
-    }
-
-    /** Installing restarts the app, so nothing else may be under way and the draft must be on disk. */
-    private suspend fun handOver(current: Link, installer: AppInstaller) {
-        if (link !== current) return
-        if (!exclusive.tryLock()) {
-            notify(NoticeKind.PROBLEM, "$NOT_UPDATED Tap Install again once the printer is done.")
-            return
-        }
-        try {
-            mutableState.update { it.copy(busy = true) }
-            when {
-                state.value.pending != null -> notify(NoticeKind.PROBLEM, UPDATE_WAITS)
-                persist() -> withContext(io) { installer.install() }
-            }
-        } finally {
-            release()
-        }
-    }
-
-    /** Android didn't install the newer app. A [problem] says why; none means someone cancelled. */
-    fun updateNotInstalled(problem: String?) {
-        if (problem == null) {
-            notify(NoticeKind.INFO, NOT_UPDATED)
-        } else {
-            notify(NoticeKind.PROBLEM, "$NOT_UPDATED $problem")
-        }
-    }
-
-    private fun File.matches(release: AppRelease): Boolean {
-        if (length() != release.size) return false
-        val digest = MessageDigest.getInstance("SHA-256")
-        forEachBlock { block, read -> digest.update(block, 0, read) }
-        return digest.digest().toHexString().equals(release.sha256, ignoreCase = true)
     }
 
     // --- Paper on screen ---

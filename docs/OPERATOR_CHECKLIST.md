@@ -1,6 +1,8 @@
 # Operator checklist
 
-For an event. The router runs the order station; the tablet takes orders.
+For an event. The station keeps the orders and prints them; the tablet takes them. Here the
+station runs on the [travel router](ROUTER.md). If yours runs on another computer, bring that
+too, on the same network as the tablet and the printer.
 
 ## Before leaving
 
@@ -10,9 +12,6 @@ For an event. The router runs the order station; the tablet takes orders.
 - [ ] Tablet charged, and set to the correct date, time and time zone (tickets and
       **Today** follow the tablet's clock).
 - [ ] If the tablet has never signed in, or was signed out: a sign-in code.
-- [ ] If the router was updated: join the tablet to it, and when the gear shows a dot,
-      open **Order tools** and tap **Install update**, and confirm. If the app doesn't
-      come back by itself, tap its icon. Do this before the event, not during service.
 
 ## At the table
 
@@ -72,7 +71,7 @@ it comes on for every tablet. Then use **Order | Queue** at the top of the scree
 
 | On screen | Do this |
 | --- | --- |
-| **Can't reach station** | Check the tablet is on the router's Wi-Fi and the router has power. **Try again**. The order stays on the tablet. |
+| **Can't reach station** | Check the tablet is on the router's Wi-Fi and the router has power. **Try again**. The order stays on the tablet. If the station has a new address: **Order tools > Station > Change address**. |
 | "Reconnecting to the station…" on the queue | The list may be out of date, and **Done** waits until it is back. Check the Wi-Fi and the router. |
 | **Cover open** or **Out of paper** | Fix it. The warning clears by itself in a few seconds, then **Print order** again. |
 | "The printer didn't answer…", or the printer isn't ready | Check the printer's power, cable, cover and paper. Then **Check printer**, then **Print order** again. |
@@ -94,5 +93,5 @@ still finish one it was already given: if the cover is opened or the paper runs 
 
 - Note the **Today** totals if you want them; they restart at 4:00 AM.
 - Orders are on the router. A factory reset erases them; back it up first if you
-  want to keep them (see the README).
+  want to keep them (see [the router guide](ROUTER.md)).
 - Unplug the printer before the router, or leave both off.

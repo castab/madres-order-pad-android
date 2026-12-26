@@ -265,7 +265,7 @@ func (s *Station) PrintCodes(count int) (printed int, err error) {
 	return s.printCodes(codes)
 }
 
-// PrintMinted prints slips for codes already minted on the router.
+// PrintMinted prints slips for codes already minted on the station.
 func (s *Station) PrintMinted(codes []string) (printed int, err error) {
 	s.printing.Lock()
 	defer s.takeDevice()()

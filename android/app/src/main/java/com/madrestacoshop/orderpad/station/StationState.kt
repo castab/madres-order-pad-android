@@ -64,14 +64,12 @@ data class StationState(
     val checking: Boolean = false,
     /** A print, or another exclusive action, is in progress. */
     val busy: Boolean = false,
+    /** The station is being looked for at another address. */
+    val moving: Boolean = false,
     /** What is being sent right now, for the progress message. */
     val sending: String? = null,
     val storageProblem: String? = null,
     val notice: Notice? = null,
-    /** A newer app the station has for this tablet. Null when it has none. */
-    val update: AppRelease? = null,
-    /** That app is on its way to the tablet. Orders and prints carry on meanwhile. */
-    val updating: Boolean = false,
 ) {
     /** An unknown outcome nobody has checked: nothing else prints until they do. */
     val unresolved: Attempt? get() = latestAttempt?.takeIf { it.unresolved }

@@ -38,12 +38,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.madrestacoshop.orderpad.BuildConfig
 import com.madrestacoshop.orderpad.R
-import com.madrestacoshop.orderpad.station.AppRelease
 import com.madrestacoshop.orderpad.station.AttemptStatus
 import com.madrestacoshop.orderpad.domain.ChoiceCategory
 import com.madrestacoshop.orderpad.domain.MenuChoice
@@ -80,7 +82,6 @@ fun OrderToolsDialog(state: StationState, printer: PrinterState, vm: OrderViewMo
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                state.update?.let { UpdateCard(state, it, vm) }
                 PrinterCard(state, printer, vm)
                 state.queue?.let { QueueCard(it.enabled, state.queueLive, vm) }
                 if (state.lockedTicket == null) DraftPreviewCard(state, vm)
@@ -92,25 +93,6 @@ fun OrderToolsDialog(state: StationState, printer: PrinterState, vm: OrderViewMo
             // The screen leaves its toast to this panel, which would cover it.
             NoticeToast(state, vm, Modifier.align(Alignment.TopCenter))
         }
-    }
-}
-
-@Composable
-private fun UpdateCard(state: StationState, update: AppRelease, vm: OrderViewModel) {
-    SectionCard {
-        Heading("App update")
-        Text("Version ${update.versionName} (build ${update.versionCode}) is ready on the station.")
-        PrimaryButton(
-            if (state.updating) "Downloading…" else "Install update",
-            onClick = { vm.station.updateApp() },
-            enabled = !state.updating && !state.busy && state.pending == null,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            "The app closes while it installs. If it doesn't come back, tap its icon. The order being built is kept.",
-            style = MaterialTheme.typography.bodySmall,
-            color = Brand.BrownMuted,
-        )
     }
 }
 
@@ -446,6 +428,7 @@ private fun StationCard(state: StationState, vm: OrderViewModel) {
     SectionCard {
         Heading("Station")
         Text(state.address)
+        ChangeAddress(state, vm)
         SecondaryButton(
             "Print a sign-in code",
             onClick = { vm.station.printCode() },
@@ -465,4 +448,50 @@ private fun StationCard(state: StationState, vm: OrderViewModel) {
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+/** For when the same station has moved. It stays open until the station is found. */
+@Composable
+private fun ChangeAddress(state: StationState, vm: OrderViewModel) {
+    var shown by rememberSaveable(state.address) { mutableStateOf(false) }
+    var address by rememberSaveable(state.address) { mutableStateOf(state.address) }
+    SecondaryButton(
+        if (shown) "Keep this address" else "Change address",
+        onClick = {
+            shown = !shown
+            address = state.address
+        },
+        enabled = !state.moving,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (!shown) return
+    // Not held up by other work, which may be waiting on the address that no longer answers.
+    val ready = !state.moving && state.sending == null && address.isNotBlank()
+    OutlinedTextField(
+        value = address,
+        onValueChange = { address = it },
+        label = { Text("New station address") },
+        supportingText = { Text(ADDRESS_HINT) },
+        singleLine = true,
+        enabled = !state.moving,
+        keyboardOptions = KeyboardOptions(
+            autoCorrectEnabled = false,
+            keyboardType = KeyboardType.Uri,
+            imeAction = ImeAction.Done,
+        ),
+        // The keyboard can cover the button, so its own Done key works too.
+        keyboardActions = KeyboardActions(onDone = { if (ready) vm.station.changeAddress(address) }),
+        modifier = Modifier.fillMaxWidth().testTag("new-station-address"),
+    )
+    PrimaryButton(
+        if (state.moving) "Looking for the station…" else "Use this address",
+        onClick = { vm.station.changeAddress(address) },
+        enabled = ready,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Text(
+        "For when this station has moved. The tablet stays signed in. To use a different station, sign out first.",
+        style = MaterialTheme.typography.bodySmall,
+        color = Brand.BrownMuted,
+    )
 }

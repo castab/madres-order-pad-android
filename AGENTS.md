@@ -1,12 +1,13 @@
 # AGENTS.md
 
 An order pad for Madres Taco Shop that works with no internet. An Android tablet app
-(`android/`, Kotlin and Compose) takes orders. A Go "station" (`server/`) on a
-GL.iNet GL-MT3000 router keeps the database, numbers orders and prints them on an
-Epson TM-T88V. They talk HTTPS over the router's Wi-Fi.
+(`android/`, Kotlin and Compose) takes orders. A Go "station" (`server/`) keeps the
+database, numbers orders and prints them on an Epson TM-T88V. It runs in a container on any
+computer; a GL.iNet GL-MT3000 router is one special case. They talk HTTPS.
 
-Read [README.md](README.md) for setup, running, router install and what has been
-verified, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, API and
+Read [README.md](README.md) for setup, running and what has been verified,
+[docs/ROUTER.md](docs/ROUTER.md) for the router, and
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, API and
 print protocol. Behavior was modeled on the web app
 [castab/madres-order-pad](https://github.com/castab/madres-order-pad/tree/517679c3996a044cceef1b340bfa479507aac972).
 
@@ -20,7 +21,8 @@ print protocol. Behavior was modeled on the web app
 | `android/app/src/sharedTest` | `FakeStation`, used by unit and screen tests |
 | `server/cmd/orderpadd` | The service and its `access` and `backup` commands |
 | `server/internal` | Station packages, listed in the architecture note |
-| `server/deploy` | Router build (station and the app it hands out), OpenWrt scripts, and a virtual router to try them on (`vm`) |
+| `server/Dockerfile`, `compose.yaml` | The station's container; settings in `.env` (see `.env.example`) |
+| `server/deploy` | Only for the GL-MT3000: its build, OpenWrt scripts, and a virtual router to try them on (`vm`) |
 
 ## Check your work
 
@@ -66,10 +68,10 @@ go run ./cmd/orderpadd serve -printer sim -listen 127.0.0.1:8443 -data data
   with `& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices`.
 - Use `-printer sim` unless the task needs the real printer.
 - Change the router or the real station, or delete station data, only when asked.
-- Release builds are signed with a key outside the repository (see the README); debug
-  builds use this computer's debug key. A build signed with another key can't update
-  the installed app without uninstalling it.
-- The app's version code is the Git commit count, and tablets only take a higher one.
+- Release builds are signed with a key outside the repository if one is named (see the
+  README), and otherwise, like debug builds, with this computer's debug key. A build signed
+  with another key can't update the installed app without uninstalling it.
+- The app's version code is the Git commit count, and tablets don't take a lower one.
   `-PorderpadVersionCode=N` overrides it for testing. If a device holds a newer build,
   `connectedDebugAndroidTest` runs no tests and can still exit 0: check the test count.
 - **The repository is public.** Never commit credentials, signing keys,
@@ -80,8 +82,11 @@ go run ./cmd/orderpadd serve -printer sim -listen 127.0.0.1:8443 -data data
 
 - **Never print twice.** Only a button press sends a print. Neither side resends;
   a lost answer is settled by asking the station what happened.
-- No internet at run time, so no cloud services. The router's clock is not trusted:
+- No internet at run time, so no cloud services. The station's clock is not trusted:
   order times come from the tablet, and the business day starts at 4:00 AM.
+- The app is installed and updated by USB cable. It knows the station only as an IP address
+  or hostname set in the app, never what it runs on. The printer's address is the station's
+  setting.
 - No prices, accounts or web pages.
 - Customer names and request bodies are never logged.
 - The **Customer copy** switch stays as the user left it.

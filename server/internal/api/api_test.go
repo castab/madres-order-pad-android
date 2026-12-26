@@ -36,7 +36,7 @@ type rig struct {
 
 // newRig serves the API over TLS with a real station identity, and connects the
 // way the app does: by comparing the station check, not a certificate authority.
-func newRig(t *testing.T, options ...func(*api.Server)) *rig {
+func newRig(t *testing.T) *rig {
 	t.Helper()
 	dir := t.TempDir()
 	identity, err := auth.LoadIdentity(dir)
@@ -56,9 +56,6 @@ func newRig(t *testing.T, options ...func(*api.Server)) *rig {
 		Station: &station.Station{Store: records, Printer: simulated, Codes: codes, Check: identity.Check},
 		Store:   records, Codes: codes, Limiter: &auth.Limiter{}, Simulated: simulated,
 		Log: slog.New(slog.NewTextHandler(logs, nil)), Version: "test",
-	}
-	for _, option := range options {
-		option(s)
 	}
 	server := httptest.NewUnstartedServer(s.Handler())
 	server.TLS = &tls.Config{Certificates: []tls.Certificate{identity.Certificate}}
@@ -168,7 +165,6 @@ func TestNothingWorksWithoutSigningIn(t *testing.T) {
 		{"DELETE", "/v1/menu/choices/x"}, {"POST", "/v1/numbers/reset"}, {"POST", "/v1/sim"},
 		{"GET", "/v1/orders/x/paper"}, {"POST", "/v1/preview"}, {"POST", "/v1/orders/resolve"},
 		{"PUT", "/v1/queue"}, {"GET", "/v1/events" + clockQuery}, {"POST", "/v1/queue/done"}, {"POST", "/v1/queue/reopen"},
-		{"GET", "/v1/app/apk"},
 	} {
 		for _, token := range []string{"", "made-up"} {
 			r.token = token

@@ -1,11 +1,14 @@
 // Command orderpadd is the order station: it owns the database and the receipt
 // printer and serves paired tablets over HTTPS.
 //
-//	orderpadd [serve] -printer HOST[:PORT]|sim [-listen ADDR] [-data DIR] [-app DIR]
+//	orderpadd [serve] -printer HOST[:PORT]|sim [-listen ADDR] [-data DIR]
 //	orderpadd access mint [-n COUNT] [-no-print]
 //	orderpadd access status
 //	orderpadd access revoke DEVICE-ID|all
 //	orderpadd backup NEW-DIRECTORY
+//
+// ORDERPAD_PRINTER, ORDERPAD_LISTEN and ORDERPAD_DATA stand in for the flags of
+// the same names, which win when both are given.
 //
 // The access and backup commands talk to the running service through a socket
 // in the data directory, so only someone on the station itself can use them.
@@ -17,19 +20,20 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	_ "time/tzdata" // the router carries no zone files
+	_ "time/tzdata" // where it runs may carry no zone files
 )
 
 // version is set when building.
 var version = "dev"
 
 const usage = `usage:
-  orderpadd [serve] -printer HOST[:PORT]|sim [-listen ADDR] [-data DIR] [-app DIR]
+  orderpadd [serve] -printer HOST[:PORT]|sim [-listen ADDR] [-data DIR]
   orderpadd access mint [-n COUNT] [-no-print] [-data DIR]
   orderpadd access status [-data DIR]
   orderpadd access revoke [-data DIR] DEVICE-ID|all
   orderpadd backup [-data DIR] NEW-DIRECTORY
-  orderpadd version`
+  orderpadd version
+ORDERPAD_PRINTER, ORDERPAD_LISTEN and ORDERPAD_DATA stand in for flags left out.`
 
 var errUsage = errors.New(usage)
 
@@ -43,14 +47,18 @@ func main() {
 	}
 }
 
+// setting reads an environment variable, or returns fallback when it is unset or empty.
+func setting(name, fallback string) string {
+	if value := os.Getenv(name); value != "" {
+		return value
+	}
+	return fallback
+}
+
 // flags returns a flag set with the data directory every command takes.
 func flags(name string) (*flag.FlagSet, *string) {
 	set := flag.NewFlagSet(name, flag.ContinueOnError)
-	fallback := os.Getenv("ORDERPAD_DATA")
-	if fallback == "" {
-		fallback = "data"
-	}
-	return set, set.String("data", fallback, "directory holding the database and certificate")
+	return set, set.String("data", setting("ORDERPAD_DATA", "data"), "directory holding the database and certificate")
 }
 
 func run(args []string) error {
@@ -61,9 +69,8 @@ func run(args []string) error {
 	switch command {
 	case "serve":
 		set, data := flags("serve")
-		listen := set.String("listen", "127.0.0.1:8443", "address to serve tablets on; never a WAN address")
-		device := set.String("printer", "", "printer as HOST[:PORT], or sim")
-		app := set.String("app", "", "directory holding the tablet app to hand out")
+		listen := set.String("listen", setting("ORDERPAD_LISTEN", "127.0.0.1:8443"), "address to serve tablets on; never one open to the internet")
+		device := set.String("printer", setting("ORDERPAD_PRINTER", ""), "printer as HOST[:PORT], an IP address or a hostname, or sim")
 		if err := set.Parse(args); err != nil {
 			return err
 		}
@@ -71,7 +78,7 @@ func run(args []string) error {
 			// No default: a station must never fall back to a pretend printer.
 			return errUsage
 		}
-		return serve(*data, *listen, *device, *app)
+		return serve(*data, *listen, *device)
 	case "access":
 		if len(args) == 0 {
 			return errUsage

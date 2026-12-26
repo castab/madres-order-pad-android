@@ -20,4 +20,16 @@ class PinningTest {
         assertNull(stationUrl("user@192.168.8.1"))
         assertNull(stationUrl("not an address"))
     }
+
+    @Test
+    fun anAddressIsAnIpAddressOrAHostname() {
+        fun kept(typed: String) = stationUrl(typed)?.asAddress()
+
+        assertEquals("192.168.1.20:8443", kept("192.168.1.20"))
+        assertEquals("station.example.com:8443", kept("Station.Example.com"))
+        assertEquals("[fd00::1]:9443", kept("[fd00::1]:9443"))
+        // The port browsers leave out is kept, so it isn't mistaken for the usual one later.
+        assertEquals("station.example.com:443", kept("https://station.example.com:443/"))
+        assertEquals("station.example.com:443", kept(kept("station.example.com:443")!!))
+    }
 }

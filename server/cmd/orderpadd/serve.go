@@ -28,7 +28,7 @@ const (
 	socketName   = "admin.sock"
 )
 
-func serve(data, listen, device, appDir string) error {
+func serve(data, listen, device string) error {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	if err := os.MkdirAll(data, 0o700); err != nil {
 		return err
@@ -84,15 +84,6 @@ func serve(data, listen, device, appDir string) error {
 	server := &api.Server{
 		Station: owner, Store: records, Codes: codes, Limiter: &auth.Limiter{},
 		Simulated: simulated, Log: logger, Version: version,
-	}
-	// Tablets can do without an update, so a bad package never stops the station.
-	if appDir != "" {
-		if app, err := api.LoadApp(appDir); err != nil {
-			logger.Warn("no app to hand out to tablets", "dir", appDir, "error", err)
-		} else {
-			server.App = app
-			logger.Info("handing out the app", "versionCode", app.Release.VersionCode, "versionName", app.Release.VersionName)
-		}
 	}
 	public := &http.Server{
 		Handler:           server.Handler(),

@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -345,14 +344,7 @@ private fun HeaderRow(
                 enabled = last != null && state.canReprint,
             ) { last?.let { vm.confirmation = Confirmation.Reprint(it) } }
             HeaderButton(R.drawable.ic_history, "Recent", "Recent orders", showLabel = labels) { vm.recentOpen = true }
-            HeaderButton(
-                icon = R.drawable.ic_settings,
-                label = "Order tools",
-                description = "Order tools",
-                showLabel = false,
-                // A newer app waits in there. Nothing pops up over an order.
-                note = "Update available".takeIf { state.update != null },
-            ) { vm.toolsOpen = true }
+            HeaderButton(R.drawable.ic_settings, "Order tools", "Order tools", showLabel = false) { vm.toolsOpen = true }
         }
     }
 }
@@ -365,35 +357,19 @@ private fun HeaderButton(
     description: String,
     showLabel: Boolean,
     enabled: Boolean = true,
-    /** Puts a dot on the icon, and says why to a screen reader. */
-    note: String? = null,
     onClick: () -> Unit,
 ) {
     TextButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.heightIn(min = 52.dp).semantics {
-            contentDescription = description
-            note?.let { stateDescription = it }
-        },
+        modifier = Modifier.heightIn(min = 52.dp).semantics { contentDescription = description },
         contentPadding = PaddingValues(horizontal = 12.dp),
         colors = ButtonDefaults.textButtonColors(
             contentColor = Brand.Page,
             disabledContentColor = Brand.Page.copy(alpha = 0.35f),
         ),
     ) {
-        Box {
-            Icon(painterResource(icon), null)
-            if (note != null) {
-                Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 4.dp, y = (-4).dp)
-                        .size(10.dp)
-                        .background(Brand.Gold, CircleShape),
-                )
-            }
-        }
+        Icon(painterResource(icon), null)
         if (showLabel) {
             Text(
                 label,
@@ -680,7 +656,7 @@ private fun Confirmations(vm: OrderViewModel) {
         )
         Confirmation.SignOut -> Triple(
             "Sign out of this station?",
-            "You'll need a new sign-in code to use this tablet again: print one on the router or from another signed-in tablet.",
+            "You'll need a new sign-in code to use this tablet again: print one on the station or from another signed-in tablet.",
             "Sign out",
         )
     }

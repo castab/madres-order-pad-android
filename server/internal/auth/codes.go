@@ -49,7 +49,7 @@ func Normalize(s string) string {
 }
 
 // Codes are the unused sign-in codes. They live only in memory and are timed by
-// the monotonic clock, because the router's wall clock can't be trusted; a
+// the monotonic clock, because the station's wall clock can't be trusted; a
 // restart voids them.
 type Codes struct {
 	// Now defaults to time.Now; its monotonic reading is what expires codes.

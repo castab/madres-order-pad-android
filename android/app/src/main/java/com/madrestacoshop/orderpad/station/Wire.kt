@@ -133,10 +133,6 @@ data class Resolved(
     val ticket: OrderTicket? = null,
 )
 
-/** The tablet app the station carries. */
-@Serializable
-data class AppRelease(val versionCode: Int, val versionName: String, val size: Long, val sha256: String)
-
 /** Everything the station knows that this tablet shows. */
 @Serializable
 data class StationView(
@@ -151,11 +147,9 @@ data class StationView(
     val printer: PrinterState,
     val printing: Boolean = false,
     val problem: String? = null,
-    /** Null when the station carries no app, or is too old to. */
-    val app: AppRelease? = null,
 )
 
-/** The tablet's clock and zone: order times and Today follow them, not the router's. */
+/** The tablet's clock and zone: order times and Today follow them, not the station's. */
 @Serializable
 data class Clock(val at: Long, val zone: String, val utcOffsetSeconds: Int)
 

@@ -18,8 +18,8 @@ printer. The **tablet** owns the order being built, and nothing else that lasts.
 | `internal/auth` | Codes, the station's certificate and check, rate limits |
 | `internal/api` | The HTTPS endpoints |
 
-It is one static binary with no C code (`modernc.org/sqlite`), so it is built for
-the router from Windows. The database uses write-ahead logging with
+It is one static binary with no C code (`modernc.org/sqlite`), so it builds for any system
+from any other. The database uses write-ahead logging with
 `synchronous=FULL`, so a committed order is on storage before the first byte goes
 to the printer.
 
@@ -66,10 +66,31 @@ On the tablet, in the app's private files:
 | --- | --- |
 | `draft.json` | The order being built, the print request waiting for an answer, and an order started while that one was being sent |
 | `station-cache.json` | The last menu and state, so the order can be edited while disconnected |
-| `station-link.json` | The station's address and pinned key, and the token, encrypted with an Android Keystore key |
+| `station-link.json` | The station's address and pinned key, and the token, encrypted with an Android Keystore key. After signing out, only the address |
 
 Each is written beside and then renamed. A damaged draft is set aside, and the app
 says so.
+
+## Where things run
+
+Each part knows the next only by an address, so any of them can move:
+
+| Part | Runs | Is told |
+| --- | --- | --- |
+| Tablet app | On the tablet, installed by cable | The station's IP address or hostname, in the app |
+| Station | In a container (`server/Dockerfile`, `compose.yaml`), or as a plain program | The printer's IP address or hostname, and where to listen, in its settings |
+| Database | Inside the station: an SQLite file in its data folder | Nothing |
+| Printer | On the network | Nothing |
+
+The database isn't a container of its own, because it isn't a service: a committed order must
+be on storage before the first byte goes to the printer, and SQLite does that without another
+program or connection that can fail in between.
+
+The station's identity is its key, not its address. That is why the app can follow it to a new
+address without signing in again: **Change address** opens a pinned connection there, reads
+`/v1/health` without the token, and keeps the address only if the pinned key answered. It takes
+its turn with prints, and settles one still waiting for its answer at the new address. It
+also means that TLS has to reach the station itself, not end at a proxy in front of it.
 
 ## API
 
@@ -83,8 +104,7 @@ HTTPS under `/v1`. Every request except `health` and `pair` carries
 | `GET /health` | Alive and version |
 | `POST /pair`, `POST /unpair` | Spend a code for a token; sign this tablet out |
 | `POST /codes` | Print new sign-in slips |
-| `GET /state` | Menu, next number, Today, this tablet's last order and attempts, and the printer as last seen. `check=true` asks the printer now. `app` describes the tablet app the station carries, if any |
-| `GET /app/apk` | That app's package |
+| `GET /state` | Menu, next number, Today, this tablet's last order and attempts, and the printer as last seen. `check=true` asks the printer now |
 | `GET /orders` | This tablet's latest 50 orders with their attempts, newest first |
 | `POST /orders` | Save, number and print once |
 | `POST /orders/resolve` | What became of a request that got no answer |
@@ -96,21 +116,6 @@ HTTPS under `/v1`. Every request except `health` and `pair` carries
 | `POST /printer/test` | Test slip |
 | `/menu/choices…`, `POST /tally/reset`, `POST /numbers/reset` | Menu edits and resets |
 | `POST /sim` | Printer faults, only with the simulated printer |
-
-## App updates
-
-The station can carry the tablet app, so that one router update covers both. Started
-with `-app DIR`, it reads `app.apk` and `app.json` there once: the version, and the
-package's SHA-256. If the two don't match it logs why and offers nothing; printing is
-unaffected. `build.ps1` writes both from one checkout, and the app's version code is
-the number of Git commits.
-
-`GET /state` then includes `"app": {"versionCode","versionName","size","sha256"}`. A
-tablet with a lower version code shows it in Order tools. On a tap it downloads the
-package over the pinned connection, checks the size and hash, and hands it to
-Android's package installer, which asks the person and accepts only a newer version
-signed with the same key. Orders and prints carry on during the download. The app is
-not replaced while a print waits for its answer, and the draft is on disk first.
 
 ## The queue
 
@@ -201,19 +206,23 @@ good evidence, but it is not proof of what is on the paper.
 ## Trust on a shared Wi-Fi
 
 - **The printer is fenced off.** Its port 9100 and settings page accept anyone, so
-  on the router it sits alone on the LAN port, with nothing forwarded to it.
+  only the station should be able to reach it. The [router](ROUTER.md) scripts set that up;
+  elsewhere it is up to the network.
 - **HTTPS, pinned.** The station makes its own key and certificate on first start.
   The person types the station check from the slip (8 characters derived from the
   key with 600,000 rounds of PBKDF2). The app reads the station's key, compares,
   and only then sends the code. From then on it accepts that key and no other. The
-  certificate's dates are fixed far apart, because the router has no clock of its
-  own.
+  certificate's dates are fixed far apart, because the station may have no clock
+  of its own.
 - **Codes** are 10 characters, single use, good for an hour by the station's
   uptime, at most 5 per request and 10 unused, and are forgotten on restart.
 - **Tokens** do not expire. The station stores only their hashes.
 - **Guessing** is limited to 5 failed sign-ins per address, and 100 in all, per 15
   minutes. Requests are limited to 64 KiB and have timeouts.
-- The station listens on one address, by default the router's LAN address.
+- The station isn't meant to face the internet. Run by hand it listens on this computer only;
+  the container serves whatever `ORDERPAD_PUBLISH` says.
+- Behind Docker's network the station may see every tablet as one address, and then they
+  share the limit of 5 failed sign-ins.
 
 Orders and attempts are recorded under the tablet that made them. Order numbers,
 the menu and Today are shared. While the queue is on, every signed-in tablet sees all
@@ -221,8 +230,8 @@ of the day's open orders and the last 8 done, with their names.
 
 ## Time
 
-The router's clock cannot be trusted at an event with no internet. Order times and
-Today (which starts at 4:00 AM) come from the **tablet's** clock and time zone,
+The station's clock cannot be trusted: at an event with no internet nothing sets it. Order
+times and Today (which starts at 4:00 AM) come from the **tablet's** clock and time zone,
 sent with each request.
 
 ## Text on paper

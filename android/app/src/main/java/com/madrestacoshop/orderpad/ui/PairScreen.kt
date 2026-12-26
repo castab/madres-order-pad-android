@@ -43,13 +43,12 @@ import com.madrestacoshop.orderpad.station.NoticeKind
 import com.madrestacoshop.orderpad.station.StationState
 import com.madrestacoshop.orderpad.ui.theme.Brand
 
-/** The router's usual address. */
-private const val USUAL_ADDRESS = "192.168.8.1:8443"
+internal const val ADDRESS_HINT = "An IP address or a hostname. Add a port, such as :443, if it isn't 8443."
 
 /** Shown until this tablet holds a sign-in to a station. */
 @Composable
 fun PairScreen(state: StationState, vm: OrderViewModel) {
-    var address by rememberSaveable { mutableStateOf(state.address.ifEmpty { USUAL_ADDRESS }) }
+    var address by rememberSaveable(state.address) { mutableStateOf(state.address) }
     var check by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
     val ready = address.isNotBlank() && check.isNotBlank() && code.isNotBlank() && !state.busy
@@ -89,8 +88,8 @@ fun PairScreen(state: StationState, vm: OrderViewModel) {
                 SectionCard {
                     Heading("Sign in to the order station")
                     Text(
-                        "Print a sign-in slip on the router, or from a tablet that is already signed in. " +
-                            "Then type what it says.",
+                        "Print a sign-in slip on the station, or from a tablet that is already signed in. " +
+                            "Then type the station's address and what the slip says.",
                     )
                     if (!state.draft.isBlank) {
                         Text("The order you were building is kept.", color = Brand.BrownMuted)
@@ -99,6 +98,7 @@ fun PairScreen(state: StationState, vm: OrderViewModel) {
                         value = address,
                         onValueChange = { address = it },
                         label = { Text("Station address") },
+                        supportingText = { Text(ADDRESS_HINT) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             autoCorrectEnabled = false,
@@ -143,7 +143,7 @@ fun PairScreen(state: StationState, vm: OrderViewModel) {
                         modifier = Modifier.fillMaxWidth().testTag("sign-in"),
                     )
                     Text(
-                        "Keep this tablet on the station's Wi-Fi.",
+                        "Keep this tablet on a network that reaches the station.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Brand.BrownMuted,
                     )

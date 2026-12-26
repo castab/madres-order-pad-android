@@ -1,0 +1,6 @@
+# Only what the build needs: never station data.
+*
+!go.mod
+!go.sum
+!cmd
+!internal

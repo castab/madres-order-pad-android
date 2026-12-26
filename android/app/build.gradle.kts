@@ -6,8 +6,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// Each commit is a newer version, so a station built from a later commit offers its
-// app to tablets. Without Git history the build still works, as version 1.
+// Each commit is a newer version, so an older build is never installed over a newer one by
+// mistake. Without Git history the build still works, as version 1.
 val commitCount = runCatching {
     providers.exec {
         commandLine("git", "rev-list", "--count", "HEAD")
@@ -16,7 +16,7 @@ val commitCount = runCatching {
 }.getOrDefault(1)
 
 // The release key stays outside the repository, named in the Gradle properties of
-// whoever builds (see the README). Without it the release APK is unsigned.
+// whoever builds (see the README). Without it the release APK gets this computer's debug key.
 val releaseKey = listOf(
     "ORDERPAD_KEYSTORE",
     "ORDERPAD_KEYSTORE_PASSWORD",
@@ -52,7 +52,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.findByName("release")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
