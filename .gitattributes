@@ -8,6 +8,8 @@ go.mod text eol=lf
 go.sum text eol=lf
 # Router scripts break with CRLF endings.
 server/deploy/openwrt/** text eol=lf
+# So does what runs in the virtual router's container.
+server/deploy/vm/** text eol=lf
 *.bat text eol=crlf
 *.jar binary
 *.png binary

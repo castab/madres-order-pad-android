@@ -8,10 +8,13 @@ An order pad for Madres Taco Shop that works with no internet connection:
   GL.iNet GL-MT3000 (Beryl AX) travel router, and it
   [hands tablets the app's updates](#install-and-update-the-tablet).
 
-```
-Tablet (builds the order)  --Wi-Fi, HTTPS-->  orderpadd on the router  --LAN port-->  TM-T88V
-                                              (database, numbers, menu,  (printer's own network;
-                                               tally, ticket layout)      Wi-Fi devices can't reach it)
+```mermaid
+flowchart LR
+    tablet["<b>Tablet</b><br/>builds the order"]
+    router["<b>Router</b><br/>orderpadd: database,<br/>order numbers, menu,<br/>tally, ticket layout"]
+    printer["<b>TM-T88V printer</b><br/>on its own network, out of<br/>reach of Wi-Fi devices"]
+    tablet -- "Wi-Fi, HTTPS" --> router
+    router -- "LAN port" --> printer
 ```
 
 No prices, no accounts, no browser pages. The behavioral reference is
@@ -136,8 +139,9 @@ ORDERPAD_KEY_PASSWORD=your password
 
 ## Install on the router
 
-**Not yet done on a real router.** The scripts have run in an ARM64 Linux container
-with stand-ins for OpenWrt's tools, so treat the first install as a test.
+**Not yet done on a real router.** The scripts have run on plain OpenWrt 21.02 in a
+[virtual router](#practice-on-a-virtual-router), not on GL.iNet's firmware, so treat
+the first install as a test.
 
 The router needs its stock firmware (OpenWrt based), SSH as `root` with your admin
 password, and its normal router mode. Set a strong admin password: the router's
@@ -213,6 +217,63 @@ If an update changes the database, the station first writes a copy beside it, su
 `station-before-v2.db`. An older station refuses the upgraded database. To go back,
 stop the station, put that copy in place of `station.db`, delete `station.db-wal` and
 `station.db-shm`, and install the older station; orders taken since are lost.
+
+## Practice on a virtual router
+
+`server\deploy\vm` runs OpenWrt 21.02.7 on an emulated 64-bit ARM machine inside a
+Docker container, to try the router scripts without a router. Its network is laid out
+like the GL-MT3000's: the router at `192.168.8.1`, the LAN port `eth1`, the internet
+port `eth2`. It is plain OpenWrt, not GL.iNet's firmware, and has no Wi-Fi or printer.
+
+It needs Docker Desktop. The first run downloads two OpenWrt files (13 MB) to
+`server\dist\openwrt-vm` and checks them, then builds an image of about 280 MB, which
+downloads Alpine Linux and its QEMU too. From the repository folder:
+
+```powershell
+.\server\deploy\vm\vm.ps1
+```
+
+Build a package and install it. `-StationOnly` needs no release key; leave it off to
+try [app updates](#install-and-update-the-tablet) too:
+
+```powershell
+.\server\deploy\build.ps1 -StationOnly
+```
+
+```powershell
+.\server\deploy\vm\vm.ps1 install
+```
+
+There is no printer, so have the station simulate one:
+
+```powershell
+docker exec orderpad-openwrt-vm ssh router "uci set orderpad.main.printer=sim && uci commit orderpad && /etc/init.d/orderpad restart"
+```
+
+The station is then at `127.0.0.1:28443` on this computer; a tablet emulator should
+reach it at `10.0.2.2:28443` (not yet tried). `ssh router` runs a command on the
+virtual router, so the commands in this README work there too:
+
+```powershell
+docker exec orderpad-openwrt-vm ssh router "orderpad access mint -no-print"
+```
+
+For a shell on it:
+
+```powershell
+docker exec -it orderpad-openwrt-vm ssh router
+```
+
+Shut it down with the first command below; `vm.ps1` starts it again as it was. The
+second throws it away, for a fresh one next time.
+
+```powershell
+docker exec orderpad-openwrt-vm ssh router poweroff
+```
+
+```powershell
+docker rm -f orderpad-openwrt-vm
+```
 
 ## Sign tablets in
 
@@ -341,12 +402,13 @@ Ethernet (2026-12-24):
 | App update from a station on the computer, on the emulator with debug builds (2026-12-25) | Build 101 updated to 102 from Order tools, still signed in, with its order in progress. A damaged package was refused and orders still printed. Play Protect offered to scan the app; **Install without scanning** was chosen |
 | `install.sh` with the tablet app, in an x86 Linux container with stand-ins (2026-12-25) | Copies the app, keeps it through an update without one, and still starts the station when the app doesn't fit |
 | Router package in an ARM64 Alpine container, with stand-ins for `uci` and `procd` | Install, reinstall, pairing, an order to the simulated printer, backup, and the printer-network script's apply and undo |
+| Router package on plain OpenWrt 21.02.7 in the [virtual router](#practice-on-a-virtual-router) (2026-12-25) | Install, start at power-on, restart after a crash, update, app download by a signed-in client, a firmware-upgrade backup restored onto a fresh router, and the printer-network script's apply and undo |
 
 Not verified:
 
-- **The router:** the install, the printer network and its fence, start at
-  power-on, and whether the printer gets its address if it powers up before the
-  router is ready.
+- **The router:** GL.iNet's firmware and the real hardware, including whether Wi-Fi
+  devices really can't reach the printer, and whether the printer gets its address
+  if it powers up before the router is ready.
 - **The tablet:** the order queue, tickets printed from it, Wi-Fi drops, restarts and battery.
 - **App updates on real hardware:** an app signed with a release key, the router's free
   space, and what the tablet asks while updating.

@@ -1,0 +1,10 @@
+# How the container reaches the router inside it: "ssh router". Each new router makes
+# new host keys, so there is none to hold it to.
+Host router
+	HostName 127.0.0.1
+	Port 2222
+	User root
+	ConnectTimeout 5
+	StrictHostKeyChecking no
+	UserKnownHostsFile /dev/null
+	LogLevel ERROR

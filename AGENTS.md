@@ -20,7 +20,7 @@ print protocol. Behavior was modeled on the web app
 | `android/app/src/sharedTest` | `FakeStation`, used by unit and screen tests |
 | `server/cmd/orderpadd` | The service and its `access` and `backup` commands |
 | `server/internal` | Station packages, listed in the architecture note |
-| `server/deploy` | Router build (station and the app it hands out) and OpenWrt scripts |
+| `server/deploy` | Router build (station and the app it hands out), OpenWrt scripts, and a virtual router to try them on (`vm`) |
 
 ## Check your work
 
