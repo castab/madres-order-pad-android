@@ -23,10 +23,10 @@ No prices, no accounts, no browser pages. The behavioral reference is
 
 ![The order screen with three asada tacos, one of them without onion](docs/screenshots/02-split-one-taco.png)
 
-**The kitchen ticket,** as previewed on the tablet: a block for each plate, with
-changes called out.
+**The kitchen ticket,** as previewed on the tablet: what to cook, then a block for
+each plate. In the order, white on black only ever means a topping is left off.
 
-![Preview of a ticket for two plates, showing no onion and plain tacos](docs/screenshots/08-ticket-preview.png)
+![Preview of a ticket for two plates, with NO ONION and PLAIN in white on black](docs/screenshots/08-ticket-preview.png)
 
 **The order queue,** for whoever is cooking or handing out.
 
@@ -293,8 +293,9 @@ go test ./...
 go vet ./...
 ```
 
-`server/testdata/golden` holds the lines and printer bytes the earlier Kotlin
-formatter produced; the Go tests require the station to match them exactly.
+`server/testdata/golden` holds the exact lines and printer bytes the Go tests require
+of the station. The text rules and slips are as the earlier Kotlin formatter produced
+them; the kitchen tickets are the station's own layout.
 
 ## Install and update the tablet
 
@@ -363,7 +364,8 @@ Ethernet (2026-12-24):
 | Printer status on the real SM-P610 and TM-T88V (2026-12-25) | About 45 checks in a row with no false alarm; then cover open, out of paper, cover open and ready, each reported by the station as it happened |
 | Database upgrade from version 1, on a copy of a station's real data | Every order, print attempt, tablet and menu item unchanged; the backup opens |
 | By hand on the emulator | A wrong station check sends nothing; the draft survives a force-stop and an offline restart; a station killed mid-print and a tablet cut off mid-print both end with a question, never a resend |
-| Real printer | Test slip, sign-in slip, two-plate order with customer copy, and its reprint, checked on paper |
+| Real printer | Test slip, sign-in slip, two-plate order with customer copy, and its reprint, checked on paper, with the earlier kitchen ticket layout |
+| Real printer, present kitchen ticket layout (2026-12-26) | One three-plate sample marked TEST, sent straight to the printer rather than through a station: confirmed by the printer and looked right on paper |
 | Real printer with its cover open, then with the roll out (DIP switch 2-1 ON) | The station says which, and refuses an order and a test slip; no order number used. A test slip after reloading was confirmed by the printer and looked right on paper |
 | The release APK on the real SM-P610 (Android 13), against the ARM64 station build in a container on the computer | Installed, signed in over Wi-Fi, and looks much as it does on the emulator |
 | Lint | 0 errors |

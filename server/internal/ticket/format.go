@@ -10,12 +10,11 @@ import (
 )
 
 const (
-	shop            = "MADRES TACO SHOP"
-	reprintWarning  = "Check for the first copy before building"
-	pickupLine      = "Keep this slip to pick up your order"
-	defaultToppings = "CON TODO"
-	noSides         = "NO SIDES"
-	testBanner      = "TEST — DO NOT PREPARE"
+	shop           = "MADRES TACO SHOP"
+	reprintWarning = "Check for the first copy before building"
+	pickupLine     = "Keep this slip to pick up your order"
+	allToppings    = "con todo"
+	testBanner     = "TEST — DO NOT PREPARE"
 )
 
 // LocalTime is the time on the tablet's clock, e.g. "THU 12/23 3:05 PM".
@@ -113,7 +112,7 @@ func printableName(name *string) string {
 
 // Who and which order, never the build.
 func (w *writer) customerSlip(t order.Ticket) {
-	w.split(shop, LocalTime(t.CreatedAtMillis, t.UTCOffsetSeconds), FontB, true)
+	w.split(shop, LocalTime(t.CreatedAtMillis, t.UTCOffsetSeconds), style{font: FontB, bold: true})
 	reference := "#" + t.Reference()
 	name := printableName(t.CustomerName)
 	combined := reference
@@ -138,78 +137,126 @@ func (w *writer) customerSlip(t order.Ticket) {
 	w.cut(true)
 }
 
+// prepTicket is what the kitchen builds from. In the order itself, white on black
+// only ever means a topping is left off, so a ticket with none is all con todo.
 func (w *writer) prepTicket(t order.Ticket, reprint bool) {
 	if reprint {
 		w.inverseBanner("REPRINT", FontA, 2, 2)
 		w.inverseBanner(reprintWarning, FontB, 1, 1)
 		w.blank()
 	}
-	w.split("PREP TICKET", LocalTime(t.CreatedAtMillis, t.UTCOffsetSeconds), FontA, true)
-
-	reference := "#" + t.Reference()
-	scale := min(max(FontA.Columns()/utf8.RuneCountInString(reference), 1), 3)
-	w.line(reference, style{bold: true, width: scale, height: scale})
-	if t.CustomerName != nil {
-		if name := printableName(t.CustomerName); name != "" {
-			w.line(name, style{bold: true, width: 2, height: 2})
-		}
-	}
-
 	multi := len(t.Plates) > 1
 	total := tacos(order.TotalTacos(t.Plates))
-	w.rule('-', true)
 	if multi {
-		total += " | " + plateCount(len(t.Plates))
+		total += " · " + plateCount(len(t.Plates))
 	}
-	w.line(total, style{bold: true, height: 2})
-	w.rule('-', true)
-	var counts []string
-	for _, c := range order.TacosByProtein(t.Plates) {
-		counts = append(counts, fmt.Sprintf("%d %s", c.Count, order.Upper(c.Protein)))
+	w.split(total, LocalTime(t.CreatedAtMillis, t.UTCOffsetSeconds), style{bold: true})
+	w.who(t)
+	if multi || order.TotalLines(t.Plates) > len(order.TacosByProtein(t.Plates)) {
+		w.cookTotals(t.Plates)
 	}
-	w.line(strings.Join(counts, " · "), style{bold: true})
-	w.rule('=', true)
-
 	for i, plate := range t.Plates {
+		if i > 0 {
+			w.blank()
+		}
+		w.rule('=', true)
 		if multi {
-			banner := fmt.Sprintf("PLATE %d OF %d · %s", i+1, len(t.Plates), tacos(plate.TacoCount()))
-			w.inverseBanner(banner, FontA, 1, 1)
+			w.split(fmt.Sprintf("PLATE %d OF %d", i+1, len(t.Plates)), tacos(plate.TacoCount()), style{bold: true, height: 2})
+			w.rule('-', false)
 		}
 		w.plateBody(plate)
-		if i == len(t.Plates)-1 {
-			w.rule('=', true)
-		} else {
-			w.line(strings.TrimSpace(strings.Repeat("- ", 21)), style{})
-		}
 	}
-
-	w.line("END OF TICKET", style{bold: true, align: Center})
+	w.rule('=', true)
+	// The number and count again, so a ticket cut short is noticed.
+	w.line("END OF #"+t.Reference()+" · "+total, style{bold: true, align: Center})
 	w.line("Ticket ID: "+t.ID, style{font: FontB, align: Center})
 	w.cut(false)
 }
 
-func (w *writer) plateBody(plate order.Plate) {
-	if len(plate.Sides) == 0 {
-		w.line(noSides, style{})
-	} else {
-		sides := make([]string, len(plate.Sides))
-		for i, side := range plate.Sides {
-			sides[i] = order.Upper(side)
+// who is the order number and name, as large as they fit.
+func (w *writer) who(t order.Ticket) {
+	reference := "#" + t.Reference()
+	name := printableName(t.CustomerName)
+	if both := reference + " " + name; name != "" && utf8.RuneCountInString(both) <= FontA.Columns()/3 {
+		w.line(both, style{bold: true, width: 3, height: 3})
+		return
+	}
+	scale := min(max(FontA.Columns()/utf8.RuneCountInString(reference), 1), 3)
+	w.line(reference, style{bold: true, width: scale, height: scale})
+	if name != "" {
+		w.line(name, style{bold: true, width: 2, height: 2})
+	}
+}
+
+// cookTotals is everything to cook for the order, sides included. Its narrow type
+// keeps it from looking like tacos to build.
+func (w *writer) cookTotals(plates []order.Plate) {
+	var proteins, names, sides []string
+	for _, c := range order.TacosByProtein(plates) {
+		proteins = append(proteins, fmt.Sprintf("%d %s", c.Count, order.Upper(c.Protein)))
+	}
+	platesWith := map[string]int{}
+	for _, plate := range plates {
+		for _, side := range plate.Sides {
+			if platesWith[side] == 0 {
+				names = append(names, side)
+			}
+			platesWith[side]++
 		}
-		w.hanging("SIDES: ", strings.Join(sides, " + "), style{bold: true})
+	}
+	for _, name := range names {
+		sides = append(sides, fmt.Sprintf("%d %s", platesWith[name], order.Upper(name)))
 	}
 	w.rule('-', false)
-	for _, taco := range plate.Lines {
-		w.quantityLine(taco.Quantity, order.Upper(taco.Protein))
-		note := strings.ToUpper(order.ToppingNote(taco.Without))
-		if note == "" {
-			w.hanging("        ", defaultToppings, style{font: FontB})
-		} else {
-			// Exceptions print bold and double-height so they stand out on the grill.
-			w.hanging("      ", note, style{bold: true, height: 2})
+	w.packed("COOK  ", proteins, style{bold: true, height: 2})
+	if len(sides) > 0 {
+		w.packed("    + ", sides, style{bold: true, height: 2})
+	}
+}
+
+func (w *writer) plateBody(plate order.Plate) {
+	for i, taco := range plate.Lines {
+		// Rows of "con todo" sit together; anything with a change stands apart.
+		if i > 0 && len(taco.Without)+len(plate.Lines[i-1].Without) > 0 {
+			w.blank()
 		}
+		w.tacoLine(taco)
+	}
+	if len(plate.Sides) > 0 {
 		w.blank()
 	}
+	for _, side := range plate.Sides {
+		w.item(" + ", order.Upper(side), "")
+	}
+}
+
+// tacoLine is how many of what, then a black tag for each topping to leave off.
+func (w *writer) tacoLine(taco order.TacoLine) {
+	quantity := fmt.Sprintf("%2d ", taco.Quantity)
+	protein := order.Upper(taco.Protein)
+	without := order.CanonicalToppings(taco.Without)
+	switch len(without) {
+	case 0:
+		w.item(quantity, protein, allToppings)
+	case len(order.AllToppings):
+		w.item(quantity, protein, "")
+		w.tag("PLAIN")
+		// "Plain" alone could be taken for "regular".
+		w.hanging("      ", strings.ToLower(strings.Join(leaveOff(without), ", ")), style{})
+	default:
+		w.item(quantity, protein, "")
+		for _, topping := range leaveOff(without) {
+			w.tag(topping)
+		}
+	}
+}
+
+func leaveOff(without []order.Topping) []string {
+	out := make([]string, len(without))
+	for i, topping := range without {
+		out[i] = "NO " + string(topping)
+	}
+	return out
 }
 
 // style describes a line; zero values mean font A, normal size, left aligned.
@@ -281,18 +328,61 @@ func (w *writer) hanging(prefix, value string, s style) {
 	}
 }
 
-// quantityLine is an inverse quantity tag followed by a large protein name.
-func (w *writer) quantityLine(quantity int, protein string) {
-	tag := fmt.Sprintf(" %d ", quantity)
-	columns := FontA.Columns() / 2
-	large := style{width: 2, height: 2}
-	for i, row := range Wrap(Sanitize(protein), columns-len(tag)-1) {
-		if i == 0 {
-			w.add(large, Run{Text: tag, Bold: true, Inverse: true}, Run{Text: " " + row, Bold: true})
-		} else {
-			w.add(large, Run{Text: strings.Repeat(" ", len(tag)+1) + row, Bold: true})
+// packed joins items across rows without parting a count from its name.
+func (w *writer) packed(prefix string, items []string, s style) {
+	s = s.filled()
+	const separator = " · "
+	columns := s.font.Columns()/s.width - len(prefix)
+	row := ""
+	flush := func() {
+		w.hanging(prefix, row, s)
+		prefix = strings.Repeat(" ", len(prefix))
+	}
+	for _, item := range items {
+		item = Sanitize(item)
+		switch {
+		case row == "":
+			row = item
+		case utf8.RuneCountInString(row+separator+item) <= columns:
+			row += separator + item
+		default:
+			flush()
+			row = item
 		}
 	}
+	flush()
+}
+
+var large = style{width: 2, height: 2}
+
+// item is a large lead and name, with a lighter note beside it, or below when
+// there is no room.
+func (w *writer) item(lead, name, note string) {
+	columns := FontA.Columns() / large.width
+	indent := strings.Repeat(" ", len(lead))
+	rows := Wrap(Sanitize(name), columns-len(lead))
+	if len(rows) == 0 {
+		rows = []string{"?"} // Never lose the quantity to a name that can't print.
+	}
+	for i, row := range rows {
+		if i > 0 {
+			lead = indent
+		}
+		runs := []Run{{Text: lead + row, Bold: true}}
+		if i == len(rows)-1 && note != "" && utf8.RuneCountInString(lead+row+" "+note) <= columns {
+			runs = append(runs, Run{Text: " " + note})
+			note = ""
+		}
+		w.add(large, runs...)
+	}
+	if note != "" {
+		w.add(large, Run{Text: indent + note})
+	}
+}
+
+// tag is white on black under an item's name: something to leave off.
+func (w *writer) tag(value string) {
+	w.add(large, Run{Text: "   "}, Run{Text: " " + value + " ", Bold: true, Inverse: true})
 }
 
 // inverseBanner is a full-width white-on-black band.
@@ -306,12 +396,13 @@ func (w *writer) inverseBanner(value string, font Font, width, height int) {
 }
 
 // split puts left and right on one row when they fit, else on their own rows.
-func (w *writer) split(left, right string, font Font, bold bool) {
-	gap := font.Columns() - utf8.RuneCountInString(left) - utf8.RuneCountInString(right)
+func (w *writer) split(left, right string, s style) {
+	s = s.filled()
+	gap := s.font.Columns()/s.width - utf8.RuneCountInString(left) - utf8.RuneCountInString(right)
 	if gap >= 1 {
-		w.add(style{font: font}, Run{Text: left + strings.Repeat(" ", gap) + right, Bold: bold})
+		w.add(s, Run{Text: left + strings.Repeat(" ", gap) + right, Bold: s.bold})
 		return
 	}
-	w.line(left, style{font: font, bold: bold})
-	w.line(right, style{font: font, bold: bold})
+	w.line(left, s)
+	w.line(right, s)
 }

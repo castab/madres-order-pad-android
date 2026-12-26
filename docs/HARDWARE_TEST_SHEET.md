@@ -53,7 +53,8 @@ use whatever number is next and write it here: ______
 - [ ] **+ New plate**, add two **Chicken**, set the plate to **Plain**, no sides.
 - [ ] Name `José`, **Customer copy** on. Press **Print order** once.
 - [ ] One job, **two cuts**, pickup slip first with no food details.
-- [ ] Ticket: 5 tacos, 2 plates, 3 Asada, 2 Chicken. Plate one: 2 Asada CON TODO and 1 Asada NO ONION, with grilled onions. Plate two: 2 Chicken PLAIN, NO SIDES.
+- [ ] Ticket: 5 tacos, 2 plates. COOK: 3 Asada, 2 Chicken, and 1 Grilled onions. Plate one: 2 Asada con todo, 1 Asada **NO ONION**, + Grilled onions. Plate two: 2 Chicken **PLAIN**, with the three toppings to leave off spelled out, and no sides.
+- [ ] Only **NO ONION** and **PLAIN** are white on black, and the large letters have smooth edges.
 - [ ] Start a new draft with one **Chorizo**. Rename **Chicken** to **Pollo** in **Edit menu**.
 - [ ] **Customer copy** is still on. Turn it off and reprint the last order: still **two cuts**, as it printed the first time, with the **REPRINT** warning on the ticket, label still **Chicken**, same number, time and ticket ID.
 - [ ] **Customer copy** is still off, and the Chorizo order prints with **one cut**.

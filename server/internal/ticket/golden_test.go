@@ -13,7 +13,8 @@ import (
 	"orderpad/internal/ticket"
 )
 
-// The fixtures record what the Kotlin formatter produced.
+// text.json and domain.json record what the Kotlin formatter produced. tickets.json
+// did too, until the kitchen ticket got its own layout here.
 
 func load(t *testing.T, name string, into any) {
 	t.Helper()
@@ -60,7 +61,7 @@ func check(t *testing.T, got ticket.Job, want paper) {
 	}
 }
 
-func TestMatchesKotlinTickets(t *testing.T) {
+func TestMatchesGoldenTickets(t *testing.T) {
 	var fixtures struct {
 		Orders []struct {
 			Name         string       `json:"name"`

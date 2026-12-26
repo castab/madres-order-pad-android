@@ -90,6 +90,7 @@ go run ./cmd/orderpadd serve -printer sim -listen 127.0.0.1:8443 -data data
 - No prices, accounts or web pages.
 - Customer names and request bodies are never logged.
 - The **Customer copy** switch stays as the user left it.
+- In the order on a kitchen ticket, white on black means only that a topping is left off.
 - Only orders sent while the queue is on join the queue.
 
 ## Changes that touch both sides
@@ -104,8 +105,9 @@ go run ./cmd/orderpadd serve -printer sim -listen 127.0.0.1:8443 -data data
 - **Database:** add the next numbered file in `server/internal/store/migrations`.
   Never edit one that has run anywhere, or the station refuses to start. Each
   upgrade runs in one transaction, so no `VACUUM` or `PRAGMA foreign_keys`.
-- **Paper output:** `server/testdata/golden` is frozen output from the old Kotlin
-  formatter, and nothing regenerates it. Edit it only for an intended change.
+- **Paper output:** `server/testdata/golden` is frozen output, and nothing regenerates
+  it. Edit it only for an intended change. The kitchen ticket's layout is the station's
+  own; the rest is from the old Kotlin formatter.
 
 ## Conventions
 

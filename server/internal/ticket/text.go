@@ -1,6 +1,6 @@
-// Package ticket lays out what goes on paper and encodes it for the printer. It
-// is a port of the Android app's formatter and is held to it byte for byte by
-// the fixtures in testdata/golden.
+// Package ticket lays out what goes on paper and encodes it for the printer. It is
+// held to the fixtures in testdata/golden byte for byte. It began as a port of the
+// Android app's formatter; the kitchen ticket has since been laid out anew.
 package ticket
 
 import (

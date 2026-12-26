@@ -234,6 +234,23 @@ The station's clock cannot be trusted: at an event with no internet nothing sets
 times and Today (which starts at 4:00 AM) come from the **tablet's** clock and time zone,
 sent with each request.
 
+## The kitchen ticket
+
+It is laid out to be hard to misread at a glance:
+
+- White on black in the order means a topping is left off, one tag each. A ticket with
+  none is all con todo. The only other use is the **REPRINT** warning above the order.
+- **PLAIN** is spelled out below its tag, since it could be taken for "regular".
+- Sides are as large as tacos and start with a plus. A plate without any says nothing,
+  so **NO** always means a topping.
+- **COOK** totals each protein, and how many plates get each side. Its narrow type
+  keeps it from looking like tacos to build. It is left out when it would only repeat
+  the order: one plate, with each protein on one row.
+- The last lines repeat the number and count, so a ticket cut short is noticed.
+
+The app only draws the lines it is sent, so a layout change needs no app update as long
+as it keeps to the existing fonts, sizes and alignments.
+
 ## Text on paper
 
 Code page WPC1252, so José, Muñoz and Peña print directly. A character the code

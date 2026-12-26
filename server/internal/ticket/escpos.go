@@ -13,8 +13,9 @@ const (
 )
 
 var (
-	// Initialize is ESC @, then WPC1252 (table 16) for English and Spanish accents.
-	initialize = []byte{esc, 0x40, esc, 0x74, 0x10}
+	// Initialize is ESC @, then WPC1252 (table 16) for English and Spanish accents,
+	// then GS b 1, which smooths the edges of enlarged characters.
+	initialize = []byte{esc, 0x40, esc, 0x74, 0x10, gs, 0x62, 0x01}
 
 	// DisableAutoStatus is GS a 0: no unsolicited status, so replies always
 	// answer our own question.
