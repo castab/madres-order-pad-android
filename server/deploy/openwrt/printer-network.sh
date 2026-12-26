@@ -62,10 +62,13 @@ apply() {
 		[ -e "$BACKUP/$file" ] || cp "/etc/config/$file" "$BACKUP/$file"
 	done
 
+	was_empty="$(uci -q get "network.$bridge.bridge_empty" || true)"
 	uci del_list "network.$bridge.ports=$PORT"
 	# The LAN must come up for the Wi-Fi with no wired port left in it.
 	uci set "network.$bridge.bridge_empty=1"
 	uci set network.printer=interface
+	# What undo puts back. OpenWrt ignores the option.
+	uci set "network.printer.lan_bridge_empty=${was_empty:-unset}"
 	uci set network.printer.proto=static
 	uci set "network.printer.device=$PORT"
 	uci set "network.printer.ipaddr=$ADDRESS"
@@ -106,6 +109,11 @@ apply() {
 
 undo() {
 	applied || fail "The printer network is not set up."
+	was_empty="$(uci -q get network.printer.lan_bridge_empty || true)"
+	case "$was_empty" in
+	unset) uci -q delete "network.$bridge.bridge_empty" || true ;;
+	?*) uci set "network.$bridge.bridge_empty=$was_empty" ;;
+	esac
 	for section in network.printer dhcp.printer firewall.printer firewall.printer_dhcp firewall.printer_fence; do
 		uci -q delete "$section" || true
 	done
