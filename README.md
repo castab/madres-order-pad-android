@@ -20,6 +20,21 @@ flowchart LR
 No prices, no accounts, no browser pages. The behavioral reference is
 [castab/madres-order-pad at 517679c](https://github.com/castab/madres-order-pad/tree/517679c3996a044cceef1b340bfa479507aac972).
 
+**Taking an order.** Each tap adds a taco, and toppings can differ from taco to taco.
+
+![The order screen with three asada tacos, one of them without onion](docs/screenshots/02-split-one-taco.png)
+
+**The kitchen ticket,** as previewed on the tablet: a block for each plate, with
+changes called out.
+
+![Preview of a ticket for two plates, showing no onion and plain tacos](docs/screenshots/08-ticket-preview.png)
+
+**The order queue,** for whoever is cooking or handing out.
+
+![The order queue with four open orders, their waiting times and the last orders done](docs/screenshots/13-order-queue.png)
+
+These are from a tablet emulator with a simulated printer.
+
 > **The router has not run this yet.** The station has printed on a real TM-T88V
 > from a Windows computer, and the app runs on the real tablet against a station
 > there. See
@@ -28,7 +43,7 @@ No prices, no accounts, no browser pages. The behavioral reference is
 
 - [Operator checklist](docs/OPERATOR_CHECKLIST.md)
 - [Architecture](docs/ARCHITECTURE.md)
-- [Screenshots from the tablet emulator](docs/screenshots)
+- [More screenshots](docs/screenshots)
 
 | Folder | Holds |
 | --- | --- |
