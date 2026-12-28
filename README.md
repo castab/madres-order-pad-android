@@ -261,12 +261,16 @@ For a **different** station, sign out, then sign in to it with one of its codes.
 From the `android` folder:
 
 ```powershell
-.\gradlew.bat clean assembleDebug assembleRelease
+.\gradlew.bat clean :app:assembleDebug
 ```
 
 ```powershell
-.\gradlew.bat testDebugUnitTest lintDebug
+.\gradlew.bat :app:testDebugUnitTest :app:lintDebug
 ```
+
+None of this needs a signing key. `:app:lintRelease` checks the release variant without one too;
+only packaging a release [needs the key](#sign-a-release).
+
 
 ```powershell
 .\gradlew.bat connectedDebugAndroidTest
@@ -283,6 +287,13 @@ values in place of the X's, then:
 .\gradlew.bat connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.madrestacoshop.orderpad.LiveStationTest" "-Pandroid.testInstrumentationRunnerArguments.stationAddress=10.0.2.2:8443" "-Pandroid.testInstrumentationRunnerArguments.stationCheck=XXXX-XXXX" "-Pandroid.testInstrumentationRunnerArguments.stationCode=XXXXX-XXXXX"
 ```
 
+After changing how releases are signed, run this. It builds temporary copies with throwaway
+keys, takes a few minutes and needs no real key:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\check-release-signing.ps1
+```
+
 From the `server` folder:
 
 ```powershell
@@ -297,13 +308,126 @@ go vet ./...
 of the station. The text rules and slips are as the earlier Kotlin formatter produced
 them; the kitchen tickets are the station's own layout.
 
-## Install and update the tablet
+## Sign a release
 
-The app is installed and updated by USB cable. On the tablet, enable Developer options and
-**USB debugging**, connect it, and from the `android` folder:
+A release is built as an APK, to install by USB, or as an Android App Bundle (AAB), to upload
+to Google Play. Both are signed with your **upload key**. Without it their tasks fail, rather
+than make an unsigned or debug-signed release. Commands here run from the `android` folder; in
+a Unix shell, use `./gradlew` with the same tasks.
+
+| Key | Signs |
+| --- | --- |
+| **Debug key**, made by the Android tools on each computer | Debug builds only |
+| **Upload key**, which you make once and keep | The release APK and AAB built here. It shows Google Play that an upload is yours |
+| **App signing key**, which Google makes and keeps | The APKs that Google Play delivers. The first Play release is planned with Google's generated key |
+
+Keep the older keys, this computer's `%USERPROFILE%\.android\debug.keystore` included: they
+identify apps already installed by USB, and may be needed to move those over.
+
+### Make the upload key, once
+
+`keytool` asks for a password. This refuses to replace a key that is already there:
 
 ```powershell
-.\gradlew.bat assembleRelease
+$keystoreDirectory = Join-Path $env:USERPROFILE '.android\keystores'
+New-Item -ItemType Directory -Path $keystoreDirectory -Force | Out-Null
+$keystore = Join-Path $keystoreDirectory 'madres-order-pad-upload.p12'
+if (Test-Path -LiteralPath $keystore) { throw 'Keystore already exists. Inspect it before proceeding.' }
+
+& "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -v `
+    -keystore $keystore -storetype PKCS12 `
+    -alias madres-order-pad-upload -keyalg RSA -keysize 4096 `
+    -sigalg SHA256withRSA -validity 10000 `
+    -dname "CN=Supernet Tech, OU=Software Development, O=Supernet Tech, ST=California, C=US"
+```
+
+Keep the keystore and an encrypted backup of it outside the repository, and the password and
+alias in a password manager.
+
+### Name the key
+
+```powershell
+if (-not (Test-Path -LiteralPath .\keystore.properties)) {
+    Copy-Item .\keystore.properties.example .\keystore.properties
+}
+git check-ignore -v -- keystore.properties
+notepad.exe .\keystore.properties
+```
+
+`git check-ignore` must print a rule: the file holds the passwords **as plain text** and must
+never be committed. Fill in all four:
+
+```properties
+ORDERPAD_KEYSTORE=C:/Users/<username>/.android/keystores/madres-order-pad-upload.p12
+ORDERPAD_KEYSTORE_PASSWORD=<keystore-password>
+ORDERPAD_KEY_ALIAS=madres-order-pad-upload
+ORDERPAD_KEY_PASSWORD=<key-password>
+```
+
+- With the command above, the two passwords are the same.
+- Use forward slashes in the path. A relative path starts at the `android` folder.
+- It is a Java properties file, in UTF-8: write a `\` in a password as `\\`, and a space at its
+  start as `\ `. Spaces at the end count. Don't add quotes.
+
+**Or use the environment,** as a build server would: define all four names as environment
+variables. If even one is defined, blank or not, the file is ignored and all four must come
+from there. To go back to the file, clear them:
+
+```powershell
+Remove-Item Env:ORDERPAD_KEYSTORE, Env:ORDERPAD_KEYSTORE_PASSWORD, Env:ORDERPAD_KEY_ALIAS, Env:ORDERPAD_KEY_PASSWORD -ErrorAction SilentlyContinue
+```
+
+**If you used `%USERPROFILE%\.gradle\gradle.properties` before,** the build no longer reads the
+key from there, nor from `-P` or `local.properties`. Copy the four values to
+`keystore.properties`, check a release as below, then delete the old lines yourself.
+
+### Build and check it
+
+```powershell
+.\gradlew.bat :app:signingReport
+```
+
+```powershell
+.\gradlew.bat :app:assembleRelease
+```
+
+```powershell
+.\gradlew.bat :app:bundleRelease
+```
+
+| File, in `android` | For |
+| --- | --- |
+| `app/build/outputs/apk/release/app-release.apk` | [Installing by USB](#install-and-update-the-tablet) |
+| `app/build/outputs/bundle/release/app-release.aab` | Uploading by hand to Google Play Internal Testing |
+
+A failed build leaves any earlier file in place, so check that the build succeeded. That alone
+doesn't show whose key signed it, so check that too:
+
+```powershell
+$keystore = Join-Path $env:USERPROFILE '.android\keystores\madres-order-pad-upload.p12'
+$aab = '.\app\build\outputs\bundle\release\app-release.aab'
+$apk = '.\app\build\outputs\apk\release\app-release.apk'
+
+& "$env:JAVA_HOME\bin\keytool.exe" -list -v -keystore $keystore -alias madres-order-pad-upload
+& "$env:JAVA_HOME\bin\jarsigner.exe" -verify $aab
+& "$env:JAVA_HOME\bin\keytool.exe" -printcert -jarfile $aab
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0\apksigner.bat" verify --print-certs $apk
+```
+
+- `jarsigner` must say `jar verified`, not `jar is unsigned`. Warnings that the certificate is
+  self-signed or has no timestamp are normal for an upload key. `apksigner` must report no error.
+- The certificate's **SHA-256** must be the same in the keystore, the `release` part of
+  `signingReport`, the AAB and the APK. `apksigner` writes it in lower case without colons.
+- An app installed from Google Play shows Google's certificate instead.
+
+## Install and update the tablet
+
+The app is installed and updated by USB cable. [Name the signing key](#sign-a-release). On the
+tablet, enable Developer options and **USB debugging**, connect it, and from the `android`
+folder:
+
+```powershell
+.\gradlew.bat :app:assembleRelease
 ```
 
 ```powershell
@@ -313,28 +437,12 @@ The app is installed and updated by USB cable. On the tablet, enable Developer o
 An update keeps the sign-in and any order in progress. The build number is the number of Git
 commits, and Android refuses a lower one than it has.
 
-**Keep the signing key.** Android only accepts an update signed with the same key as the app
-already installed. Unless you name a key of your own, that is this computer's debug key: back
-up `%USERPROFILE%\.android\debug.keystore`. With another key the app has to be uninstalled
-first, which erases the tablet's sign-in and any order in progress; orders already sent stay
-on the station.
-
-To use your own key, make one:
-
-```powershell
-& "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -v -keystore "$env:USERPROFILE\orderpad-release.keystore" -alias orderpad -keyalg RSA -keysize 4096 -validity 10000
-```
-
-Then name it in `%USERPROFILE%\.gradle\gradle.properties`, which is outside the
-repository. Use forward slashes. With `keytool`'s default format the two passwords
-are the same.
-
-```properties
-ORDERPAD_KEYSTORE=C:/Users/YOU/orderpad-release.keystore
-ORDERPAD_KEYSTORE_PASSWORD=your password
-ORDERPAD_KEY_ALIAS=orderpad
-ORDERPAD_KEY_PASSWORD=your password
-```
+**Changing keys means reinstalling once.** Android only accepts an update signed with the same
+key as the app already installed. Release builds used to get the computer's debug key unless
+another was named, so a tablet set up that way refuses the first one signed with the upload key.
+The app then has to be uninstalled first, which erases the tablet's sign-in and any order in
+progress; orders already sent stay on the station. Moving between a USB install and one from
+Google Play is the same, since Google signs with its own key.
 
 ## When something goes wrong
 
@@ -369,6 +477,7 @@ Ethernet (2026-12-24):
 | Real printer with its cover open, then with the roll out (DIP switch 2-1 ON) | The station says which, and refuses an order and a test slip; no order number used. A test slip after reloading was confirmed by the printer and looked right on paper |
 | The release APK on the real SM-P610 (Android 13), against the ARM64 station build in a container on the computer | Installed, signed in over Wi-Fi, and looks much as it does on the emulator |
 | Lint | 0 errors |
+| Release signing with throwaway keys, by [the script](android/tools/check-release-signing.ps1) (2026-12-27) | The APK and AAB carry the key given, from the file or the environment. Packaging fails with settings missing or wrong, and with a debug key |
 | The station's container on Docker Desktop, simulated printer (2026-12-26) | Won't start without a printer named; reports healthy; stops cleanly; restarts as the same station. Finds the printer by hostname |
 | Moving the station by hand, as [described](#back-up-and-move), with the emulator app (2026-12-26) | Backup restored into a second container. A wrong address was refused and the old one kept. **Change address** to the new one, by hostname, kept the sign-in and the order in progress, which then printed (simulated) |
 | Router package in an ARM64 Alpine container, with stand-ins for `uci` and `procd` | Install, reinstall, pairing, an order to the simulated printer, backup, and the printer-network script's apply and undo |
