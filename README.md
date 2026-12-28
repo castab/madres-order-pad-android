@@ -288,10 +288,10 @@ values in place of the X's, then:
 ```
 
 After changing how releases are signed, run this. It builds temporary copies with throwaway
-keys, takes a few minutes and needs no real key:
+keys, takes about two minutes and needs no real key. It is a Java program, for any system:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\check-release-signing.ps1
+java tools/CheckReleaseSigning.java
 ```
 
 From the `server` folder:
@@ -312,8 +312,8 @@ them; the kitchen tickets are the station's own layout.
 
 A release is built as an APK, to install by USB, or as an Android App Bundle (AAB), to upload
 to Google Play. Both are signed with your **upload key**. Without it their tasks fail, rather
-than make an unsigned or debug-signed release. Commands here run from the `android` folder; in
-a Unix shell, use `./gradlew` with the same tasks.
+than make an unsigned or debug-signed release. Commands here run from the `android` folder, in
+PowerShell; for macOS and Linux, see [the end of this section](#on-macos-and-linux).
 
 | Key | Signs |
 | --- | --- |
@@ -420,6 +420,53 @@ $apk = '.\app\build\outputs\apk\release\app-release.apk'
   `signingReport`, the AAB and the APK. `apksigner` writes it in lower case without colons.
 - An app installed from Google Play shows Google's certificate instead.
 
+### On macOS and Linux
+
+The steps and settings are the same, but haven't been tried there. `ANDROID_HOME` is the
+Android SDK's folder. To make the key:
+
+```sh
+keystore="$HOME/.android/keystores/madres-order-pad-upload.p12"
+mkdir -p "$(dirname "$keystore")"
+if [ -e "$keystore" ]; then
+    echo 'Keystore already exists. Inspect it before proceeding.'
+else
+    keytool -genkeypair -v -keystore "$keystore" -storetype PKCS12 \
+        -alias madres-order-pad-upload -keyalg RSA -keysize 4096 \
+        -sigalg SHA256withRSA -validity 10000 \
+        -dname "CN=Supernet Tech, OU=Software Development, O=Supernet Tech, ST=California, C=US"
+fi
+```
+
+To name it, giving its full path in the file (`~` and `$HOME` don't work there):
+
+```sh
+[ -e keystore.properties ] || cp keystore.properties.example keystore.properties
+chmod 600 keystore.properties
+git check-ignore -v -- keystore.properties
+```
+
+To go back from the environment to the file:
+
+```sh
+unset ORDERPAD_KEYSTORE ORDERPAD_KEYSTORE_PASSWORD ORDERPAD_KEY_ALIAS ORDERPAD_KEY_PASSWORD
+```
+
+To build, then check whose key signed it:
+
+```sh
+./gradlew :app:signingReport :app:assembleRelease :app:bundleRelease
+```
+
+```sh
+keystore="$HOME/.android/keystores/madres-order-pad-upload.p12"
+aab=app/build/outputs/bundle/release/app-release.aab
+keytool -list -v -keystore "$keystore" -alias madres-order-pad-upload
+jarsigner -verify "$aab"
+keytool -printcert -jarfile "$aab"
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+```
+
 ## Install and update the tablet
 
 The app is installed and updated by USB cable. [Name the signing key](#sign-a-release). On the
@@ -477,7 +524,7 @@ Ethernet (2026-12-24):
 | Real printer with its cover open, then with the roll out (DIP switch 2-1 ON) | The station says which, and refuses an order and a test slip; no order number used. A test slip after reloading was confirmed by the printer and looked right on paper |
 | The release APK on the real SM-P610 (Android 13), against the ARM64 station build in a container on the computer | Installed, signed in over Wi-Fi, and looks much as it does on the emulator |
 | Lint | 0 errors |
-| Release signing with throwaway keys, by [the script](android/tools/check-release-signing.ps1) (2026-12-27) | The APK and AAB carry the key given, from the file or the environment. Packaging fails with settings missing or wrong, and with a debug key |
+| Release signing with throwaway keys, by [CheckReleaseSigning.java](android/tools/CheckReleaseSigning.java) on Windows (2026-12-28) | The APK and AAB carry the key given, from the file or the environment. Packaging fails with settings missing or wrong, and with a debug key |
 | The station's container on Docker Desktop, simulated printer (2026-12-26) | Won't start without a printer named; reports healthy; stops cleanly; restarts as the same station. Finds the printer by hostname |
 | Moving the station by hand, as [described](#back-up-and-move), with the emulator app (2026-12-26) | Backup restored into a second container. A wrong address was refused and the old one kept. **Change address** to the new one, by hostname, kept the sign-in and the order in progress, which then printed (simulated) |
 | Router package in an ARM64 Alpine container, with stand-ins for `uci` and `procd` | Install, reinstall, pairing, an order to the simulated printer, backup, and the printer-network script's apply and undo |

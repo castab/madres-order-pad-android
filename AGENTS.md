@@ -70,7 +70,7 @@ go run ./cmd/orderpadd serve -printer sim -listen 127.0.0.1:8443 -data data
 - Change the router or the real station, or delete station data, only when asked.
 - Release APKs and bundles need the owner's upload key, named in `android/keystore.properties`
   or the environment (see the README), and fail without it. Never read or write that file, or
-  use the real key: `android/tools/check-release-signing.ps1` tests signing with throwaway keys.
+  use the real key: `android/tools/CheckReleaseSigning.java` tests signing with throwaway keys.
   A build signed with another key can't update the installed app without uninstalling it.
 - The app's version code is the Git commit count, and tablets don't take a lower one.
   `-PorderpadVersionCode=N` overrides it for testing. If a device holds a newer build,

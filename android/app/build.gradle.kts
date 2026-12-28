@@ -168,7 +168,7 @@ val checkReleaseSigning = tasks.register<CheckReleaseSigning>("checkReleaseSigni
 }
 
 // Without a key the Android plugin would package an unsigned release. Everything that makes
-// a release APK or bundle goes through these tasks; tools/check-release-signing.ps1 tries it.
+// a release APK or bundle goes through these tasks; tools/CheckReleaseSigning.java tries it.
 val releasePackaging = setOf("validateSigningRelease", "packageRelease", "packageReleaseBundle", "signReleaseBundle")
 tasks.configureEach {
     if (name in releasePackaging) dependsOn(checkReleaseSigning)
