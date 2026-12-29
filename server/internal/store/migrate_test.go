@@ -36,7 +36,7 @@ func files(t *testing.T) fstest.MapFS {
 
 func raw(t *testing.T, path string) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", filepath.ToSlash(path)+"?_pragma=foreign_keys(1)")
+	db, err := sql.Open(Driver, filepath.ToSlash(path)+settings)
 	if err != nil {
 		t.Fatal(err)
 	}

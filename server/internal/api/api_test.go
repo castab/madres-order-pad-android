@@ -54,7 +54,7 @@ func newRig(t *testing.T) *rig {
 	logs := &bytes.Buffer{}
 	s := &api.Server{
 		Station: &station.Station{Store: records, Printer: simulated, Codes: codes, Check: identity.Check},
-		Store:   records, Codes: codes, Limiter: &auth.Limiter{}, Simulated: simulated,
+		Store:   records, Codes: codes, Limiter: &auth.Limiter{},
 		Log: slog.New(slog.NewTextHandler(logs, nil)), Version: "test",
 	}
 	server := httptest.NewUnstartedServer(s.Handler())

@@ -112,7 +112,16 @@ func (c *Codes) Redeem(typed string) bool {
 	return ok
 }
 
-// Void forgets one code, for a slip that never printed.
+// Unused reports whether a code can still be redeemed.
+func (c *Codes) Unused(code string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.prune(c.now())
+	_, ok := c.live[sha256.Sum256([]byte(Normalize(code)))]
+	return ok
+}
+
+// Void forgets one code, for a slip that never printed or a code no longer shown.
 func (c *Codes) Void(code string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

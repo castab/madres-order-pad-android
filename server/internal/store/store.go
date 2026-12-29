@@ -12,8 +12,6 @@ import (
 	"fmt"
 	"path/filepath"
 
-	_ "modernc.org/sqlite"
-
 	"orderpad/internal/notify"
 	"orderpad/internal/order"
 )
@@ -40,10 +38,7 @@ func NewID() string {
 // Open opens or creates the database, seeds a new one and brings an older one up
 // to date. When it can't, it changes nothing.
 func Open(path string) (*Store, error) {
-	// FULL synchronous: a committed order number survives a power cut.
-	dsn := filepath.ToSlash(path) +
-		"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(FULL)&_pragma=foreign_keys(1)"
-	db, err := sql.Open("sqlite", dsn)
+	db, err := sql.Open(Driver, filepath.ToSlash(path)+settings)
 	if err != nil {
 		return nil, err
 	}

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"orderpad/internal/auth"
+	"orderpad/internal/service"
 	"orderpad/internal/station"
 	"orderpad/internal/store"
 )
@@ -136,7 +137,7 @@ func (a *adminService) backup(r *http.Request) (any, error) {
 	if err := os.Mkdir(in.Directory, 0o700); err != nil {
 		return nil, err
 	}
-	if err := a.store.Backup(filepath.Join(in.Directory, databaseName)); err != nil {
+	if err := a.store.Backup(filepath.Join(in.Directory, service.DatabaseName)); err != nil {
 		return nil, err
 	}
 	for _, name := range []string{"cert.pem", "key.pem"} {

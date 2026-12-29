@@ -313,7 +313,7 @@ func TestAnUnknownReprintOfAnOlderOrderNamesThatOrder(t *testing.T) {
 
 func TestAResultThatCantBeSavedIsKeptAndNeverResent(t *testing.T) {
 	r := newRig(t)
-	db, err := sql.Open("sqlite", filepath.ToSlash(r.path))
+	db, err := sql.Open(store.Driver, filepath.ToSlash(r.path))
 	if err != nil {
 		t.Fatal(err)
 	}
