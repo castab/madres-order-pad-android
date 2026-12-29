@@ -288,7 +288,7 @@ values in place of the X's, then:
 ```
 
 After changing how releases are signed, run this. It builds temporary copies with throwaway
-keys, takes about two minutes and needs no real key. It is a Java program, for any system:
+keys, takes two to three minutes and needs no real key. It is a Java program, for any system:
 
 ```powershell
 java tools/CheckReleaseSigning.java
@@ -324,25 +324,98 @@ PowerShell; for macOS and Linux, see [the end of this section](#on-macos-and-lin
 Keep the older keys, this computer's `%USERPROFILE%\.android\debug.keystore` included: they
 identify apps already installed by USB, and may be needed to move those over.
 
-### Make the upload key, once
+### Where the keys are kept
 
-`keytool` asks for a password. This refuses to replace a key that is already there:
+The preferred place is one **master keystore** for all of Supernet Tech's apps, with a separate
+upload key for each app under its own alias:
+
+| | |
+| --- | --- |
+| Master keystore | `%USERPROFILE%\.android\keystores\supernet-tech.p12`, in PKCS12 format |
+| This app's alias | `madres-order-pad-upload` |
+| This app's certificate | `CN=Madres Order Pad Upload, OU=Software Development, O=Supernet Tech, ST=California, C=US` |
+| Each key | RSA 4096, SHA256withRSA, valid for 10,000 days |
+
+This is only a convention. The build takes whatever keystore and alias it is
+[given](#name-the-key), so an app can have a keystore of its own instead.
+
+The keys in a PKCS12 keystore share its password, so whoever has the master password can sign
+as every app. Keep the master keystore on this computer and in its backups, and nowhere else;
+[give a build server](#export-one-apps-key) only its own app's key.
+
+`keytool` asks for passwords as it needs them. Don't put them in the commands, which PowerShell
+keeps in its history.
+
+### Create the master keystore and its first key
+
+Do this once. It stops if the keystore is already there; then
+[add a key to it](#add-another-apps-key) instead:
 
 ```powershell
 $keystoreDirectory = Join-Path $env:USERPROFILE '.android\keystores'
 New-Item -ItemType Directory -Path $keystoreDirectory -Force | Out-Null
-$keystore = Join-Path $keystoreDirectory 'madres-order-pad-upload.p12'
-if (Test-Path -LiteralPath $keystore) { throw 'Keystore already exists. Inspect it before proceeding.' }
+$keystore = Join-Path $keystoreDirectory 'supernet-tech.p12'
+if (Test-Path -LiteralPath $keystore) { throw 'The master keystore already exists. Add a key to it instead.' }
 
 & "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -v `
     -keystore $keystore -storetype PKCS12 `
     -alias madres-order-pad-upload -keyalg RSA -keysize 4096 `
     -sigalg SHA256withRSA -validity 10000 `
-    -dname "CN=Supernet Tech, OU=Software Development, O=Supernet Tech, ST=California, C=US"
+    -dname "CN=Madres Order Pad Upload, OU=Software Development, O=Supernet Tech, ST=California, C=US"
 ```
 
-Keep the keystore and an encrypted backup of it outside the repository, and the password and
-alias in a password manager.
+Then [back it up](#back-up-the-master-keystore).
+
+### List and inspect its keys
+
+```powershell
+$keystore = Join-Path $env:USERPROFILE '.android\keystores\supernet-tech.p12'
+& "$env:JAVA_HOME\bin\keytool.exe" -list -keystore $keystore
+```
+
+Each line gives an alias, and must say `PrivateKeyEntry` for a key that signs an app. For one
+key's owner, dates, algorithm and fingerprints:
+
+```powershell
+& "$env:JAVA_HOME\bin\keytool.exe" -list -v -keystore $keystore -alias madres-order-pad-upload
+```
+
+### Add another app's key
+
+[Back up the keystore](#back-up-the-master-keystore), and list its keys as above to see that
+the new alias isn't taken. Capitals don't make an alias different. Then, with the other app's
+alias and name in the first and last lines:
+
+```powershell
+$alias = 'another-app-upload'
+$keystore = Join-Path $env:USERPROFILE '.android\keystores\supernet-tech.p12'
+if (-not (Test-Path -LiteralPath $keystore)) { throw 'There is no master keystore here. Check the path.' }
+
+& "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -v `
+    -keystore $keystore -storetype PKCS12 `
+    -alias $alias -keyalg RSA -keysize 4096 `
+    -sigalg SHA256withRSA -validity 10000 `
+    -dname "CN=Another App Upload, OU=Software Development, O=Supernet Tech, ST=California, C=US"
+```
+
+This leaves the other keys as they were. If the alias is taken, `keytool` says that it already
+exists and changes nothing: choose another alias. Never use `-delete` to free it, since a
+deleted key comes back only from a backup.
+
+### Back up the master keystore
+
+Back it up after creating it and **after every key you add or change**: an older backup lacks
+the newer keys. Keep encrypted copies away from this computer, outside any repository, and the
+password and aliases in a password manager, apart from the copies. With the backup drive's
+folder in the first line, this makes a dated copy and lists the keys in it:
+
+```powershell
+$backupDirectory = 'E:\keystore-backups'
+$keystore = Join-Path $env:USERPROFILE '.android\keystores\supernet-tech.p12'
+$backup = Join-Path $backupDirectory "supernet-tech-$(Get-Date -Format yyyyMMdd-HHmmss).p12"
+Copy-Item -LiteralPath $keystore -Destination $backup -ErrorAction Stop
+& "$env:JAVA_HOME\bin\keytool.exe" -list -keystore $backup
+```
 
 ### Name the key
 
@@ -358,13 +431,14 @@ notepad.exe .\keystore.properties
 never be committed. Fill in all four:
 
 ```properties
-ORDERPAD_KEYSTORE=C:/Users/<username>/.android/keystores/madres-order-pad-upload.p12
+ORDERPAD_KEYSTORE=C:/Users/<username>/.android/keystores/supernet-tech.p12
 ORDERPAD_KEYSTORE_PASSWORD=<keystore-password>
 ORDERPAD_KEY_ALIAS=madres-order-pad-upload
 ORDERPAD_KEY_PASSWORD=<key-password>
 ```
 
-- With the command above, the two passwords are the same.
+- `ORDERPAD_KEY_ALIAS` chooses this app's key from those in the keystore. The build uses no other.
+- With the commands above, the two passwords are the same: the keystore's.
 - Use forward slashes in the path. A relative path starts at the `android` folder.
 - It is a Java properties file, in UTF-8: write a `\` in a password as `\\`, and a space at its
   start as `\ `. Spaces at the end count. Don't add quotes.
@@ -404,7 +478,7 @@ A failed build leaves any earlier file in place, so check that the build succeed
 doesn't show whose key signed it, so check that too:
 
 ```powershell
-$keystore = Join-Path $env:USERPROFILE '.android\keystores\madres-order-pad-upload.p12'
+$keystore = Join-Path $env:USERPROFILE '.android\keystores\supernet-tech.p12'
 $aab = '.\app\build\outputs\bundle\release\app-release.aab'
 $apk = '.\app\build\outputs\apk\release\app-release.apk'
 
@@ -420,25 +494,128 @@ $apk = '.\app\build\outputs\apk\release\app-release.apk'
   `signingReport`, the AAB and the APK. `apksigner` writes it in lower case without colons.
 - An app installed from Google Play shows Google's certificate instead.
 
+### Export one app's key
+
+Two different things can be taken out of the master keystore:
+
+| Export | Holds | Who may have it |
+| --- | --- | --- |
+| **Public certificate**, a `.pem` file | The public key and its owner's name. It can't sign anything | Anyone. Google Play asks for it when an upload key is registered or replaced |
+| **Private key entry**, a `.p12` file | The private key and its certificate. **It signs as this app** | Only what builds this app. Protect it like the master keystore |
+
+The public certificate, with `-exportcert`:
+
+```powershell
+$keystoreDirectory = Join-Path $env:USERPROFILE '.android\keystores'
+$keystore = Join-Path $keystoreDirectory 'supernet-tech.p12'
+$certificate = Join-Path $keystoreDirectory 'madres-order-pad-upload.pem'
+& "$env:JAVA_HOME\bin\keytool.exe" -exportcert -rfc -keystore $keystore -alias madres-order-pad-upload -file $certificate
+```
+
+The private key entry, into a keystore of its own, with `-importkeystore`. `-srcalias` is what
+limits it to one key: **without it, every app's key is copied.** For the destination password,
+give a **new one, used nowhere else**, and not the master password:
+
+```powershell
+$keystoreDirectory = Join-Path $env:USERPROFILE '.android\keystores'
+$keystore = Join-Path $keystoreDirectory 'supernet-tech.p12'
+$exported = Join-Path $keystoreDirectory 'madres-order-pad-upload.p12'
+if (Test-Path -LiteralPath $exported) { throw 'That file already exists. Inspect it before proceeding.' }
+
+& "$env:JAVA_HOME\bin\keytool.exe" -importkeystore `
+    -srckeystore $keystore -srcstoretype PKCS12 -srcalias madres-order-pad-upload `
+    -destkeystore $exported -deststoretype PKCS12
+& "$env:JAVA_HOME\bin\keytool.exe" -list -keystore $exported
+```
+
+The list, opened with the new password, must show this one alias, with the same SHA-256 as in
+the master keystore.
+
+**Building on a server (CI/CD) is planned, not set up.** When it is:
+
+- The master keystore stays on this computer and in its backups. Neither it nor its password
+  ever goes to a build server or a GitHub Actions workflow.
+- Each app's workflow gets only its own exported keystore, as secrets of that app's repository,
+  and names it with the four [environment variables](#name-the-key).
+- Each exported keystore has its own password, so a leak from one app exposes no other app's key.
+
 ### On macOS and Linux
 
 The steps and settings are the same, but haven't been tried there. `ANDROID_HOME` is the
-Android SDK's folder. To make the key:
+Android SDK's folder. The master keystore is `~/.android/keystores/supernet-tech.p12`. To create
+it with its first key, once:
 
 ```sh
-keystore="$HOME/.android/keystores/madres-order-pad-upload.p12"
+keystore="$HOME/.android/keystores/supernet-tech.p12"
 mkdir -p "$(dirname "$keystore")"
 if [ -e "$keystore" ]; then
-    echo 'Keystore already exists. Inspect it before proceeding.'
+    echo 'The master keystore already exists. Add a key to it instead.'
 else
     keytool -genkeypair -v -keystore "$keystore" -storetype PKCS12 \
         -alias madres-order-pad-upload -keyalg RSA -keysize 4096 \
         -sigalg SHA256withRSA -validity 10000 \
-        -dname "CN=Supernet Tech, OU=Software Development, O=Supernet Tech, ST=California, C=US"
+        -dname "CN=Madres Order Pad Upload, OU=Software Development, O=Supernet Tech, ST=California, C=US"
+    chmod 600 "$keystore"
 fi
 ```
 
-To name it, giving its full path in the file (`~` and `$HOME` don't work there):
+To list its keys, then inspect one:
+
+```sh
+keystore="$HOME/.android/keystores/supernet-tech.p12"
+keytool -list -keystore "$keystore"
+keytool -list -v -keystore "$keystore" -alias madres-order-pad-upload
+```
+
+To add another app's key, after a backup and a look at the aliases already there:
+
+```sh
+alias_name=another-app-upload
+keystore="$HOME/.android/keystores/supernet-tech.p12"
+if [ ! -e "$keystore" ]; then
+    echo 'There is no master keystore here. Check the path.'
+else
+    keytool -genkeypair -v -keystore "$keystore" -storetype PKCS12 \
+        -alias "$alias_name" -keyalg RSA -keysize 4096 \
+        -sigalg SHA256withRSA -validity 10000 \
+        -dname "CN=Another App Upload, OU=Software Development, O=Supernet Tech, ST=California, C=US"
+fi
+```
+
+To back it up after every change, with the backup drive's folder in the first line:
+
+```sh
+backup_directory=/path/to/keystore-backups
+keystore="$HOME/.android/keystores/supernet-tech.p12"
+backup="$backup_directory/supernet-tech-$(date +%Y%m%d-%H%M%S).p12"
+cp "$keystore" "$backup" && keytool -list -keystore "$backup"
+```
+
+To export this app's **public certificate**:
+
+```sh
+keystores="$HOME/.android/keystores"
+keytool -exportcert -rfc -keystore "$keystores/supernet-tech.p12" \
+    -alias madres-order-pad-upload -file "$keystores/madres-order-pad-upload.pem"
+```
+
+To export this app's **private key entry** into a keystore of its own, with a new password:
+
+```sh
+keystores="$HOME/.android/keystores"
+exported="$keystores/madres-order-pad-upload.p12"
+if [ -e "$exported" ]; then
+    echo 'That file already exists. Inspect it before proceeding.'
+else
+    keytool -importkeystore \
+        -srckeystore "$keystores/supernet-tech.p12" -srcstoretype PKCS12 -srcalias madres-order-pad-upload \
+        -destkeystore "$exported" -deststoretype PKCS12
+    chmod 600 "$exported"
+    keytool -list -keystore "$exported"
+fi
+```
+
+To name the keystore and alias, giving the full path in the file (`~` and `$HOME` don't work there):
 
 ```sh
 [ -e keystore.properties ] || cp keystore.properties.example keystore.properties
@@ -459,7 +636,7 @@ To build, then check whose key signed it:
 ```
 
 ```sh
-keystore="$HOME/.android/keystores/madres-order-pad-upload.p12"
+keystore="$HOME/.android/keystores/supernet-tech.p12"
 aab=app/build/outputs/bundle/release/app-release.aab
 keytool -list -v -keystore "$keystore" -alias madres-order-pad-upload
 jarsigner -verify "$aab"
@@ -524,7 +701,7 @@ Ethernet (2026-12-24):
 | Real printer with its cover open, then with the roll out (DIP switch 2-1 ON) | The station says which, and refuses an order and a test slip; no order number used. A test slip after reloading was confirmed by the printer and looked right on paper |
 | The release APK on the real SM-P610 (Android 13), against the ARM64 station build in a container on the computer | Installed, signed in over Wi-Fi, and looks much as it does on the emulator |
 | Lint | 0 errors |
-| Release signing with throwaway keys, by [CheckReleaseSigning.java](android/tools/CheckReleaseSigning.java) on Windows (2026-12-28) | The APK and AAB carry the key given, from the file or the environment. Packaging fails with settings missing or wrong, and with a debug key |
+| Release signing with throwaway keys, by [CheckReleaseSigning.java](android/tools/CheckReleaseSigning.java) on Windows (2026-12-28) | The APK and AAB carry the key given, from the file or the environment. With two apps' keys in one keystore, changing only the alias changes the signer of both. Packaging fails with settings missing or wrong, and with a debug key, an AES key or a certificate alone |
 | The station's container on Docker Desktop, simulated printer (2026-12-26) | Won't start without a printer named; reports healthy; stops cleanly; restarts as the same station. Finds the printer by hostname |
 | Moving the station by hand, as [described](#back-up-and-move), with the emulator app (2026-12-26) | Backup restored into a second container. A wrong address was refused and the old one kept. **Change address** to the new one, by hostname, kept the sign-in and the order in progress, which then printed (simulated) |
 | Router package in an ARM64 Alpine container, with stand-ins for `uci` and `procd` | Install, reinstall, pairing, an order to the simulated printer, backup, and the printer-network script's apply and undo |

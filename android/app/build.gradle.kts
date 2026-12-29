@@ -1,5 +1,6 @@
 import java.io.File
 import java.security.KeyStore
+import java.security.PrivateKey
 import java.security.cert.X509Certificate
 import java.util.Properties
 import javax.naming.ldap.LdapName
@@ -103,7 +104,7 @@ android {
     }
 }
 
-/** Fails unless the release key is complete, can be opened, and isn't a debug key. */
+/** Fails unless the settings name a private key that can be opened, has a certificate, and isn't a debug key. */
 @UntrackedTask(because = "It must check the key again on every build, and has no output.")
 abstract class CheckReleaseSigning : DefaultTask() {
     @get:Internal abstract val source: Property<String>
@@ -135,12 +136,22 @@ abstract class CheckReleaseSigning : DefaultTask() {
         val store = runCatching { KeyStore.getInstance(file, keystorePassword.get().toCharArray()) }.getOrNull()
             ?: fail("invalid", "The keystore can't be opened. Check ORDERPAD_KEYSTORE and ORDERPAD_KEYSTORE_PASSWORD.")
         val alias = keyAlias.get()
-        if (!store.isKeyEntry(alias)) fail("invalid", "The keystore has no private key named by ORDERPAD_KEY_ALIAS.")
-        runCatching { store.getKey(alias, keyPassword.get().toCharArray()) }.getOrNull()
+        // isKeyEntry is also true of a secret key, such as an AES one, which can't sign an app.
+        if (!store.entryInstanceOf(alias, KeyStore.PrivateKeyEntry::class.java)) {
+            val problem = when {
+                store.isKeyEntry(alias) -> "ORDERPAD_KEY_ALIAS names a secret key, or a private key that has no certificate."
+                store.isCertificateEntry(alias) -> "ORDERPAD_KEY_ALIAS names a certificate that has no private key."
+                else -> "The keystore has no private key named by ORDERPAD_KEY_ALIAS."
+            }
+            fail("invalid", problem, "Name a private key that has its certificate, such as keytool -genkeypair makes.")
+        }
+        runCatching { store.getKey(alias, keyPassword.get().toCharArray()) as? PrivateKey }.getOrNull()
             ?: fail("invalid", "The private key can't be opened. Check ORDERPAD_KEY_PASSWORD.")
+        val certificate = store.getCertificate(alias) as? X509Certificate
+            ?: fail("invalid", "The certificate of the key named by ORDERPAD_KEY_ALIAS isn't an X.509 certificate.")
         // Every debug key the Android tools make has this name, whatever its file is called.
-        val owner = (store.getCertificate(alias) as? X509Certificate)?.subjectX500Principal?.name.orEmpty()
-        if (LdapName(owner).rdns.any { it.type.equals("CN", true) && it.value.toString().equals("Android Debug", true) }) {
+        val owner = LdapName(certificate.subjectX500Principal.name)
+        if (owner.rdns.any { it.type.equals("CN", true) && it.value.toString().equals("Android Debug", true) }) {
             fail("invalid", "This is an Android debug key, which can't sign a release.")
         }
     }

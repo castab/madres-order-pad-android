@@ -27,6 +27,7 @@ import java.util.jar.JarFile;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import javax.crypto.KeyGenerator;
 
 /**
  * Checks that release builds are signed with the key they are given, and refused without one.
@@ -35,8 +36,8 @@ import java.util.stream.Stream;
  *     java tools/CheckReleaseSigning.java
  *
  * It builds temporary copies of the project with throwaway keys. It never reads
- * keystore.properties or a real key, and touches no device. Its three groups run at once, each
- * in its own copy; name some (file, environment, refusals) to run only those.
+ * keystore.properties or a real key, and touches no device. Its groups run at once, each in its
+ * own copy; name some (file, environment, shared, refusals) to run only those.
  */
 public class CheckReleaseSigning {
     static final String STORE = "ORDERPAD_KEYSTORE";
@@ -47,6 +48,8 @@ public class CheckReleaseSigning {
     static final String[] PACKAGE = {":app:assembleRelease", ":app:bundleRelease"};
     /** What a Windows path with single backslashes looks like: the u starts an escape. */
     static final String MALFORMED = "ORDERPAD_KEYSTORE=C:\\users\\me";
+    /** Gradle names each task it runs. */
+    static final Pattern PACKAGING = Pattern.compile("Task :app:(packageRelease|packageReleaseBundle|signReleaseBundle)\\b");
     static final boolean WINDOWS = System.getProperty("os.name").startsWith("Windows");
     static final Path JDK = Paths.get(System.getProperty("java.home"));
 
@@ -60,7 +63,7 @@ public class CheckReleaseSigning {
             System.err.println("Run this from the android folder.");
             System.exit(2);
         }
-        List<String> known = List.of("file", "environment", "refusals");
+        List<String> known = List.of("file", "environment", "shared", "refusals");
         List<String> groups = args.length == 0 ? known : List.of(args);
         if (!known.containsAll(groups)) {
             System.err.println("The groups are: " + String.join(", ", known));
@@ -154,6 +157,7 @@ public class CheckReleaseSigning {
                 switch (name) {
                     case "file" -> file(a, b);
                     case "environment" -> environment(a, b);
+                    case "shared" -> shared();
                     default -> refusals(a, b);
                 }
             } finally {
@@ -193,6 +197,41 @@ public class CheckReleaseSigning {
             signed("environment B over a malformed file", fingerprint(b), false);
         }
 
+        /** One keystore with a key for each of two apps, where only the alias changes between builds. */
+        void shared() throws Exception {
+            Map<String, String> a = newKey("shared.p12", "app-a-upload", secrets.get(0), "CN=Test App A");
+            String signerA = fingerprint(a);
+            Map<String, String> b = newKey("shared.p12", "app-b-upload", secrets.get(0), "CN=Test App B");
+            String signerB = fingerprint(b);
+            List<String> problems = new ArrayList<>();
+            if (!with(a, ALIAS, b.get(ALIAS)).equals(b)) problems.add("more than the alias differs");
+            if (signerA.equals(signerB)) problems.add("both keys have the same certificate");
+            if (!fingerprint(a).equals(signerA)) problems.add("adding key B changed key A");
+            report("two keys in one keystore", problems);
+            Map<String, String> nobody = with(a, ALIAS, "app-c-upload");
+            String unknown = "no private key named by ORDERPAD_KEY_ALIAS";
+
+            write(a);
+            signed("file with alias A", signerA, false);
+            write(b);
+            signed("file changed to alias B", signerB, false);
+            signed("alias B again", signerB, true);
+            write(a);
+            signed("file changed back to alias A", signerA, false);
+            write(nobody);
+            refused("file changed to an unknown alias", false, PACKAGE, unknown);
+
+            write(a);
+            environment = b;
+            signed("environment with alias B, over file with alias A", signerB, false);
+            environment = a;
+            signed("environment changed to alias A", signerA, false);
+            environment = b;
+            signed("environment changed back to alias B", signerB, false);
+            environment = nobody;
+            refused("environment changed to an unknown alias", false, PACKAGE, unknown);
+        }
+
         void refusals(Map<String, String> a, Map<String, String> b) throws Exception {
             refused("aggregate and unqualified tasks", true,
                 new String[] {"assemble", "bundle", "packageReleaseUniversalApk"}, "Selected source: none");
@@ -222,6 +261,15 @@ public class CheckReleaseSigning {
             wrong("wrong keystore password", with(a, STORE_PASSWORD, secrets.get(1)), "The keystore can't be opened");
             wrong("wrong key password", with(a, KEY_PASSWORD, secrets.get(1)), "The private key can't be opened");
             wrong("unknown alias", with(a, ALIAS, "nobody"), "no private key named by ORDERPAD_KEY_ALIAS");
+            KeyGenerator aes = KeyGenerator.getInstance("AES");
+            aes.init(256);
+            wrong("a symmetric AES key, beside a good key",
+                addEntry(a, "aes.p12", "aes", new KeyStore.SecretKeyEntry(aes.generateKey())),
+                "Task :app:checkReleaseSigning FAILED", "ORDERPAD_KEY_ALIAS names a secret key");
+            Certificate certificate = open(b).getCertificate(b.get(ALIAS));
+            wrong("a certificate without its key, beside a good key",
+                addEntry(a, "certificate.p12", "certificate", new KeyStore.TrustedCertificateEntry(certificate)),
+                "Task :app:checkReleaseSigning FAILED", "ORDERPAD_KEY_ALIAS names a certificate");
             wrong("a debug key under another name",
                 newKey("upload.p12", "upload", secrets.get(0), "CN=Android Debug, O=Android, C=US"),
                 "This is an Android debug key");
@@ -240,7 +288,7 @@ public class CheckReleaseSigning {
             report("signing report with an impossible path", build.failed ? List.of(build.output) : List.of());
         }
 
-        void wrong(String check, Map<String, String> values, String expected) throws Exception {
+        void wrong(String check, Map<String, String> values, String... expected) throws Exception {
             write(values);
             refused(check, true, PACKAGE, expected);
         }
@@ -270,6 +318,7 @@ public class CheckReleaseSigning {
             for (String text : expected) {
                 if (!build.output.contains(text)) problems.add("the output lacks: " + text);
             }
+            if (PACKAGING.matcher(build.output).find()) problems.add("packaging went ahead");
             if (clean && Files.exists(outputs)) {
                 try (Stream<Path> files = Files.walk(outputs)) {
                     files.filter(file -> file.toString().matches(".*\\.(apk|aab)"))
@@ -321,8 +370,8 @@ public class CheckReleaseSigning {
         }
 
         /**
-         * Lint has nothing to do with signing, and is slow. The small heap lets three builds
-         * run at once. A background Gradle keeps the folder it was started from and any pipe
+         * Lint has nothing to do with signing, and is slow. The small heap lets the
+         * groups build at once. A background Gradle keeps the folder it was started from and any pipe
          * it was given, so it starts outside the copy and writes to a file.
          */
         Build gradle(String... tasks) throws Exception {
@@ -375,19 +424,36 @@ public class CheckReleaseSigning {
             Files.writeString(copy.resolve("local.properties"), "sdk.dir=" + slashes(sdk) + "\n");
         }
 
+        /** Makes a key, in a new keystore or beside the keys already in it. */
         Map<String, String> newKey(String file, String alias, String password, String owner) throws Exception {
             Path path = work.resolve(file);
             int code = start(work.resolve("keytool.log"), Map.of("CHECK_PASSWORD", password), jdkTool("keytool"),
                 "-genkeypair", "-keystore", path.toString(), "-storetype", "PKCS12", "-alias", alias,
                 "-keyalg", "RSA", "-keysize", "2048", "-validity", "30", "-dname", owner,
                 "-storepass:env", "CHECK_PASSWORD");
-            if (code != 0) throw new IOException("keytool couldn't make " + file);
+            if (code != 0) throw new IOException("keytool couldn't make " + alias + " in " + file);
             return new TreeMap<>(Map.of(STORE, slashes(path), STORE_PASSWORD, password, ALIAS, alias, KEY_PASSWORD, password));
         }
 
+        /** Settings that name another entry, in a copy of the key's keystore that has both. */
+        Map<String, String> addEntry(Map<String, String> key, String file, String alias, KeyStore.Entry entry) throws Exception {
+            KeyStore store = open(key);
+            char[] password = key.get(STORE_PASSWORD).toCharArray();
+            boolean secret = !(entry instanceof KeyStore.TrustedCertificateEntry);
+            store.setEntry(alias, entry, secret ? new KeyStore.PasswordProtection(password) : null);
+            Path path = work.resolve(file);
+            try (OutputStream out = Files.newOutputStream(path)) {
+                store.store(out, password);
+            }
+            return with(with(key, STORE, slashes(path)), ALIAS, alias);
+        }
+
+        KeyStore open(Map<String, String> key) throws Exception {
+            return KeyStore.getInstance(Paths.get(key.get(STORE)).toFile(), key.get(STORE_PASSWORD).toCharArray());
+        }
+
         String fingerprint(Map<String, String> key) throws Exception {
-            KeyStore store = KeyStore.getInstance(Paths.get(key.get(STORE)).toFile(), key.get(STORE_PASSWORD).toCharArray());
-            return fingerprint(store.getCertificate(key.get(ALIAS)));
+            return fingerprint(open(key).getCertificate(key.get(ALIAS)));
         }
 
         String fingerprint(Certificate certificate) throws Exception {
