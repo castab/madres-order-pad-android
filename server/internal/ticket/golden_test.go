@@ -168,8 +168,8 @@ func TestMatchesKotlinPrinterStatus(t *testing.T) {
 	}
 }
 
-func TestCodeSlipShowsCodeAndCheck(t *testing.T) {
-	job := ticket.CodeSlip("ABCDE-FGHJK", "MNPQ-RSTU")
+func TestCodeSlipShowsTheCodeOnOneLine(t *testing.T) {
+	job := ticket.CodeSlip("MNPQ-RSTU-ABCDE-FGHJK")
 	var text []string
 	for _, e := range job.Elements {
 		if e.IsLine() {
@@ -180,7 +180,7 @@ func TestCodeSlipShowsCodeAndCheck(t *testing.T) {
 		}
 	}
 	joined := strings.Join(text, "\n")
-	for _, want := range []string{"ABCDE-FGHJK", "MNPQ-RSTU"} {
+	for _, want := range []string{"MNPQ-RSTU-ABCDE-FGHJK", "5 minutes"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("slip is missing %s:\n%s", want, joined)
 		}

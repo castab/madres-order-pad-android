@@ -142,11 +142,10 @@ func (h *Host) NewCode(seconds int) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.cancelCode()
-	codes, err := h.service.Codes.Mint(1)
+	code, err := h.service.Codes.Mint()
 	if err != nil {
 		return "", err
 	}
-	code := codes[0]
 	h.code = code
 	h.expiry = time.AfterFunc(time.Duration(seconds)*time.Second, func() { h.service.Codes.Void(code) })
 	return code, nil

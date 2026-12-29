@@ -12,11 +12,13 @@ import (
 func TestCodesWorkOnceAndExpire(t *testing.T) {
 	now := time.Now()
 	codes := &Codes{Now: func() time.Time { return now }}
-	minted, err := codes.Mint(3)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, code := range minted {
+	var minted []string
+	for range 3 {
+		code, err := codes.Mint()
+		if err != nil {
+			t.Fatal(err)
+		}
+		minted = append(minted, code)
 		if len(code) != 10 || strings.Trim(code, Alphabet) != "" {
 			t.Fatalf("odd code %q", code)
 		}
@@ -40,20 +42,18 @@ func TestCodesWorkOnceAndExpire(t *testing.T) {
 
 func TestCodeLimits(t *testing.T) {
 	codes := &Codes{}
-	for _, count := range []int{0, MintLimit + 1} {
-		if _, err := codes.Mint(count); err == nil {
-			t.Errorf("minted %d", count)
+	for range OutstandingLimit {
+		if _, err := codes.Mint(); err != nil {
+			t.Fatal(err)
 		}
 	}
-	codes.Mint(5)
-	codes.Mint(5)
-	if _, err := codes.Mint(1); err == nil {
+	if _, err := codes.Mint(); err == nil {
 		t.Error("minted past the outstanding limit")
 	}
 	if n := codes.VoidAll(); n != OutstandingLimit {
 		t.Errorf("voided %d", n)
 	}
-	if _, err := codes.Mint(1); err != nil {
+	if _, err := codes.Mint(); err != nil {
 		t.Error(err)
 	}
 }
@@ -137,3 +137,10 @@ func TestStationCheckKnownValue(t *testing.T) {
 
 // Independently computed with Python hashlib.
 const knownCheck = "A59UGYZA"
+
+// The app's NearbyTest has the same vector.
+func TestStationIDIsTheStartOfTheRememberedKey(t *testing.T) {
+	if got := stationID([]byte("orderpad test key")); got != "69d2g1Qg6/+b/+6F" {
+		t.Errorf("got %s", got)
+	}
+}

@@ -24,7 +24,7 @@ print protocol. Behavior was modeled on the web app
 | `server/cmd/orderpadd` | The service and its `access` and `backup` commands |
 | `server/mobile` | The station as a library for the app, built by Gradle's `buildStationLibrary` |
 | `server/internal` | Station packages, listed in the architecture note |
-| `server/Dockerfile`, `compose.yaml` | The station's container; settings in `.env` (see `.env.example`) |
+| `server/Dockerfile`, `compose.yaml`, `compose.host.yaml` | The station's container; settings in `.env` (see `.env.example`) |
 | `server/deploy` | Only for the GL-MT3000: its build, OpenWrt scripts, and a virtual router to try them on (`vm`) |
 
 ## Check your work
@@ -110,6 +110,8 @@ go run ./cmd/orderpadd serve -printer sim -listen 127.0.0.1:8443 -data data
   ignored, but a new enum value fails to decode.
 - **Station check:** the constants in `station/Pinning.kt` and
   `server/internal/auth/cert.go` must match. Both have a test with the same vector.
+- **Finding a station:** `host/Nearby.kt` and `server/internal/announce` use the same service
+  types, attributes and ID.
 - **SQLite** is `modernc.org/sqlite`, but `mattn/go-sqlite3` in the app, where Android ends the
   process for system calls the first one makes. Test the store with both: `go test -tags cgosqlite
   ./internal/store` needs a C compiler, such as in the `golang` container.

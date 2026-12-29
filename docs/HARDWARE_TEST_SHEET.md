@@ -29,8 +29,10 @@ computer.
 
 ## Sign-in
 
-- [ ] `orderpad access mint` prints a slip with a code and station check.
-- [ ] A wrong station check is refused and the code still works afterwards.
+- [ ] `orderpad access mint` prints a slip with one code of 18 characters.
+- [ ] The tablet finds the station by name while that code is unused, and not after `orderpad access cancel`.
+- [ ] A code with its first characters wrong is refused, and the right one still works afterwards.
+- [ ] A tablet that is signed in already says who joined.
 - [ ] The tablet signs in, and stays signed in after a reboot of both.
 - [ ] `orderpad access revoke` sends the tablet back to sign-in with its order intact.
 - [ ] **Change address** to the station's hostname, then back to its IP address: still signed in, order kept.

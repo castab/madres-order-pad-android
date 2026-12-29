@@ -164,7 +164,7 @@ the development computer.
 ```
 
 **4. Sign in**: **Order tools > Join another station > Enter an address instead**, with address
-`10.0.2.2:8443` (how the emulator reaches this computer), and the station check and code from
+`10.0.2.2:8443` (how the emulator reaches this computer), and the code from
 step 2.
 
 To try only the app, skip steps 1, 2 and 4 and choose the simulated printer.
@@ -218,6 +218,23 @@ orders, tablets and settings are kept, and an older app keeps working with a new
 docker compose exec station orderpadd access mint -no-print
 ```
 
+**4. Let tablets find it by name** (optional). Without this, tablets sign in by typing the
+address. A station with a name announces itself on its network, but Docker's usual network
+keeps that inside. On Linux, set `ORDERPAD_NAME` in `.env`, then put the container straight
+on the computer's network ("host mode") by naming both files each time:
+
+```powershell
+docker compose -f compose.yaml -f compose.host.yaml up -d --build
+```
+
+The port is then `ORDERPAD_LISTEN`, not `ORDERPAD_PUBLISH`. The same goes for any system that can
+give a container or a virtual machine its own place on the network (Proxmox, Kubernetes), and
+nothing is needed but the name where the station runs without a container. **Docker Desktop
+is different:** even with host networking turned on in its settings, tablets reach the station by
+its address but don't find it by name, because the container has no direct access to the
+computer's network. There, type the address, or run the station
+[without a container](#backend-settings). Tablets have to be on the same network, and some Wi-Fi networks block this.
+
 ### Backend settings
 
 These belong to the station. The app knows none of them, only the station's address.
@@ -226,11 +243,13 @@ These belong to the station. The app knows none of them, only the station's addr
 | --- | --- |
 | `ORDERPAD_PRINTER` | The receipt printer: an IP address or a hostname, with `:PORT` if it isn't 9100; or `sim`. Required |
 | `ORDERPAD_PUBLISH` | Where tablets connect: a port, or `ADDRESS:PORT` to serve one network only. Usually `8443` |
+| `ORDERPAD_NAME` | The name tablets find it by. Without one it isn't announced. Only with `compose.host.yaml` |
+| `ORDERPAD_LISTEN` | Where it listens with `compose.host.yaml`: `:PORT` or `ADDRESS:PORT`. Usually `:8443` |
 | `ORDERPAD_VERSION` | The version it reports, read when building. Optional, such as the output of `git describe --always` |
 
 On the router the same settings are in [a file there](docs/ROUTER.md#settings). Run by hand,
-the program takes `-printer`, `-listen` and `-data`, or
-`ORDERPAD_PRINTER`, `ORDERPAD_LISTEN` and `ORDERPAD_DATA`.
+the program takes `-printer`, `-listen`, `-name` and `-data`, or
+`ORDERPAD_PRINTER`, `ORDERPAD_LISTEN`, `ORDERPAD_NAME` and `ORDERPAD_DATA`.
 
 **The database has no address to set.** It is an SQLite file that only the station opens,
 kept with the station's key in the Docker volume `orderpad_data`. `docker compose down -v`
@@ -284,19 +303,27 @@ The station can also run on the router itself, without Docker: see
 
 ## Sign tablets in
 
-A code pairs one tablet, once, within an hour; the tablet then stays signed in
-until you sign it out. The slip also carries a **station check**, which the app
-compares with the station's key before it sends the code.
+A code signs in one tablet, once, within 5 minutes; the tablet then stays signed in
+until you sign it out. Making another code ends the one before. The first 8 characters are the
+**station check**, which the app compares with the station's key before it sends the rest.
 
-Open **Order tools > Join another station > Enter an address instead**. Type the station's **address**: an IP address or a hostname, with a
-port if it isn't 8443, such as `192.168.1.20` or `station.example.com:443`. Then the check
-and the code.
+If the station [has a name](#run-the-station), open **Order tools > Join another
+station**. It is in the list from when a code is made until the code is used, cancelled or too
+old. Tap it and type the code.
+
+Otherwise tap **Enter an address instead** there. Type the station's **address**: an IP address or a hostname, with a
+port if it isn't 8443, such as `192.168.1.20` or `station.example.com:443`. Then the
+code; leave **Station check** empty.
+
+Every tablet signed in to the station shows a message when another one joins. If you don't know
+it, sign it out with `access revoke`.
 
 In the `server` folder, after `docker compose exec station`:
 
 | Command | Does |
 | --- | --- |
-| `orderpadd access mint` | Prints a sign-in slip (`-n 3` for several, `-no-print` to show it instead) |
+| `orderpadd access mint` | Prints a sign-in slip (`-no-print` shows the code instead) |
+| `orderpadd access cancel` | Ends an unused code. Tablets stay signed in |
 | `orderpadd access status` | Lists tablets and unused codes |
 | `orderpadd access revoke ID` (or `all`) | Signs tablets out and cancels unused codes |
 
@@ -313,7 +340,8 @@ address** on the tablet. It looks for the station there first, and changes nothi
 finds the one it is signed in to. The sign-in, the order being built and a print still
 waiting for its answer are kept.
 
-A tablet that serves others is followed to a new address without this.
+A station that announces itself, such as a tablet that serves others, is followed to a new
+address without this.
 
 For a **different** station, sign out, then sign in to it with one of its codes.
 
@@ -345,12 +373,12 @@ unless a station is named. Start the station as above, make a code, put both
 values in place of the X's, then:
 
 ```powershell
-.\gradlew.bat connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.madrestacoshop.orderpad.LiveStationTest" "-Pandroid.testInstrumentationRunnerArguments.stationAddress=10.0.2.2:8443" "-Pandroid.testInstrumentationRunnerArguments.stationCheck=XXXX-XXXX" "-Pandroid.testInstrumentationRunnerArguments.stationCode=XXXXX-XXXXX"
+.\gradlew.bat connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.madrestacoshop.orderpad.LiveStationTest" "-Pandroid.testInstrumentationRunnerArguments.stationAddress=10.0.2.2:8443" "-Pandroid.testInstrumentationRunnerArguments.stationCode=XXXX-XXXX-XXXXX-XXXXX"
 ```
 
 The same test also runs against the station built into the app, with
 `"-Pandroid.testInstrumentationRunnerArguments.ownStation=true"` in place of the station's
-three. It uses the app's own records and resets their counters, so only run it on an emulator.
+two. It uses the app's own records and resets their counters, so only run it on an emulator.
 
 The app holds the station for both `arm64-v8a` (tablets) and `x86_64` (emulators). While
 working, `-PorderpadAbis=x86_64` builds just that one, in about half the time. Release builds
@@ -764,6 +792,7 @@ Ethernet (2026-12-24):
 | One emulator as the station of another, reached by a typed address through `adb forward` (2026-12-28) | `LiveStationTest` passed from this version and from the one before. A tablet stays signed in while the host restarts, and is refused once signed out from it |
 | The station built into the app on the real SM-P610 (Android 13), as a separate debug build (2026-12-28) | `LiveStationTest` passed with the simulated printer. The first start took about 8 seconds, once |
 | That tablet and the real TM-T88V over USB, fixed to USB in the printer (2026-12-28) | Printer offered; test slip and two orders printed, both confirmed by the printer in about a second. Refused with the cover open, with no order number used, and nothing printed by itself after closing it |
+| A station run directly on Windows, simulated printer, found by the SM-P610 on the same Wi-Fi (2026-12-28) | In the list a few seconds after a code was made, also when the list was opened later; gone after `access cancel`. Not joined from there. In Docker Desktop with host networking on, the tablet reached the port but never listed the station, while it listed the one on Windows at the same moment. Announcements were also heard between containers on a Linux Docker network, and on the virtual router only that it starts to announce |
 | The SM-P610 as the station for a Galaxy S10e (Android 12) on the same Wi-Fi, simulated printer (2026-12-28) | Found by name; a wrong and a cancelled code refused; joined; one sequence of numbers. The phone could still order with the tablet's screen off, for about 5 minutes in forced deep sleep and told that it was on battery. When the Wi-Fi gave the tablet a new address, the phone found it without a new code, with its app open, and ordered |
 | A tablet emulator signed in to a station, updated to this version (2026-12-28) | Still signed in to that station |
 | `LiveStationTest`: emulator app against the station in its container (2026-12-26) | Passed: sign-in, order, queue, preview, menu edits, reprint, resets, sign-out |

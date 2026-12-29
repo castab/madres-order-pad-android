@@ -253,7 +253,11 @@ class HttpStationApi(address: HttpUrl, token: String, client: OkHttpClient) : St
 
     override fun live(clock: Clock): Flow<Live> = http.events(
         http.url("v1", "events").at(clock),
-        mapOf("queue" to Queue.serializer(), "printer" to PrinterState.serializer()),
+        mapOf(
+            "queue" to Queue.serializer(),
+            "printer" to PrinterState.serializer(),
+            "devices" to SignedIn.serializer(),
+        ),
     )
 
     override suspend fun setQueueEnabled(enabled: Boolean) {

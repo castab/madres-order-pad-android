@@ -135,11 +135,11 @@ func (r *rig) want(status int, method, path string, body any) reply {
 
 func (r *rig) pair() {
 	r.t.Helper()
-	codes, err := r.codes.Mint(1)
+	code, err := r.codes.Mint()
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	got := r.want(200, "POST", "/v1/pair", map[string]string{"code": codes[0], "name": "Counter"})
+	got := r.want(200, "POST", "/v1/pair", map[string]string{"code": code, "name": "Counter"})
 	r.token = got.body["token"].(string)
 }
 
@@ -180,9 +180,9 @@ func TestNothingWorksWithoutSigningIn(t *testing.T) {
 
 func TestPairingSpendsACodeAndUnpairingEndsIt(t *testing.T) {
 	r := newRig(t)
-	codes, _ := r.codes.Mint(1)
-	got := r.want(200, "POST", "/v1/pair", map[string]string{"code": codes[0], "name": "Counter"})
-	r.want(403, "POST", "/v1/pair", map[string]string{"code": codes[0]})
+	code, _ := r.codes.Mint()
+	got := r.want(200, "POST", "/v1/pair", map[string]string{"code": code, "name": "Counter"})
+	r.want(403, "POST", "/v1/pair", map[string]string{"code": code})
 	r.token = got.body["token"].(string)
 	r.want(200, "GET", "/v1/state"+clockQuery, nil)
 	r.want(200, "POST", "/v1/unpair", nil)
@@ -190,7 +190,7 @@ func TestPairingSpendsACodeAndUnpairingEndsIt(t *testing.T) {
 	if devices, _ := r.store.Devices(); len(devices) != 0 {
 		t.Fatal(devices)
 	}
-	if strings.Contains(r.logs.String(), codes[0]) || strings.Contains(r.logs.String(), r.token) {
+	if strings.Contains(r.logs.String(), code) || strings.Contains(r.logs.String(), r.token) {
 		t.Fatal("a secret was logged")
 	}
 }
@@ -200,8 +200,8 @@ func TestGuessingCodesIsRateLimited(t *testing.T) {
 	for range 5 {
 		r.want(403, "POST", "/v1/pair", map[string]string{"code": "AAAAAAAAAA"})
 	}
-	codes, _ := r.codes.Mint(1)
-	got := r.want(429, "POST", "/v1/pair", map[string]string{"code": codes[0]})
+	code, _ := r.codes.Mint()
+	got := r.want(429, "POST", "/v1/pair", map[string]string{"code": code})
 	if got.header.Get("Retry-After") == "" {
 		t.Error("no Retry-After")
 	}
@@ -338,9 +338,10 @@ func TestMenuTallyAndCodes(t *testing.T) {
 	}
 
 	before := len(r.printer.Jobs())
-	codes := r.want(200, "POST", "/v1/codes", map[string]int{"count": 2})
-	if strings.TrimSpace(codes.raw) != `{"printed":2}` || len(r.printer.Jobs()) != before+2 {
+	codes := r.want(200, "POST", "/v1/codes", map[string]int{"count": 1})
+	if strings.TrimSpace(codes.raw) != `{"printed":1}` || len(r.printer.Jobs()) != before+1 {
 		t.Fatal(codes.raw)
 	}
+	r.want(400, "POST", "/v1/codes", map[string]int{"count": 2})
 	r.want(200, "POST", "/v1/printer/test", map[string]any{"at": at, "zone": "America/Chicago", "utcOffsetSeconds": -21600})
 }

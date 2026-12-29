@@ -56,6 +56,8 @@ type Station struct {
 	last      printer.State
 	lastAt    time.Time
 	unsaved   map[string]printer.Result
+
+	joining joining
 }
 
 func (s *Station) now() time.Time {
@@ -269,47 +271,6 @@ func (s *Station) TestPrint(now time.Time, utcOffsetSeconds int) (printer.Result
 		return printer.Result{}, err
 	}
 	return s.transmit(ticket.TestSlip(now.UnixMilli(), utcOffsetSeconds)), nil
-}
-
-// PrintCodes mints sign-in codes and prints one slip each. A code whose slip
-// didn't print is voided; its value is never returned.
-func (s *Station) PrintCodes(count int) (printed int, err error) {
-	done, ok := s.tryPrinting()
-	if !ok {
-		return 0, order.Refuse(busyPrinting)
-	}
-	defer done()
-	if err := s.ready(); err != nil {
-		return 0, err
-	}
-	codes, err := s.Codes.Mint(count)
-	if err != nil {
-		return 0, order.Refuse("No codes were made: %s.", err)
-	}
-	return s.printCodes(codes)
-}
-
-// PrintMinted prints slips for codes already minted on the station.
-func (s *Station) PrintMinted(codes []string) (printed int, err error) {
-	s.printing.Lock()
-	defer s.takeDevice()()
-	if err := s.ready(); err != nil {
-		return 0, err
-	}
-	return s.printCodes(codes)
-}
-
-func (s *Station) printCodes(codes []string) (int, error) {
-	for i, code := range codes {
-		result := s.transmit(ticket.CodeSlip(auth.Group(code), auth.Group(s.Check)))
-		if result.Status != printer.Accepted {
-			for _, unprinted := range codes[i:] {
-				s.Codes.Void(unprinted)
-			}
-			return i, order.Refuse("Only %d of %d code slips printed. %s", i, len(codes), result.Message)
-		}
-	}
-	return len(codes), nil
 }
 
 // draftTicket lays out an order that isn't saved.

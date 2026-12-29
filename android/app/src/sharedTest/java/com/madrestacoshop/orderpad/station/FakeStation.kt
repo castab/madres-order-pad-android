@@ -89,6 +89,9 @@ class FakeStation : StationApi {
     /** What the station would say of the printer. Null until it says anything over the stream. */
     val livePrinter = MutableStateFlow<PrinterState?>(null)
 
+    /** Who the station would say is signed in. Null for one that doesn't say. */
+    val signedIn = MutableStateFlow<SignedIn?>(null)
+
     /** What reading the station says of the printer. */
     var printer = PrinterState(PrinterLink.READY, "Ready.", PrinterKind.SIMULATED)
 
@@ -99,7 +102,7 @@ class FakeStation : StationApi {
         enter("live")
         val connected = cuts.value
         if (queue.value == null) return@flow
-        merge<Live>(queue.filterNotNull(), livePrinter.filterNotNull())
+        merge<Live>(queue.filterNotNull(), livePrinter.filterNotNull(), signedIn.filterNotNull())
             .combine(cuts) { news, cut -> if (cut == connected) news else throw StationError.NoAnswer(true) }
             .collect { emit(it) }
     }

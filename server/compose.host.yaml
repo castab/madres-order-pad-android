@@ -1,0 +1,11 @@
+# Puts the station straight on this computer's network, so tablets can find it by
+# name. For Linux: Docker Desktop keeps the announcements inside. Set ORDERPAD_NAME in .env and name both files:
+#
+#   docker compose -f compose.yaml -f compose.host.yaml up -d --build
+services:
+  station:
+    network_mode: host
+    ports: !reset []
+    environment:
+      ORDERPAD_NAME: ${ORDERPAD_NAME:?set it in server/.env, to the name that tablets show}
+      ORDERPAD_LISTEN: ${ORDERPAD_LISTEN:-:8443}

@@ -139,7 +139,7 @@ private fun NearbyCard(state: StationState, vm: OrderViewModel) {
             var code by rememberSaveable(picked.id) { mutableStateOf("") }
             val ready = code.isNotBlank() && !state.busy
             val join = { vm.station.signIn(target.address, "", code, Build.MODEL) }
-            Text("Type the code on the screen of “${picked.name}”.")
+            Text("Type the code from the screen of “${picked.name}”, or from the slip it printed.")
             OutlinedTextField(
                 value = code,
                 onValueChange = { code = it },
@@ -168,7 +168,10 @@ private fun NearbyCard(state: StationState, vm: OrderViewModel) {
             )
             return@SectionCard
         }
-        Text("On the tablet to join, open Order tools > Other tablets and tap Let a tablet join.")
+        Text(
+            "On the tablet to join, open Order tools > Other tablets and tap Let a tablet join. " +
+                "For a station without a screen, print a sign-in code from a tablet that uses it.",
+        )
         found.forEach { station ->
             SecondaryButton(
                 "${station.name} (${station.address})",
@@ -223,7 +226,7 @@ private fun AddressCard(state: StationState, vm: OrderViewModel) {
             value = check,
             onValueChange = { check = it },
             label = { Text("Station check") },
-            supportingText = { Text("8 characters on a slip. Leave this empty for a code from another tablet's screen.") },
+            supportingText = { Text("Only for a slip that shows it apart from the code. Otherwise leave this empty.") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Characters,
@@ -236,7 +239,7 @@ private fun AddressCard(state: StationState, vm: OrderViewModel) {
             value = code,
             onValueChange = { code = it },
             label = { Text("Sign-in code") },
-            supportingText = { Text("Works once: for an hour from a slip, for minutes from a screen.") },
+            supportingText = { Text("From a slip or another tablet's screen. Works once, for a few minutes.") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Characters,

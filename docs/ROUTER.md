@@ -68,11 +68,11 @@ Test-NetConnection 192.168.192.168 -Port 9100
 ```
 
 **5. Sign the tablet in** as the [README](../README.md#sign-tablets-in) says, at the
-router's address, usually `192.168.8.1:8443`. The station's commands are shorter here:
+router's address, usually `192.168.8.1:8443`, or by the name in its [settings](#settings). The station's commands are shorter here:
 
 | Command | Does |
 | --- | --- |
-| `orderpad access mint`, `status`, `revoke` | Sign-in codes and tablets |
+| `orderpad access mint`, `cancel`, `status`, `revoke` | Sign-in codes and tablets |
 | `orderpad backup /tmp/backup` | Copies the database and certificate into a new folder |
 | `logread -e orderpad` | The station's log: no names, orders or codes |
 
@@ -97,6 +97,7 @@ On the router they are in `/etc/config/orderpad`, which updates leave alone:
 | --- | --- | --- |
 | `printer` | The receipt printer: an IP address or a hostname, with `:PORT` if it isn't 9100; or `sim`. As installed, `192.168.192.168` | `ORDERPAD_PRINTER` |
 | `listen` | Where tablets connect, as `ADDRESS:PORT`. Empty means the router's LAN address, port 8443 | `ORDERPAD_PUBLISH` |
+| `name` | The name tablets on the router's Wi-Fi find the station by. As installed, `Order station`. Empty, or missing as in settings from an earlier version, means it isn't announced | `ORDERPAD_NAME` |
 
 For example, to use another printer:
 

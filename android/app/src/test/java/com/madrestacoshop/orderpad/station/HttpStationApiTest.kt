@@ -91,14 +91,23 @@ class HttpStationApiTest {
 
     private val ready = """{"kind":"NETWORK","link":"READY","message":"Ready.","hardware":null,"device":""}"""
 
+    private val devices = """{"devices":[{"id":"d1","name":"Counter"}]}"""
+
     @Test
     fun theStationIsHeardUntilTheStationHangsUp(): Unit = runBlocking {
-        server.enqueue(events("event: ping\ndata: {}\n\nevent: queue\ndata: $open\n\nevent: printer\ndata: $ready\n\n").build())
+        server.enqueue(events("event: ping\ndata: {}\n\nevent: queue\ndata: $open\n\nevent: printer\ndata: $ready\n\nevent: devices\ndata: $devices\n\n").build())
 
         val heard = mutableListOf<Live>()
         failure<StationError.NoAnswer> { runBlocking { api().live(CLOCK).collect { heard += it } } }
 
-        assertEquals(listOf(Queue(enabled = true), PrinterState(PrinterLink.READY, "Ready.", PrinterKind.NETWORK)), heard)
+        assertEquals(
+            listOf(
+                Queue(enabled = true),
+                PrinterState(PrinterLink.READY, "Ready.", PrinterKind.NETWORK),
+                SignedIn(listOf(SignedInDevice("d1", "Counter"))),
+            ),
+            heard,
+        )
         val request = server.takeRequest()
         assertEquals("Bearer secret-token", request.headers["Authorization"])
         assertEquals("/v1/events", request.url.encodedPath)
@@ -245,6 +254,23 @@ class HttpStationApiTest {
 
         assertEquals("127.0.0.1:${server.port}", pairing.current()!!.address)
         assertEquals(asked, server.requestCount)
+    }
+
+    /** A printer would put the start of the TLS connection on paper. */
+    @Test
+    fun aPrintersAddressIsNeverContacted(): Unit = runBlocking {
+        val pairing = signedIn()
+
+        for (typed in listOf("127.0.0.1:9100", "https://127.0.0.1:9100/")) {
+            val joining = failure<StationError.Refused> {
+                runBlocking { pairing.pair(typed, check, "ABCDEFGHJK", "Tablet") }
+            }
+            assertTrue(joining.message!!.contains("printer's address"))
+            val moving = failure<StationError.Refused> { runBlocking { pairing.move(typed) } }
+            assertTrue(moving.message!!.contains("printer's address"))
+        }
+
+        assertEquals("127.0.0.1:${server.port}", pairing.current()!!.address)
     }
 
     @Test
