@@ -30,6 +30,7 @@ const val SHARED_PORT = 8443
 const val JOINABLE_SECONDS = 300
 private const val OWN_CODE_SECONDS = 60
 private const val TICK_MS = 1_000L
+private const val LOOK_MS = 3_000L
 
 /** Kept from one start to the next. */
 @Serializable
@@ -78,7 +79,14 @@ data class HostState(
     /** A change to the printer or to sharing is in progress. */
     val busy: Boolean = false,
     val problem: String? = null,
-)
+) {
+    /** It can't print until someone says what on. */
+    val choosePrinter: Boolean get() = running && printer.kind == PrinterChoice.Kind.NONE
+
+    /** Android is still to be asked for the printer on the cable. */
+    val allowPrinter: Boolean
+        get() = printer.kind == PrinterChoice.Kind.USB && usb.device != null && !usb.allowed
+}
 
 /** What this app needs of Android to go on serving while it isn't on screen. */
 interface Serving {
@@ -304,6 +312,15 @@ class Host(
         if (engine === running) advertise()
         withContext(io) { running.cancelCode() }
         if (engine === running) refreshDevices(running)
+    }
+
+    /** For as long as it runs, keeps up with tablets that sign out by themselves, and with the network. */
+    suspend fun watchTablets() {
+        while (true) {
+            engine?.let { refreshDevices(it) }
+            if (state.value.sharing) mutableState.update { it.copy(addresses = serving.addresses()) }
+            delay(LOOK_MS)
+        }
     }
 
     fun signOut(device: HostDevice) = change { running ->

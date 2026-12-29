@@ -10,9 +10,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -354,6 +356,19 @@ class HostTest {
         host.signOut(host.state.value.devices.single())
         assertEquals(emptyList<HostDevice>(), host.state.value.devices)
         assertEquals(listOf("own"), engine.all.map { it.id })
+    }
+
+    @Test
+    fun aTabletThatLeftByItselfIsNoLongerListed() = runTest {
+        val host = host()
+        host.link()
+        engine.joins("Patio")
+        backgroundScope.launch { host.watchTablets() }
+        runCurrent()
+        assertEquals(listOf("Patio"), host.state.value.devices.map { it.name })
+        engine.signOut("id-Patio")
+        advanceTimeBy(3_001)
+        assertEquals(emptyList<HostDevice>(), host.state.value.devices)
     }
 
     @Test

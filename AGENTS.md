@@ -2,8 +2,9 @@
 
 An order pad for Madres Taco Shop that works with no internet. An Android tablet app
 (`android/`, Kotlin and Compose) takes orders. A Go "station" (`server/`) keeps the
-database, numbers orders and prints them on an Epson TM-T88V. It runs in a container on any
-computer; a GL.iNet GL-MT3000 router is one special case. They talk HTTPS.
+database, numbers orders and prints them on an Epson TM-T88V. It runs inside the app, where a
+tablet is its own station and may serve others (the default), or in a container on any computer;
+a GL.iNet GL-MT3000 router is one special case. They talk HTTPS, also within one tablet.
 
 Read [README.md](README.md) for setup, running and what has been verified,
 [docs/ROUTER.md](docs/ROUTER.md) for the router, and
@@ -17,9 +18,11 @@ print protocol. Behavior was modeled on the web app
 | --- | --- |
 | `android/app/src/main/java/com/madrestacoshop/orderpad/domain` | Menu, draft edits, limits, tally. No Android code |
 | `.../station` | `Station`, the one owner of the draft and of all talk with the station |
+| `.../host` | This tablet as a station: `Host`, the built-in Go station, USB, and finding other tablets |
 | `.../ui` | Compose screens that show `StationState` and call `Station` |
 | `android/app/src/sharedTest` | `FakeStation`, used by unit and screen tests |
 | `server/cmd/orderpadd` | The service and its `access` and `backup` commands |
+| `server/mobile` | The station as a library for the app, built by Gradle's `buildStationLibrary` |
 | `server/internal` | Station packages, listed in the architecture note |
 | `server/Dockerfile`, `compose.yaml` | The station's container; settings in `.env` (see `.env.example`) |
 | `server/deploy` | Only for the GL-MT3000: its build, OpenWrt scripts, and a virtual router to try them on (`vm`) |
@@ -42,7 +45,8 @@ go vet ./...
 gofmt -l .
 ```
 
-In `android/` (JDK 17+, and `local.properties` with `sdk.dir`):
+In `android/` (JDK 17+, Go, the NDK named in `app/build.gradle.kts`, and `local.properties` with
+`sdk.dir`). Add `-PorderpadAbis=x86_64` for a faster build that only runs on emulators:
 
 ```powershell
 .\gradlew.bat testDebugUnitTest lintDebug
@@ -85,9 +89,12 @@ go run ./cmd/orderpadd serve -printer sim -listen 127.0.0.1:8443 -data data
   a lost answer is settled by asking the station what happened.
 - No internet at run time, so no cloud services. The station's clock is not trusted:
   order times come from the tablet, and the business day starts at 4:00 AM.
-- The app is installed and updated by USB cable. It knows the station only as an IP address
-  or hostname set in the app, never what it runs on. The printer's address is the station's
-  setting.
+- The app is installed and updated by USB cable. It knows a station that it joined only by its
+  address and key, never what it runs on. The printer is that station's setting; only a tablet
+  that is its own station chooses one.
+- A tablet never changes station by itself: signed out, it asks. It doesn't leave a station that
+  answers while a print is unsettled.
+- A sign-in code shows only on the host tablet's own screen, by a direct call. No request returns one.
 - No prices, accounts or web pages.
 - Customer names and request bodies are never logged.
 - The **Customer copy** switch stays as the user left it.
@@ -103,6 +110,9 @@ go run ./cmd/orderpadd serve -printer sim -listen 127.0.0.1:8443 -data data
   ignored, but a new enum value fails to decode.
 - **Station check:** the constants in `station/Pinning.kt` and
   `server/internal/auth/cert.go` must match. Both have a test with the same vector.
+- **SQLite** is `modernc.org/sqlite`, but `mattn/go-sqlite3` in the app, where Android ends the
+  process for system calls the first one makes. Test the store with both: `go test -tags cgosqlite
+  ./internal/store` needs a C compiler, such as in the `golang` container.
 - **Database:** add the next numbered file in `server/internal/store/migrations`.
   Never edit one that has run anywhere, or the station refuses to start. Each
   upgrade runs in one transaction, so no `VACUUM` or `PRAGMA foreign_keys`.

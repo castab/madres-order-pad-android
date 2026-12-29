@@ -76,6 +76,26 @@ After each, confirm **nothing printed by itself**.
 - [ ] App force-closed during a print: the order comes back with the result.
 - [ ] Tablet rebooted with an order half built: the order is still there.
 
+## A tablet as its own station
+
+These need no router: the tablet, the printer and a USB-C (OTG) adapter, and a second tablet or
+phone for the part on joining.
+
+- [ ] A new installation opens on the order screen and says **No printer yet**.
+- [ ] Plugging in the printer offers it by name. **Allow USB access** works, and the test slip prints and cuts.
+- [ ] After unplugging and plugging in again, it prints, at most after allowing access again.
+- [ ] Cover open, then out of paper: refused, order kept, no number used.
+- [ ] USB cable pulled during a long print: **Outcome unknown**, and nothing prints by itself once it is back.
+- [ ] The same printer over the network: the test slip prints.
+- [ ] **Let a tablet join**: the second one lists it by name within a few seconds.
+- [ ] A wrong code is refused. The right one signs in, and the first tablet says who joined.
+- [ ] After **Stop**, and after 5 minutes, it is gone from the list and the code no longer works.
+- [ ] Orders from both print in turn, with one sequence of numbers, and both show the queue.
+- [ ] With the first tablet's screen off for 15 minutes, on battery, the second still prints.
+- [ ] The first tablet gets another IP address: the second finds it by itself, still signed in.
+- [ ] The second joins over the first one's hotspot.
+- [ ] A tablet signed in to a station before the update is still signed in to it afterwards.
+
 ## Endurance
 
 - [ ] 20 consecutive orders: 20 tickets, numbers in sequence, none missing or doubled.

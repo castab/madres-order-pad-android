@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -101,7 +102,7 @@ internal fun PrinterChoices(state: StationState, host: Host) {
         )
         SecondaryButton("Use this printer", onClick = use, enabled = ready)
     }
-    if (now.printer.kind == PrinterChoice.Kind.USB && now.usb.device != null && !now.usb.allowed) {
+    if (now.allowPrinter) {
         PrimaryButton("Allow USB access", onClick = host::allowUsb, modifier = Modifier.fillMaxWidth())
     }
     Text(
@@ -126,6 +127,7 @@ private fun Choice(label: String, selected: Boolean, enabled: Boolean, onClick: 
 @Composable
 internal fun OtherTabletsCard(vm: OrderViewModel, host: Host) {
     val state by host.state.collectAsStateWithLifecycle()
+    LaunchedEffect(host) { host.watchTablets() }
     // Only for the note that this tablet is serving others, so the answer changes nothing here.
     val asked = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val askToNotify = {
@@ -180,7 +182,7 @@ internal fun OtherTabletsCard(vm: OrderViewModel, host: Host) {
 
 @Composable
 private fun JoiningPart(state: HostState, joining: Joining, host: Host) {
-    Text("On the other tablet, open Join a station, pick “${state.name}” and type this code:")
+    Text("On the other tablet, tap Join another station in Order tools, pick “${state.name}” and type this code:")
     Text(
         joining.code,
         Modifier.testTag("join-code"),
@@ -191,7 +193,7 @@ private fun JoiningPart(state: HostState, joining: Joining, host: Host) {
     joining.joined?.let {
         Text("$it joined. The code above is for one more tablet.", fontWeight = FontWeight.Bold)
     }
-    Text("It can be found for ${joining.secondsLeft / 60}:${"%02d".format(joining.secondsLeft % 60)} more.")
+    Text("Others can join for ${joining.secondsLeft / 60}:${"%02d".format(joining.secondsLeft % 60)} more.")
     Text(
         if (state.addresses.isEmpty()) {
             "This tablet isn't on a network. Connect both to the same Wi-Fi."

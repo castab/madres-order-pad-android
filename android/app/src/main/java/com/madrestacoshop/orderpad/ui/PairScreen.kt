@@ -92,6 +92,7 @@ fun PairScreen(state: StationState, vm: OrderViewModel) {
                     Text(
                         "This tablet's own orders stay on it, for when you come back to them. " +
                             "Tablets that joined this one can't print until then.",
+                        color = Brand.Brown,
                     )
                 }
                 if (!state.draft.isBlank) {
