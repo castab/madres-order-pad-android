@@ -82,13 +82,16 @@ fun OrderToolsDialog(state: StationState, printer: PrinterState, vm: OrderViewMo
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                HostNotice(vm)
                 PrinterCard(state, printer, vm)
                 state.queue?.let { QueueCard(it.enabled, state.queueLive, vm) }
                 if (state.lockedTicket == null) DraftPreviewCard(state, vm)
                 LastOrderCard(state, vm)
                 MenuCard(state, vm)
                 HousekeepingCard(state, vm)
-                StationCard(state, vm)
+                val host = vm.station.host
+                if (state.own && host != null) OtherTabletsCard(vm, host)
+                if (state.own) OwnStationCard(state, vm) else StationCard(state, vm)
             }
             // The screen leaves its toast to this panel, which would cover it.
             NoticeToast(state, vm, Modifier.align(Alignment.TopCenter))
@@ -120,6 +123,7 @@ private fun PrinterCard(state: StationState, printer: PrinterState, vm: OrderVie
             SecondaryButton("Check printer", onClick = { vm.station.checkPrinter() }, enabled = !state.busy)
             SecondaryButton("Print test slip", onClick = { vm.station.testPrint() }, enabled = !state.busy)
         }
+        vm.station.host?.takeIf { state.own }?.let { PrinterChoices(state, it) }
         if (printer.kind == PrinterKind.SIMULATED) {
             // The station doesn't say which rehearsal is on, so this is the last one asked for.
             var mode by rememberSaveable { mutableStateOf<SimulatedMode?>(null) }
@@ -415,10 +419,25 @@ private fun HousekeepingCard(state: StationState, vm: OrderViewModel) {
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            "Orders are saved on the station. The order being built stays on this tablet. " +
+            (if (state.own) "Orders are saved on this tablet. " else "Orders are saved on the station. The order being built stays on this tablet. ") +
                 "Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}).",
             style = MaterialTheme.typography.bodySmall,
             color = Brand.BrownMuted,
+        )
+    }
+}
+
+/** This tablet needs no other station. */
+@Composable
+private fun OwnStationCard(state: StationState, vm: OrderViewModel) {
+    SectionCard {
+        Heading("Station")
+        Text("This tablet works by itself: it saves the orders and prints them.")
+        SecondaryButton(
+            "Join another station",
+            onClick = { vm.station.showJoining(true) },
+            enabled = !state.busy && state.settled,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -436,14 +455,14 @@ private fun StationCard(state: StationState, vm: OrderViewModel) {
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            "Prints a slip that signs in one more tablet. The code is never shown on screen.",
+            "Prints a slip that signs in one more tablet. The code isn't shown here.",
             style = MaterialTheme.typography.bodySmall,
             color = Brand.BrownMuted,
         )
         SecondaryButton(
             "Sign out of this station",
             onClick = { vm.confirmation = Confirmation.SignOut },
-            enabled = !state.busy && state.pending == null,
+            enabled = !state.busy,
             danger = true,
             modifier = Modifier.fillMaxWidth(),
         )

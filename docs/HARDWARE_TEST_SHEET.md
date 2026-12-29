@@ -1,6 +1,7 @@
 # Hardware test sheet: SM-P610 + GL-MT3000 + TM-T88V
 
-**Nothing here has been run on this set of equipment.** No check may be marked from
+**Nothing here has been run on this set of equipment,** except what is ticked under
+[A tablet as its own station](#a-tablet-as-its-own-station), which needs no router. No check may be marked from
 the emulator, the simulated printer, the container test or a station running on a
 computer.
 
@@ -75,6 +76,31 @@ After each, confirm **nothing printed by itself**.
 - [ ] Router unplugged during a print: the same, and **Outcome unknown** once it is back.
 - [ ] App force-closed during a print: the order comes back with the result.
 - [ ] Tablet rebooted with an order half built: the order is still there.
+
+## A tablet as its own station
+
+These need no router: the tablet, the printer and a USB-C (OTG) adapter, and a second tablet or
+phone for the part on joining. A printer with an Ethernet board must first be
+[fixed to USB](../README.md#set-up-the-printer). Ticked on 2026-12-28 with a debug build;
+the second device was a Galaxy S10e with Android 12. The ticked checks on joining and on the new
+address don't depend on the printer, which was simulated for them.
+
+- [x] A new installation opens on the order screen and says **No printer yet**.
+- [x] Plugging in the printer offers it by name. **Allow USB access** works, and the test slip prints and cuts.
+- [ ] After unplugging and plugging in again, it prints, at most after allowing access again.
+- [x] Cover open: refused, order kept, no number used.
+- [ ] Out of paper: the same.
+- [ ] USB cable pulled during a long print: **Outcome unknown**, and nothing prints by itself once it is back.
+- [ ] The same printer over the network: the test slip prints.
+- [x] **Let a tablet join**: the second one lists it by name within a few seconds.
+- [x] A wrong code is refused. The right one signs in, and the first tablet says who joined.
+- [x] After **Stop**, it is gone from the list and the code no longer works.
+- [ ] After 5 minutes: the same.
+- [ ] Orders from both print in turn, with one sequence of numbers, and both show the queue.
+- [ ] With the first tablet's screen off for 15 minutes, on battery, the second still prints.
+- [x] The first tablet gets another IP address: the second finds it by itself, still signed in.
+- [ ] The second joins over the first one's hotspot.
+- [ ] A tablet signed in to a station before the update is still signed in to it afterwards.
 
 ## Endurance
 

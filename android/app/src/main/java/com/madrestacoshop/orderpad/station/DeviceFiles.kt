@@ -38,6 +38,8 @@ data class DeviceDraft(
     val pending: PendingPrint? = null,
     /** The order started while this one was being sent; it follows once this one is done with. */
     val next: HeldOrder? = null,
+    /** The station [locked] is saved on, by its key. Empty in files from before there was a choice. */
+    val station: String = "",
 )
 
 /** What the station said last, so the screen is usable while it can't be reached. */
@@ -65,6 +67,8 @@ class JsonFile<T>(private val file: File, private val serializer: KSerializer<T>
             throw IOException("${file.name} is damaged", e)
         }
     }
+
+    fun exists(): Boolean = file.exists()
 
     fun write(value: T) {
         file.parentFile?.mkdirs()

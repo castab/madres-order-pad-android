@@ -31,6 +31,8 @@ import com.madrestacoshop.orderpad.domain.Topping
 import com.madrestacoshop.orderpad.domain.addTaco
 import com.madrestacoshop.orderpad.domain.togglePlateTopping
 import com.madrestacoshop.orderpad.domain.toggleSide
+import com.madrestacoshop.orderpad.host.FakeNearby
+import com.madrestacoshop.orderpad.host.NearbyStation
 import com.madrestacoshop.orderpad.station.AttemptStatus
 import com.madrestacoshop.orderpad.station.FakePairing
 import com.madrestacoshop.orderpad.station.FakeStation
@@ -56,6 +58,7 @@ class ScreenTest {
 
     private val fake = FakeStation()
     private val pairing = FakePairing(fake)
+    private val nearby = FakeNearby()
     private lateinit var station: Station
 
     /** The clock double taps are measured with; it moves only when a test moves it. */
@@ -66,7 +69,7 @@ class ScreenTest {
 
     @Before
     fun show() {
-        station = stationOver(fake, pairing)
+        station = stationOver(fake, pairing, nearby)
         compose.runOnUiThread {
             station.start()
             // As the activity does while it is on screen.
@@ -598,7 +601,7 @@ class ScreenTest {
         inPanel("Sign out of this station").performScrollTo().performClick()
         compose.onNodeWithText("Sign out").performClick()
         waitFor { !station.state.value.paired && !station.state.value.busy }
-        compose.onNodeWithText("Sign in to the order station").assertIsDisplayed()
+        compose.onNodeWithText("Join a station").assertIsDisplayed()
 
         compose.runOnUiThread { station.signIn("station:8443", "AAAA-BBBB", "ABCDE-FGHJK", "Tablet") }
         waitFor { station.state.value.paired && !station.state.value.busy }
@@ -613,7 +616,7 @@ class ScreenTest {
         compose.runOnUiThread { station.refresh() }
         waitFor { !station.state.value.paired }
 
-        compose.onNodeWithText("Sign in to the order station").assertIsDisplayed()
+        compose.onNodeWithText("Join a station").assertIsDisplayed()
         compose.onNodeWithText("The order you were building is kept.").assertIsDisplayed()
         compose.onNodeWithTag("sign-in").assertIsNotEnabled()
 
@@ -623,5 +626,48 @@ class ScreenTest {
         waitFor { station.state.value.paired && !station.state.value.busy }
 
         assertEquals(1, station.state.value.draft.tacoCount)
+    }
+
+    @Test
+    fun aNearbyTabletIsPickedAndItsCodeTyped() {
+        compose.onNodeWithContentDescription("Order tools").performClick()
+        inPanel("Sign out of this station").performScrollTo().performClick()
+        compose.onNodeWithText("Sign out").performClick()
+        waitFor { !station.state.value.paired && !station.state.value.busy }
+        compose.onNodeWithText("Looking for stations on this Wi-Fi…").assertExists()
+
+        nearby.joinable.value = listOf(NearbyStation("Counter", "192.0.2.7:8443", "0123456789abcdef"))
+        compose.waitForIdle()
+        compose.onNodeWithText("Counter (192.0.2.7:8443)").performScrollTo().performClick()
+        compose.onNodeWithTag("nearby-join").assertIsNotEnabled()
+        // Its list entry may come and go while the code is typed.
+        nearby.joinable.value = emptyList()
+        compose.onNodeWithTag("nearby-code").performScrollTo().performTextInput("aaaa-bbbb-ccccc-ddddd")
+        compose.onNodeWithTag("nearby-join").performScrollTo().performClick()
+        waitFor { station.state.value.paired && !station.state.value.busy }
+
+        assertEquals(listOf("AAAABBBB" to "CCCCCDDDDD"), pairing.codes)
+        assertEquals("192.0.2.7:8443", station.state.value.address)
+    }
+
+    @Test
+    fun aTabletByItselfCanLookAtJoiningAndGoBack() {
+        compose.onNodeWithContentDescription("Order tools").performClick()
+        inPanel("Sign out of this station").performScrollTo().performClick()
+        compose.onNodeWithText("Sign out").performClick()
+        waitFor { !station.state.value.paired && !station.state.value.busy }
+        compose.onNodeWithText("Use this tablet by itself").performScrollTo().performClick()
+        waitFor { station.state.value.own && !station.state.value.busy }
+        protein("Asada")
+
+        compose.onNodeWithContentDescription("Order tools").performClick()
+        compose.onNodeWithText("Join another station").performScrollTo().performClick()
+        compose.onNodeWithText("Join a station").assertExists()
+        compose.onNodeWithText("Keep using this tablet by itself").performScrollTo().performClick()
+
+        compose.waitForIdle()
+        assertTrue(station.state.value.own)
+        assertEquals(1, station.state.value.draft.tacoCount)
+        compose.onNodeWithTag("print-order").assertIsDisplayed()
     }
 }

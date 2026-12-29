@@ -204,7 +204,7 @@ func baseline(tx *sql.Tx, version int, first migration) error {
 	if err != nil {
 		return err
 	}
-	fresh, err := sql.Open("sqlite", ":memory:")
+	fresh, err := sql.Open(Driver, ":memory:")
 	if err != nil {
 		return err
 	}

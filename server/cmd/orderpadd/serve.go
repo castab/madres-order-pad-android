@@ -2,11 +2,8 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
-	"io"
-	"log"
 	"log/slog"
 	"net"
 	"net/http"
@@ -16,17 +13,12 @@ import (
 	"syscall"
 	"time"
 
-	"orderpad/internal/api"
 	"orderpad/internal/auth"
 	"orderpad/internal/printer"
-	"orderpad/internal/station"
-	"orderpad/internal/store"
+	"orderpad/internal/service"
 )
 
-const (
-	databaseName = "station.db"
-	socketName   = "admin.sock"
-)
+const socketName = "admin.sock"
 
 func serve(data, listen, device string) error {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -41,24 +33,9 @@ func serve(data, listen, device string) error {
 	}
 	defer admin.Close()
 
-	identity, err := auth.LoadIdentity(data)
-	if err != nil {
-		return err
-	}
-	records, err := store.Open(filepath.Join(data, databaseName))
-	if err != nil {
-		return err
-	}
-	defer records.Close()
-	if u := records.Upgrade; u.From != u.To {
-		logger.Info("database upgraded", "from", u.From, "to", u.To, "backup", u.Backup)
-	}
-
 	var out printer.Printer
-	var simulated *printer.Simulated
 	if device == "sim" {
-		simulated = printer.NewSimulated()
-		out = simulated
+		out = printer.NewSimulated()
 		logger.Warn("SIMULATED PRINTER: nothing will be printed")
 	} else {
 		if _, _, err := net.SplitHostPort(device); err != nil {
@@ -67,56 +44,31 @@ func serve(data, listen, device string) error {
 		out = printer.NewNetwork(device)
 	}
 
-	codes := &auth.Codes{}
-	owner := &station.Station{Store: records, Printer: out, Codes: codes, Check: identity.Check, Log: logger}
-	interrupted, err := owner.Start()
+	owner, err := service.Open(data, version, out, logger)
 	if err != nil {
 		return err
 	}
-	if interrupted > 0 {
-		logger.Warn("unfinished prints are now unknown; nothing is resent", "count", interrupted)
-	}
+	defer owner.Close()
 
-	observing, stopObserving := context.WithCancel(context.Background())
-	defer stopObserving()
-	go owner.ObservePrinter(observing, station.CheckEvery)
-
-	server := &api.Server{
-		Station: owner, Store: records, Codes: codes, Limiter: &auth.Limiter{},
-		Simulated: simulated, Log: logger, Version: version,
-	}
-	public := &http.Server{
-		Handler:           server.Handler(),
-		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{identity.Certificate}, MinVersion: tls.VersionTLS12},
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		// Longer than the slowest print.
-		WriteTimeout:   3 * time.Minute,
-		IdleTimeout:    time.Minute,
-		MaxHeaderBytes: 8 << 10,
-		// Handshake noise from other devices on the Wi-Fi isn't worth the flash.
-		ErrorLog: log.New(io.Discard, "", 0),
-	}
-	public.RegisterOnShutdown(server.CloseStreams)
 	listener, err := net.Listen("tcp", listen)
 	if err != nil {
 		return err
 	}
 	local := &http.Server{
-		Handler:           adminHandler(&adminService{station: owner, store: records, codes: codes, data: data, log: logger}),
+		Handler:           adminHandler(&adminService{station: owner.Station, store: owner.Store, codes: owner.Codes, data: data, log: logger}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	failed := make(chan error, 2)
-	go func() { failed <- public.ServeTLS(listener, "", "") }()
+	failed := make(chan error, 1)
+	public := owner.Serve(listener)
 	go func() { failed <- local.Serve(admin) }()
 
-	devices, err := records.Devices()
+	devices, err := owner.Store.Devices()
 	if err != nil {
 		return err
 	}
 	logger.Info("station ready", "version", version, "listen", listener.Addr().String(), "printer", device,
-		"stationCheck", auth.Group(identity.Check), "pairedDevices", len(devices))
+		"stationCheck", auth.Group(owner.Identity.Check), "pairedDevices", len(devices))
 	if len(devices) == 0 {
 		fmt.Fprintln(os.Stderr, "No tablet is paired yet. Run: orderpadd access mint")
 	}
@@ -126,12 +78,14 @@ func serve(data, listen, device string) error {
 	select {
 	case err := <-failed:
 		return err
+	case err := <-public.Failed:
+		return err
 	case <-stop.Done():
 	}
 	// A print that has started is allowed to finish and be recorded.
 	deadline, done := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer done()
-	err = errors.Join(public.Shutdown(deadline), local.Shutdown(deadline))
+	err = errors.Join(public.Stop(deadline), local.Shutdown(deadline))
 	logger.Info("station stopped")
 	return err
 }

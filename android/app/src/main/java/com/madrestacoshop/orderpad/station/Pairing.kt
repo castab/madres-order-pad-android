@@ -1,5 +1,6 @@
 package com.madrestacoshop.orderpad.station
 
+import com.madrestacoshop.orderpad.host.Host
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,11 +14,16 @@ class Link(
     /** Identifies the station by its key, whatever address it is at. */
     val station: String,
     val api: StationApi,
+    /** The station is this tablet itself. */
+    val own: Boolean = false,
 )
 
 interface Pairing {
-    /** The sign-in this tablet holds, or null. */
+    /** The sign-in this tablet holds, or null. Throws [StationError] when its own station can't start. */
     suspend fun current(): Link?
+
+    /** Makes this tablet its own station. Throws [StationError] when that can't start. */
+    suspend fun own(): Link
 
     /** Spends a sign-in code. Throws [StationError] when it doesn't work out. */
     suspend fun pair(address: String, check: String, code: String, deviceName: String): Link
@@ -42,7 +48,13 @@ interface Secrets {
 
 /** Without a token, only the address is still of use. */
 @Serializable
-data class StoredLink(val address: String, val pin: String = "", val token: String = "")
+data class StoredLink(
+    val address: String,
+    val pin: String = "",
+    val token: String = "",
+    /** What the station calls this tablet. Empty for sign-ins from before it was kept. */
+    val deviceId: String = "",
+)
 
 @Serializable
 private data class PairRequest(val code: String, val name: String)
@@ -59,12 +71,14 @@ private const val WRONG_CHECK =
 private const val NOT_THERE = "Can't reach the station at that address."
 private const val CODE_LOST = "The station didn't answer. The code may be used up: print a new one and try again."
 
+/** The sign-in to one station, kept in the file [name]. */
 class StationPairing(
     directory: File,
     private val secrets: Secrets,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-) : Pairing {
-    private val file = JsonFile(File(directory, "station-link.json"), StoredLink.serializer())
+    name: String = "station-link.json",
+) {
+    private val file = JsonFile(File(directory, name), StoredLink.serializer())
 
     private fun stored(): StoredLink? = try {
         file.read()
@@ -72,17 +86,23 @@ class StationPairing(
         null
     }
 
-    override suspend fun current(): Link? = withContext(io) {
+    /** The sign-in held, or null. With [at], the station is at that address now. */
+    suspend fun current(at: String? = null): Link? = withContext(io) {
         val stored = stored()?.takeIf { it.token.isNotEmpty() } ?: return@withContext null
-        val url = stationUrl(stored.address) ?: return@withContext null
+        val url = stationUrl(at ?: stored.address) ?: return@withContext null
         val token = secrets.open(stored.token) ?: return@withContext null
         Link(url.asAddress(), stored.pin, HttpStationApi(url, token, stationClient(stored.pin)))
     }
 
-    override suspend fun lastAddress(): String? =
+    /** Whether this tablet was ever signed in here. */
+    suspend fun used(): Boolean = withContext(io) { file.exists() }
+
+    suspend fun deviceId(): String = withContext(io) { stored()?.deviceId.orEmpty() }
+
+    suspend fun lastAddress(): String? =
         withContext(io) { stored()?.let { stationUrl(it.address) }?.asAddress() }
 
-    override suspend fun move(address: String): Link = withContext(io) {
+    suspend fun move(address: String): Link = withContext(io) {
         val url = stationUrl(address) ?: throw StationError.Refused(BAD_ADDRESS)
         val stored = stored() ?: throw StationError.SignedOut()
         val token = secrets.open(stored.token) ?: throw StationError.SignedOut()
@@ -102,7 +122,7 @@ class StationPairing(
         Link(url.asAddress(), stored.pin, HttpStationApi(url, token, client))
     }
 
-    override suspend fun pair(address: String, check: String, code: String, deviceName: String): Link =
+    suspend fun pair(address: String, check: String, code: String, deviceName: String): Link =
         withContext(io) {
             val url = stationUrl(address) ?: throw StationError.Refused(BAD_ADDRESS)
             // Nothing is sent until the key that answers matches the check on the slip.
@@ -124,14 +144,14 @@ class StationPairing(
             }
             val shown = url.asAddress()
             try {
-                file.write(StoredLink(shown, pin, secrets.seal(answer.token)))
+                file.write(StoredLink(shown, pin, secrets.seal(answer.token), answer.deviceId))
             } catch (e: IOException) {
                 throw StationError.Refused("This tablet couldn't save the sign-in. Print a new code and try again.")
             }
             Link(shown, pin, HttpStationApi(url, answer.token, client))
         }
 
-    override suspend fun forget() = withContext(io) {
+    suspend fun forget() = withContext(io) {
         val address = stored()?.address
         try {
             if (address == null) file.delete() else file.write(StoredLink(address))
@@ -139,4 +159,67 @@ class StationPairing(
             file.delete()
         }
     }
+}
+
+/** Which station this tablet uses: its own, or one it joined. */
+@Serializable
+private data class StoredMode(val own: Boolean)
+
+/**
+ * Holds on to that choice. It never changes by itself: a tablet that a station signed out waits to
+ * be told what to do, as its orders would otherwise end up in two places.
+ */
+class ChosenPairing(
+    directory: File,
+    private val joined: StationPairing,
+    private val host: Host,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) : Pairing {
+    private val file = JsonFile(File(directory, "mode.json"), StoredMode.serializer())
+
+    private suspend fun isOwn(): Boolean {
+        val stored = withContext(io) {
+            try {
+                file.read()
+            } catch (e: IOException) {
+                null
+            }
+        }
+        // From before there was a choice: a tablet that has a station keeps it.
+        return stored?.own ?: !joined.used()
+    }
+
+    private suspend fun choose(own: Boolean) = withContext(io) {
+        try {
+            file.write(StoredMode(own))
+        } catch (e: IOException) {
+            throw StationError.Refused("This tablet couldn't save which station it uses.")
+        }
+    }
+
+    override suspend fun current(): Link? = if (isOwn()) host.link() else joined.current()
+
+    override suspend fun own(): Link {
+        val link = host.link()
+        try {
+            choose(own = true)
+        } catch (e: StationError) {
+            host.stop()
+            throw e
+        }
+        return link
+    }
+
+    override suspend fun pair(address: String, check: String, code: String, deviceName: String): Link {
+        val link = joined.pair(address, check, code, deviceName)
+        choose(own = false)
+        host.stop()
+        return link
+    }
+
+    override suspend fun move(address: String): Link = joined.move(address)
+
+    override suspend fun forget() = if (isOwn()) host.forget() else joined.forget()
+
+    override suspend fun lastAddress(): String? = joined.lastAddress()
 }

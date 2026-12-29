@@ -31,7 +31,8 @@ var ErrResultUnsaved = errors.New(resultUnsure)
 // Station coordinates printing. Requests arrive concurrently; the printer is
 // used by one of them at a time.
 type Station struct {
-	Store   *store.Store
+	Store *store.Store
+	// Printer is set before Start; SetPrinter changes it afterwards.
 	Printer printer.Printer
 	Codes   *auth.Codes
 	// Check is the station check printed on code slips.
@@ -67,8 +68,31 @@ func (s *Station) now() time.Time {
 // Start must run before requests are served: unfinished attempts become
 // unknown, and nothing is resent.
 func (s *Station) Start() (interrupted int64, err error) {
-	s.last = printer.State{Kind: s.Printer.Kind(), Link: printer.LinkUnavailable, Message: "The printer hasn't been checked yet."}
+	s.last = unchecked(s.Printer)
 	return s.Store.Recover(s.now())
+}
+
+func unchecked(p printer.Printer) printer.State {
+	return printer.State{Kind: p.Kind(), Link: printer.LinkUnavailable, Message: "The printer hasn't been checked yet."}
+}
+
+// SetPrinter changes to another printer. It waits for a print in progress, which
+// is finished and recorded on the printer it began on.
+func (s *Station) SetPrinter(p printer.Printer) {
+	s.printing.Lock()
+	defer s.takeDevice()()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.Printer = p
+	s.last, s.lastAt = unchecked(p), time.Time{}
+}
+
+// Simulated is the printer when it is a simulated one, and otherwise nil.
+func (s *Station) Simulated() *printer.Simulated {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	simulated, _ := s.Printer.(*printer.Simulated)
+	return simulated
 }
 
 // ready must be called with device held.
@@ -136,7 +160,6 @@ func (s *Station) Submit(o store.NewOrder) (Printed, error) {
 	if err := s.Flush(); err != nil {
 		return Printed{}, err
 	}
-	o.Printer = s.Printer.Kind()
 	if saved, err := s.Store.Replay(o); err != nil || saved != nil {
 		if err != nil {
 			return Printed{}, err
@@ -155,6 +178,7 @@ func (s *Station) Submit(o store.NewOrder) (Printed, error) {
 	if err := s.ready(); err != nil {
 		return Printed{}, err
 	}
+	o.Printer = s.Printer.Kind()
 	pending, err := s.Store.Submit(o)
 	if err != nil {
 		return Printed{}, err

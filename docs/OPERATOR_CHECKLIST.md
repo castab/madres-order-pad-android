@@ -4,6 +4,11 @@ For an event. The station keeps the orders and prints them; the tablet takes the
 station runs on the [travel router](ROUTER.md). If yours runs on another computer, bring that
 too, on the same network as the tablet and the printer.
 
+**With a tablet as the station,** you need no router: plug the printer into that tablet, or put
+both on one Wi-Fi. Keep it switched on and charged, as the other tablets depend on it. See
+[Use a tablet by itself](../README.md#use-a-tablet-by-itself). Where this page says to check the
+router, check that tablet.
+
 ## Before leaving
 
 - [ ] Router and its power supply or power bank, printer and its power supply, and
@@ -83,7 +88,10 @@ it comes on for every tablet. Then use **Order | Queue** at the top of the scree
 | Someone asks what was on an order | **Recent**, then tap the order to see its plates and sides. It lists the last 50 sent from this tablet since it was signed in. |
 | "Plate N has sides but no tacos" | Nothing was printed. Add tacos to that plate or remove it, then **Print order** again. |
 | "Saving needs attention" / **Retry saving** | The tablet couldn't save the order being built. Tap **Retry saving**. |
-| The sign-in screen | The station signed this tablet out. Sign in with a new code; the order is still there. |
+| **No printer yet** | This tablet is its own station. **Choose printer**, then pick how it is connected. |
+| **Allow the USB printer** | Tap **Allow USB access**, then **OK** in Android's question. |
+| A tablet that joined another can't reach it | Check that the other tablet is on, has the app open and is on the same Wi-Fi. |
+| The **Join a station** screen | The station signed this tablet out. Sign in with a new code; the order is still there. Don't choose **Use this tablet by itself** unless you mean to: its orders are then apart from the others'. |
 
 The tablet and station never send a print again by themselves. The printer can
 still finish one it was already given: if the cover is opened or the paper runs out
@@ -92,6 +100,7 @@ still finish one it was already given: if the cover is opened or the paper runs 
 ## After the event
 
 - Note the **Today** totals if you want them; they restart at 4:00 AM.
-- Orders are on the router. A factory reset erases them; back it up first if you
+- Orders are on the router, or on the tablet that is the station: uninstalling the app there
+  erases them. For the router: A factory reset erases them; back it up first if you
   want to keep them (see [the router guide](ROUTER.md)).
 - Unplug the printer before the router, or leave both off.

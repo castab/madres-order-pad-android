@@ -4,22 +4,29 @@ Two programs. The **station** owns everything that must be true once: the
 database, order numbers, the menu, Today's tally, the ticket layout and the
 printer. The **tablet** owns the order being built, and nothing else that lasts.
 
+The station is a program of its own, in a container or on a router, or it runs
+[inside the app](#a-tablet-as-the-station). Either way it is the same Go code, and tablets talk
+to it over the same HTTPS.
+
 ## Station (`server/`)
 
 | Package | Holds |
 | --- | --- |
 | `cmd/orderpadd` | The service, and the `access` and `backup` commands |
+| `mobile` | The service as a library for the app, with the calls only its host may make |
+| `internal/service` | Puts the parts together, for both |
 | `internal/order` | Menu rules, limits, names, validation, tally, the 04:00 business day |
 | `internal/ticket` | Ticket and slip layout, paper lines, ESC/POS bytes |
-| `internal/printer` | The network printer and the simulated one |
+| `internal/printer` | The printer over the network or USB, the simulated one, and none |
 | `internal/store` | SQLite, where every durable rule is a transaction |
 | `internal/station` | The print protocol: one printer job at a time. Watching the printer between them |
 | `internal/notify` | Telling open streams to look again |
 | `internal/auth` | Codes, the station's certificate and check, rate limits |
 | `internal/api` | The HTTPS endpoints |
 
-It is one static binary with no C code (`modernc.org/sqlite`), so it builds for any system
-from any other. The database uses write-ahead logging with
+As a program it is one static binary with no C code (`modernc.org/sqlite`), so it builds for any
+system from any other. Inside the app SQLite is the C original (`mattn/go-sqlite3`), as Android
+ends apps that make some of the system calls the translated one makes. The database uses write-ahead logging with
 `synchronous=FULL`, so a committed order is on storage before the first byte goes
 to the printer.
 
@@ -53,6 +60,7 @@ The socket also stops a second station from using the same data.
 | Package | Holds |
 | --- | --- |
 | `domain` | Menu, draft edits, limits, names, tally (no Android) |
+| `host` | This tablet as a station: the built-in one, its printer, and other tablets finding and joining it |
 | `station` | `Station`, the one owner of the draft and of the talk with the station; the HTTPS client, pinning, sign-in and the files on the tablet |
 | `printing` | Only the paper lines the station sends back for previews |
 | `ui` | Compose screens that show `StationState` and call `Station` |
@@ -66,10 +74,60 @@ On the tablet, in the app's private files:
 | --- | --- |
 | `draft.json` | The order being built, the print request waiting for an answer, and an order started while that one was being sent |
 | `station-cache.json` | The last menu and state, so the order can be edited while disconnected |
-| `station-link.json` | The station's address and pinned key, and the token, encrypted with an Android Keystore key. After signing out, only the address |
+| `station-link.json` | The joined station's address and pinned key, and the token, encrypted with an Android Keystore key. After signing out, only the address |
+| `mode.json` | Whether this tablet uses its own station or one it joined. Without it, a tablet that has a `station-link.json` joined one |
+| `own-link.json` | The same as `station-link.json`, for its own station |
+| `host.json` | Its own station's printer, its name for others, and whether it serves them |
+| `station/` | Its own station's database, key and certificate |
 
 Each is written beside and then renamed. A damaged draft is set aside, and the app
 says so.
+
+## A tablet as the station
+
+```
+Host tablet:   screen -> Station -> HTTPS on loopback -> built-in station -> SQLite
+                                                              |-> network printer (port 9100)
+                                                              '-> USB printer, through Android
+Other tablets: screen -> Station -> HTTPS on the Wi-Fi -------^   (only while it serves others)
+```
+
+- **The host's screen is an ordinary signed-in tablet.** Recovery from lost answers, the live
+  stream and never printing twice are the same code everywhere. It signs in with a code made
+  inside the app, which never shows.
+- **One host, no takeover.** Tablets don't copy each other's records. While the host is away the
+  others keep their draft and wait.
+- **Nothing switches by itself.** A tablet that was signed out gets the join screen and doesn't
+  become a host, or orders would split in two without anyone noticing. Changing station is
+  refused while a print is unanswered, unknown or saved but not printed. Only a station that
+  can't be reached may be left then; the order stays on screen as a new one, with a warning to
+  look at the paper.
+- **Printer.** The conversation with the printer (`internal/printer/exchange.go`) is the same over
+  USB and the network. For USB, Kotlin only moves bytes. A new printer takes over between two
+  prints, never during one. To tablets, USB and no printer have the kind `null`, as an older app
+  can't read a new name.
+- **Serving others** is off until it is asked for: the station then listens on loopback only.
+  Port 8443 opens with a foreground service, whose notification says so, which keeps the app
+  and the Wi-Fi awake. It starts only while the app is on screen.
+
+### Finding and joining
+
+Android's network service discovery (mDNS) stands in for Bluetooth:
+
+| Announced as | When | For |
+| --- | --- | --- |
+| `_orderpad-join._tcp` | The 5 minutes after **Let a tablet join** | The list on the join screen |
+| `_orderpad._tcp` | While it serves others | Tablets that already joined, to follow it to a new address |
+
+Both carry the host's name and the first 16 characters of its key's fingerprint, and never the
+code. **Anyone on the network can claim any name**, so neither is trusted. The code on the host's
+screen is the station check and the sign-in code in one: the app checks the station's key
+against the first 8 characters before it sends the other 10. A joined tablet that lost its host
+tries the announced address the same way as **Change address**, where only the pinned key counts.
+
+Each code works once and is replaced when used. It is cancelled when the time is up or on
+**Stop**. The code reaches the screen by a direct call in the app: no request can ask for one, so
+`POST /codes` still only prints.
 
 ## Where things run
 
@@ -78,9 +136,9 @@ Each part knows the next only by an address, so any of them can move:
 | Part | Runs | Is told |
 | --- | --- | --- |
 | Tablet app | On the tablet, installed by cable | The station's IP address or hostname, in the app |
-| Station | In a container (`server/Dockerfile`, `compose.yaml`), or as a plain program | The printer's IP address or hostname, and where to listen, in its settings |
+| Station | In a container (`server/Dockerfile`, `compose.yaml`), as a plain program, or in the app of one of the tablets | The printer's IP address or hostname, and where to listen, in its settings. In the app: **Order tools** |
 | Database | Inside the station: an SQLite file in its data folder | Nothing |
-| Printer | On the network | Nothing |
+| Printer | On the network, or on the USB port of a tablet that is the station | Nothing |
 
 The database isn't a container of its own, because it isn't a service: a committed order must
 be on storage before the first byte goes to the printer, and SQLite does that without another
@@ -115,7 +173,7 @@ HTTPS under `/v1`. Every request except `health` and `pair` carries
 | `POST /preview`, `GET /orders/{id}/paper` | Paper lines for the screen |
 | `POST /printer/test` | Test slip |
 | `/menu/choices…`, `POST /tally/reset`, `POST /numbers/reset` | Menu edits and resets |
-| `POST /sim` | Printer faults, only with the simulated printer |
+| `POST /sim` | Printer faults. 404 unless the printer is the simulated one |
 
 ## The queue
 
@@ -215,7 +273,8 @@ good evidence, but it is not proof of what is on the paper.
   certificate's dates are fixed far apart, because the station may have no clock
   of its own.
 - **Codes** are 10 characters, single use, good for an hour by the station's
-  uptime, at most 5 per request and 10 unused, and are forgotten on restart.
+  uptime, at most 5 per request and 10 unused, and are forgotten on restart. One shown on a
+  host tablet lasts at most the 5 minutes that it can be found.
 - **Tokens** do not expire. The station stores only their hashes.
 - **Guessing** is limited to 5 failed sign-ins per address, and 100 in all, per 15
   minutes. Requests are limited to 64 KiB and have timeouts.

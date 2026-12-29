@@ -381,7 +381,9 @@ public class CheckReleaseSigning {
             command.addAll(List.of("-p", copy.toString()));
             command.addAll(Arrays.asList(tasks));
             command.addAll(List.of("--continue", "--console=plain", "--no-watch-fs",
-                "-Dorg.gradle.jvmargs=-Xmx1536m", "-x", ":app:lintVitalRelease"));
+                "-Dorg.gradle.jvmargs=-Xmx1536m",
+                // Signing doesn't care for which processors, and one builds sooner.
+                "-PorderpadAbis=x86_64", "-x", ":app:lintVitalRelease"));
             Path log = work.resolve("build-" + ++builds + ".log");
             int code = start(log, environment, command.toArray(new String[0]));
             return new Build(code != 0, new String(Files.readAllBytes(log)));
@@ -403,21 +405,25 @@ public class CheckReleaseSigning {
             return process.waitFor();
         }
 
-        /** Copies only what Git tracks or would track, so never the owner's settings or keys. */
+        /**
+         * Copies the app, and the station that is built into it. Only what Git tracks or would track,
+         * so never the owner's settings, keys or orders.
+         */
         void copyProject() throws Exception {
             Files.createDirectories(copy);
             Files.createDirectories(work.resolve("android-home"));
             Path list = work.resolve("files.txt");
-            Process git = new ProcessBuilder("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
-                .directory(project.toFile())
+            Process git = new ProcessBuilder("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+                    "--", "android", "server")
+                .directory(project.getParent().toFile())
                 .redirectOutput(list.toFile())
                 .redirectError(ProcessBuilder.Redirect.INHERIT)
                 .start();
             if (git.waitFor() != 0) throw new IOException("Git couldn't list the project's files.");
             for (String file : Files.readString(list).split("\0")) {
-                Path from = project.resolve(file);
+                Path from = project.getParent().resolve(file);
                 if (!Files.isRegularFile(from, LinkOption.NOFOLLOW_LINKS)) continue;
-                Path to = copy.resolve(file);
+                Path to = work.resolve(file);
                 Files.createDirectories(to.getParent());
                 Files.copy(from, to);
             }

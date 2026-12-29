@@ -3,7 +3,9 @@ import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
 import java.util.Properties
+import javax.inject.Inject
 import javax.naming.ldap.LdapName
+import org.gradle.process.ExecOperations
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -48,10 +50,15 @@ val signingKeystore = signingValues["ORDERPAD_KEYSTORE"]?.let { path ->
     runCatching { rootDir.toPath().resolve(path).toFile() }.getOrNull()
 }
 
+// The tablet runs arm64-v8a and the emulator x86_64. While working, -PorderpadAbis=x86_64 builds one.
+val stationAbis = providers.gradleProperty("orderpadAbis").orElse("arm64-v8a,x86_64").get().split(",")
+
 android {
     namespace = "com.madrestacoshop.orderpad"
     compileSdk = 37
     buildToolsVersion = "36.0.0"
+    // Builds the station's library. From r28 on, its libraries fit devices with 16 KB pages.
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "com.madrestacoshop.orderpad"
@@ -60,6 +67,8 @@ android {
         versionCode = providers.gradleProperty("orderpadVersionCode").orNull?.toInt() ?: commitCount
         versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The processors the station's library is built for.
+        ndk { abiFilters += stationAbis }
     }
 
     signingConfigs {
@@ -102,6 +111,75 @@ android {
         // Versions are pinned on purpose; upgrades are a deliberate change.
         disable += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
     }
+}
+
+/** Builds the station in ../server as an Android library, so a tablet can be its own station. */
+@CacheableTask
+abstract class BuildStationLibrary : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
+    @get:Input abstract val abis: ListProperty<String>
+    @get:Input abstract val minSdk: Property<Int>
+    @get:Input abstract val version: Property<String>
+    @get:Input abstract val ndkVersion: Property<String>
+    @get:Internal abstract val server: DirectoryProperty
+    @get:Internal abstract val sdk: DirectoryProperty
+    @get:OutputFile abstract val library: RegularFileProperty
+    @get:Inject abstract val processes: ExecOperations
+
+    @TaskAction
+    fun build() {
+        val module = server.get().asFile
+        if (!module.resolve("go.mod").isFile) throw GradleException("The station's source isn't at $module. The app is built from the whole repository.")
+        val ndk = sdk.get().asFile.resolve("ndk/${ndkVersion.get()}")
+        if (!ndk.isDirectory) {
+            throw GradleException("NDK ${ndkVersion.get()} isn't installed. In Android Studio, open SDK Manager > SDK Tools, show package details, and install it.")
+        }
+        // Both tools come from the station's go.mod, so everyone builds with the same ones.
+        val tools = temporaryDir.resolve("bin").apply { mkdirs() }
+        try {
+            processes.exec {
+                workingDir = module
+                commandLine("go", "build", "-o", tools.path + File.separator, "golang.org/x/mobile/cmd/gomobile", "golang.org/x/mobile/cmd/gobind")
+            }
+        } catch (e: Exception) {
+            throw GradleException("The station couldn't be built. The app needs Go 1.27 or newer on the PATH; see README.md.", e)
+        }
+        val names = mapOf("arm64-v8a" to "android/arm64", "x86_64" to "android/amd64")
+        val targets = abis.get().map { names[it] ?: throw GradleException("The station isn't built for $it, only for ${names.keys}.") }
+        val gomobile = tools.listFiles().orEmpty().first { it.nameWithoutExtension == "gomobile" }
+        processes.exec {
+            workingDir = module
+            // Windows may spell it Path, and a second spelling would be ignored.
+            val path = environment.keys.firstOrNull { it.equals("PATH", true) } ?: "PATH"
+            environment(path, tools.path + File.pathSeparator + environment[path])
+            environment("ANDROID_HOME", sdk.get().asFile.path)
+            environment("ANDROID_NDK_HOME", ndk.path)
+            commandLine(
+                gomobile.path, "bind", "-target=${targets.joinToString(",")}", "-androidapi", minSdk.get().toString(),
+                "-javapkg", "com.madrestacoshop.orderpad.go", "-trimpath",
+                "-ldflags", "-s -w -X orderpad/mobile.version=${version.get()}",
+                "-o", library.get().asFile.path, "./mobile",
+            )
+        }
+    }
+}
+
+val stationLibrary = tasks.register<BuildStationLibrary>("buildStationLibrary") {
+    group = "build"
+    description = "Builds the station for Android from the server folder."
+    val module = rootProject.layout.projectDirectory.dir("../server")
+    server = module
+    sources.from(module.asFileTree.matching {
+        include("go.mod", "go.sum", "mobile/**", "internal/**")
+        exclude("**/*_test.go")
+    })
+    abis = stationAbis
+    minSdk = android.defaultConfig.minSdk
+    // The app's version, without a rebuild for every commit.
+    version = android.defaultConfig.versionName
+    ndkVersion = android.ndkVersion
+    sdk = androidComponents.sdkComponents.sdkDirectory
+    library = layout.buildDirectory.file("station/station.aar")
 }
 
 /** Fails unless the settings name a private key that can be opened, has a certificate, and isn't a debug key. */
@@ -192,6 +270,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(files(stationLibrary.flatMap { it.library }))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)

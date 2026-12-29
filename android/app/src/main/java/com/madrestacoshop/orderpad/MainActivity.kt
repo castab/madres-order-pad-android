@@ -39,7 +39,9 @@ class MainActivity : ComponentActivity() {
         // ask about a print whose answer was lost. None of this ever prints.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                station.host?.onScreen()
                 launch { station.listen() }
+                launch { station.seek() }
                 station.keepCurrent()
             }
         }

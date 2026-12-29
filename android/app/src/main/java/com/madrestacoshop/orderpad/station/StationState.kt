@@ -29,6 +29,11 @@ data class StationState(
     val loading: Boolean = true,
     /** Signed in to a station. Until then only the sign-in screen shows. */
     val paired: Boolean = false,
+    /** That station is this tablet itself. */
+    val own: Boolean = false,
+    /** The screen for joining another station is open, over an order that goes on. */
+    val joining: Boolean = false,
+    /** Where the joined station is, or the last one was. */
     val address: String = "",
     val signInProblem: String? = null,
     val draftId: String = "",
@@ -73,6 +78,9 @@ data class StationState(
 ) {
     /** An unknown outcome nobody has checked: nothing else prints until they do. */
     val unresolved: Attempt? get() = latestAttempt?.takeIf { it.unresolved }
+
+    /** Nothing about an order is open that only the station it went to can settle. */
+    val settled: Boolean get() = pending == null && lockedTicket == null && unresolved == null
 
     /** The draft on screen was submitted and the station hasn't said what became of it. */
     val awaiting: Boolean get() = pending?.reprint == false && sent == null

@@ -40,10 +40,8 @@ type Server struct {
 	Store   *store.Store
 	Codes   *auth.Codes
 	Limiter *auth.Limiter
-	// Simulated is set only when no real printer is configured.
-	Simulated *printer.Simulated
-	Log       *slog.Logger
-	Version   string
+	Log     *slog.Logger
+	Version string
 
 	streams streams
 }
@@ -96,9 +94,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/events", s.events)
 	paired("POST /v1/tally/reset", s.resetTally)
 	paired("POST /v1/numbers/reset", s.resetNumbers)
-	if s.Simulated != nil {
-		paired("POST /v1/sim", s.sim)
-	}
+	paired("POST /v1/sim", s.sim)
 	return mux
 }
 
@@ -234,7 +230,7 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request, _ string) (any, er
 		return nil, failure{http.StatusTooManyRequests, codeLimited, "Too many tries. Wait a few minutes, then try again."}
 	}
 	if !s.Codes.Redeem(in.Code) {
-		return nil, failure{http.StatusForbidden, codeBadCode, "That code isn't valid or has expired. Print a new one."}
+		return nil, failure{http.StatusForbidden, codeBadCode, "That code isn't valid or has expired. Get a new one."}
 	}
 	s.Limiter.Succeeded(from)
 	name := order.Trim(order.CleanCustomerName(in.Name))
@@ -548,6 +544,10 @@ func (s *Server) resetNumbers(_ http.ResponseWriter, _ *http.Request, deviceID s
 }
 
 func (s *Server) sim(_ http.ResponseWriter, r *http.Request, _ string) (any, error) {
+	simulated := s.Station.Simulated()
+	if simulated == nil {
+		return nil, failure{http.StatusNotFound, codeInvalid, "The printer isn't simulated."}
+	}
 	var in struct{ Mode printer.Mode }
 	if err := decode(r, &in); err != nil {
 		return nil, err
@@ -555,7 +555,7 @@ func (s *Server) sim(_ http.ResponseWriter, r *http.Request, _ string) (any, err
 	if !in.Mode.Valid() {
 		return nil, invalid("Unknown printer mode.")
 	}
-	s.Simulated.SetMode(in.Mode)
+	simulated.SetMode(in.Mode)
 	s.Station.PrinterState()
 	return nil, nil
 }

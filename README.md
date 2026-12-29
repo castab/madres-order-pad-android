@@ -4,8 +4,14 @@ An order pad for Madres Taco Shop that works with no internet connection:
 
 - an **Android tablet** app (Samsung Galaxy Tab S6 Lite) that takes the order, and
 - an **order station**, a small Go service that keeps the database, numbers the
-  orders and drives an Epson TM-T88V over Ethernet. It runs in
-  [a container](#run-the-station) on any computer the tablet can reach.
+  orders and drives an Epson TM-T88V.
+
+The station is also built into the app, so there are two ways to run it:
+
+| | Runs the station | For |
+| --- | --- | --- |
+| [**A tablet by itself**](#use-a-tablet-by-itself), as the app starts | The tablet, with the printer on its USB port or on the network. Other tablets can join it | One tablet, or a few |
+| [**A station of its own**](#run-the-station) | [A container](#run-the-station) on any computer the tablets can reach, or [a router](docs/ROUTER.md) | Many tablets, or records kept off the tablets |
 
 ```mermaid
 flowchart LR
@@ -16,7 +22,7 @@ flowchart LR
     station -- "Ethernet, port 9100" --> printer
 ```
 
-No prices, no accounts, no browser pages. The behavioral reference is
+The app talks to its built-in station in the same way. No prices, no accounts, no browser pages. The behavioral reference is
 [castab/madres-order-pad at 517679c](https://github.com/castab/madres-order-pad/tree/517679c3996a044cceef1b340bfa479507aac972).
 
 **Taking an order.** Each tap adds a taco, and toppings can differ from taco to taco.
@@ -57,7 +63,9 @@ These are from a tablet emulator with a simulated printer.
   writes it when you open the `android` folder).
 - JDK 17 or newer in `JAVA_HOME` (built with JDK 25.0.2).
 - Docker with Compose, such as Docker Desktop, to run the station.
-- Go 1.27 or newer, to work on the station: `winget install GoLang.Go`.
+- Go 1.27 or newer: `winget install GoLang.Go`. The app needs it too, to build the station in.
+- Android NDK 28.2.13676358, for the same reason. Android Studio's SDK Manager has it under
+  **SDK Tools > NDK (Side by side)**, with **Show Package Details** ticked.
 - Internet for the first build, to download dependencies.
 
 Android versions are in [libs.versions.toml](android/gradle/libs.versions.toml):
@@ -72,6 +80,53 @@ Ethernet while its cover is open or its paper is out, so the station can only re
 that it didn't answer. Epson's
 [technical reference](https://files.support.epson.com/pdf/pos/bulk/tm-t88v_trg_en_revf.pdf)
 describes the switch on pages 55, 60 and 62.
+
+**With an Ethernet board in the printer, USB is off** until the printer is fixed to its built-in
+USB port. Its automatic mode, as delivered, then uses only the board (page 66 of the same
+guide). To change it, use the Feed button, following what the printer prints (pages 68 and 71 to
+73): turn it on holding **Feed**, hold **Feed** again when it pauses, press it three times and
+hold for the settings, then pick the interface. While it is fixed to USB, nothing can print over
+Ethernet; choose **Automatic** the same way to go back.
+
+## Use a tablet by itself
+
+A new installation opens on the order screen and is its own station. Tablets that were
+signed in to a station before an update stay with it.
+
+**Choose the printer** in **Order tools > Printer**. Until then orders can be built but not
+printed, and no order number is used.
+
+| Connected by | Needs |
+| --- | --- |
+| **USB cable** | A USB-C (OTG) adapter, and a printer whose [USB port is on](#set-up-the-printer). Android asks once whether the app may use the printer. The Tab S6 Lite has one port, so to charge it meanwhile, use a hub that also charges |
+| **Network** | The printer's IP address, on the network the tablet is on |
+| **Simulated** | Nothing. It is for practice: nothing comes out on paper |
+
+![The first start: an empty order, with a note that no printer is chosen yet](docs/screenshots/16-first-start.png)
+
+### Let other tablets join
+
+It works like pairing a Bluetooth device, but over the Wi-Fi: both tablets must be on the
+same network, or one on the other's hotspot.
+
+1. On the tablet with the printer: **Order tools > Other tablets > Let a tablet join**. For 5
+   minutes others can find it, and it shows a code.
+2. On the other tablet: **Order tools > Join another station**. Pick the first one from the
+   list and type the code.
+
+![Order tools with a code to join, and one tablet that has](docs/screenshots/17-let-a-tablet-join.png)
+
+Each code lets in one tablet, which then stays signed in. Some Wi-Fi networks keep tablets from
+finding each other; then use **Enter an address instead** with the address shown under the
+code. Leave **Station check** empty there, as this code includes it.
+
+- **The first tablet has to stay on**, in reach and preferably on power: it saves and prints for
+  all. A notification shows while it serves others. If it goes away, the others keep the order
+  being built and wait. They find it again by themselves if its address changed.
+- **Its orders are on that tablet only.** Uninstalling the app, or losing the tablet, loses them.
+- Nothing moves between stations. A tablet that joins another one leaves its own orders behind,
+  and finds them again with **Sign out of this station**, then **Use this tablet by itself**.
+- A tablet never changes station by itself, or while a print is unsettled.
 
 ## Try it on this computer
 
@@ -108,8 +163,11 @@ the development computer.
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -e shell am start -n com.madrestacoshop.orderpad/.MainActivity
 ```
 
-**4. Sign in** with address `10.0.2.2:8443` (how the emulator reaches this
-computer), and the station check and code from step 2.
+**4. Sign in**: **Order tools > Join another station > Enter an address instead**, with address
+`10.0.2.2:8443` (how the emulator reaches this computer), and the station check and code from
+step 2.
+
+To try only the app, skip steps 1, 2 and 4 and choose the simulated printer.
 
 With `-printer sim`, **Order tools** (the gear at the top right) can make the printer
 run out of paper, unplug, break mid-send or run slowly, to practice recovery.
@@ -230,7 +288,7 @@ A code pairs one tablet, once, within an hour; the tablet then stays signed in
 until you sign it out. The slip also carries a **station check**, which the app
 compares with the station's key before it sends the code.
 
-On the sign-in screen, type the station's **address**: an IP address or a hostname, with a
+Open **Order tools > Join another station > Enter an address instead**. Type the station's **address**: an IP address or a hostname, with a
 port if it isn't 8443, such as `192.168.1.20` or `station.example.com:443`. Then the check
 and the code.
 
@@ -245,7 +303,8 @@ In the `server` folder, after `docker compose exec station`:
 `docker compose logs` shows the station's log: no names, orders or codes.
 
 A signed-in tablet can also print slips: **Order tools > Print a sign-in code**.
-Codes made from a tablet are only printed, never shown on its screen.
+Those codes are only printed, never shown on its screen. Only a tablet that is
+[its own station](#let-other-tablets-join) shows a code, for itself.
 
 ### When the station moves
 
@@ -253,6 +312,8 @@ If the **same** station gets another address, open **Order tools > Station > Cha
 address** on the tablet. It looks for the station there first, and changes nothing unless it
 finds the one it is signed in to. The sign-in, the order being built and a print still
 waiting for its answer are kept.
+
+A tablet that serves others is followed to a new address without this.
 
 For a **different** station, sign out, then sign in to it with one of its codes.
 
@@ -286,6 +347,14 @@ values in place of the X's, then:
 ```powershell
 .\gradlew.bat connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.madrestacoshop.orderpad.LiveStationTest" "-Pandroid.testInstrumentationRunnerArguments.stationAddress=10.0.2.2:8443" "-Pandroid.testInstrumentationRunnerArguments.stationCheck=XXXX-XXXX" "-Pandroid.testInstrumentationRunnerArguments.stationCode=XXXXX-XXXXX"
 ```
+
+The same test also runs against the station built into the app, with
+`"-Pandroid.testInstrumentationRunnerArguments.ownStation=true"` in place of the station's
+three. It uses the app's own records and resets their counters, so only run it on an emulator.
+
+The app holds the station for both `arm64-v8a` (tablets) and `x86_64` (emulators). While
+working, `-PorderpadAbis=x86_64` builds just that one, in about half the time. Release builds
+need both.
 
 After changing how releases are signed, run this. It builds temporary copies with throwaway
 keys, takes two to three minutes and needs no real key. It is a Java program, for any system:
@@ -665,7 +734,8 @@ commits, and Android refuses a lower one than it has.
 key as the app already installed. Release builds used to get the computer's debug key unless
 another was named, so a tablet set up that way refuses the first one signed with the upload key.
 The app then has to be uninstalled first, which erases the tablet's sign-in and any order in
-progress; orders already sent stay on the station. Moving between a USB install and one from
+progress; orders already sent stay on the station, unless the tablet is its own station: then
+they are erased too. Moving between a USB install and one from
 Google Play is the same, since Google signs with its own key.
 
 ## When something goes wrong
@@ -688,8 +758,14 @@ Ethernet (2026-12-24):
 | Check | Result |
 | --- | --- |
 | Station tests (`go test`), including a fake port-9100 printer | All passed |
-| App unit tests (`testDebugUnitTest`) | 94 passed (2026-12-26) |
-| App screen and rotation tests on the emulator | 28 passed (2026-12-26) |
+| App unit tests (`testDebugUnitTest`) | 124 passed (2026-12-28) |
+| App screen and rotation tests on the emulator | 30 passed (2026-12-28) |
+| `LiveStationTest` against the station built into the app, on an x86_64 emulator with the simulated printer (2026-12-28) | Passed: refused without a printer and no number used, then the same as below |
+| One emulator as the station of another, reached by a typed address through `adb forward` (2026-12-28) | `LiveStationTest` passed from this version and from the one before. A tablet stays signed in while the host restarts, and is refused once signed out from it |
+| The station built into the app on the real SM-P610 (Android 13), as a separate debug build (2026-12-28) | `LiveStationTest` passed with the simulated printer. The first start took about 8 seconds, once |
+| That tablet and the real TM-T88V over USB, fixed to USB in the printer (2026-12-28) | Printer offered; test slip and two orders printed, both confirmed by the printer in about a second. Refused with the cover open, with no order number used, and nothing printed by itself after closing it |
+| The SM-P610 as the station for a Galaxy S10e (Android 12) on the same Wi-Fi, simulated printer (2026-12-28) | Found by name; a wrong and a cancelled code refused; joined; one sequence of numbers. The phone could still order with the tablet's screen off, for about 5 minutes in forced deep sleep and told that it was on battery. When the Wi-Fi gave the tablet a new address, the phone found it without a new code, with its app open, and ordered |
+| A tablet emulator signed in to a station, updated to this version (2026-12-28) | Still signed in to that station |
 | `LiveStationTest`: emulator app against the station in its container (2026-12-26) | Passed: sign-in, order, queue, preview, menu edits, reprint, resets, sign-out |
 | Order queue by hand on the emulator, with a second signed-in client | Orders and **Done** show on both at once; 22 open orders; a failed print; the station stopped and restarted with the queue open |
 | Printer status by hand on the emulator, changed from a second client | Cover open, out of paper, unplugged, paper low and ready each showed within a second, with no request from the tablet |
@@ -709,6 +785,12 @@ Ethernet (2026-12-24):
 
 Not verified:
 
+- **A tablet as the station, on real hardware:** the USB cable pulled during a print, the printer
+  over the network, joining over a hotspot, a joined tablet's order on paper, and serving with the
+  screen off for longer or really on battery. In the one try with a hotspot,
+  the S10e, which has no active SIM card, didn't turn it on.
+- **Phones:** the screens are made for tablets. The order screen was fitted to phones and checked
+  on the S10e, upright and sideways (2026-12-28). The other screens weren't checked for this.
 - **The router:** GL.iNet's firmware and the real hardware, including whether Wi-Fi
   devices really can't reach the printer, and whether the printer gets its address
   if it powers up before the router is ready.
@@ -726,6 +808,7 @@ Not verified:
   says printing recovers by itself when the cover is closed. The station reports such
   a print as unknown, so look at the paper before reprinting.
 - Every print needs the station. There is no offline queue.
+- A tablet that is its own station has no backup of its orders, and no other tablet takes over.
 - A numbered order that was never printed still counts in **Today**.
 - There is no export of past orders. **Recent** lists the last 50 sent from the
   tablet; signing in again starts that list over, though the station keeps them all.

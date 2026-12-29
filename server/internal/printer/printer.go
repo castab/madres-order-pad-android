@@ -2,7 +2,11 @@
 // one of three outcomes, and nothing is ever retried or resent.
 package printer
 
-import "orderpad/internal/ticket"
+import (
+	"encoding/json"
+
+	"orderpad/internal/ticket"
+)
 
 // Kind says whether paper is really involved.
 type Kind string
@@ -10,7 +14,18 @@ type Kind string
 const (
 	KindNetwork   Kind = "NETWORK"
 	KindSimulated Kind = "SIMULATED"
+	KindUSB       Kind = "USB"
+	KindNone      Kind = "NONE"
 )
+
+// MarshalJSON tells tablets only the kinds that the first apps knew, as those
+// can't read an answer that has another. The rest are null: not said.
+func (k Kind) MarshalJSON() ([]byte, error) {
+	if k == KindNetwork || k == KindSimulated {
+		return json.Marshal(string(k))
+	}
+	return []byte("null"), nil
+}
 
 // Link is how well the station can reach the printer.
 type Link string

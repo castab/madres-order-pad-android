@@ -41,10 +41,13 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.madrestacoshop.orderpad.R
+import com.madrestacoshop.orderpad.host.Host
+import com.madrestacoshop.orderpad.host.HostState
+import com.madrestacoshop.orderpad.host.PrinterChoice
 import com.madrestacoshop.orderpad.station.AttemptStatus
 import com.madrestacoshop.orderpad.station.PrinterLink
-import com.madrestacoshop.orderpad.station.PrinterState
 import com.madrestacoshop.orderpad.station.Notice
 import com.madrestacoshop.orderpad.station.NoticeKind
 import com.madrestacoshop.orderpad.station.SavedOrder
@@ -139,7 +142,14 @@ private fun ToastButton(text: String, enabled: Boolean, onClick: () -> Unit) {
 
 /** Comes and goes by itself, so it must not stand above anything staff tap. */
 @Composable
-fun PrinterNotice(printer: PrinterState, vm: OrderViewModel) {
+fun PrinterNotice(state: StationState, vm: OrderViewModel) {
+    val printer = state.printer
+    val host = vm.station.host.takeIf { state.own }
+    val own = host?.state?.collectAsStateWithLifecycle()?.value
+    if (own != null && (own.choosePrinter || own.allowPrinter)) {
+        OwnPrinterNotice(own, host, vm)
+        return
+    }
     val blocker = printer.blocker
     if (printer.link != PrinterLink.CHECKING && blocker != null) {
         SectionCard(color = Brand.ExceptionTint, borderColor = Brand.Exception) {
@@ -159,6 +169,30 @@ fun PrinterNotice(printer: PrinterState, vm: OrderViewModel) {
         SectionCard(color = Brand.GoldTint, borderColor = Brand.Gold) {
             Text("Receipt paper is low", style = MaterialTheme.typography.titleMedium)
             Text("Load a fresh roll soon — printing still works.")
+        }
+    }
+}
+
+/** What this tablet needs before it can print by itself. */
+@Composable
+private fun OwnPrinterNotice(own: HostState, host: Host, vm: OrderViewModel) {
+    val attached = own.usb.device
+    SectionCard(color = Brand.GoldTint, borderColor = Brand.Gold) {
+        if (own.allowPrinter) {
+            Text("Allow the USB printer", style = MaterialTheme.typography.titleMedium)
+            Text("Android asks once whether this app may use it.")
+            SecondaryButton("Allow USB access", onClick = host::allowUsb)
+        } else {
+            Text("No printer yet", style = MaterialTheme.typography.titleMedium)
+            Text("Orders can be built, but not printed.")
+            if (attached != null) {
+                PrimaryButton(
+                    "Use $attached",
+                    onClick = { host.usePrinter(PrinterChoice(PrinterChoice.Kind.USB)) },
+                    enabled = !own.busy,
+                )
+            }
+            SecondaryButton("Choose printer", onClick = { vm.toolsOpen = true })
         }
     }
 }
