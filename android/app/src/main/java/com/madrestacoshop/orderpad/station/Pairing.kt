@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl
 import java.io.File
 import java.io.IOException
 
@@ -66,10 +67,22 @@ private data class Health(val ok: Boolean = false)
 private data class PairAnswer(val deviceId: String, val token: String)
 
 private const val BAD_ADDRESS = "That address isn't valid. Use an IP address or a hostname, such as 192.168.1.20 or station.example.com."
+private const val PRINTER_ADDRESS =
+    "That is a receipt printer's address: port 9100 is for printing. Use the station's address."
 private const val WRONG_CHECK =
     "The station check doesn't match, so nothing was sent. Compare it with the slip and check the address."
 private const val NOT_THERE = "Can't reach the station at that address."
 private const val CODE_LOST = "The station didn't answer. The code may be used up: print a new one and try again."
+
+/** Raw printing. A printer puts whatever it is sent on paper, also the start of a TLS connection. */
+private const val PRINTER_PORT = 9100
+
+/** Where to look for a station. Throws [StationError] for an address that isn't to be contacted. */
+private fun newAddress(input: String): HttpUrl {
+    val url = stationUrl(input) ?: throw StationError.Refused(BAD_ADDRESS)
+    if (url.port == PRINTER_PORT) throw StationError.Refused(PRINTER_ADDRESS)
+    return url
+}
 
 /** The sign-in to one station, kept in the file [name]. */
 class StationPairing(
@@ -103,7 +116,7 @@ class StationPairing(
         withContext(io) { stored()?.let { stationUrl(it.address) }?.asAddress() }
 
     suspend fun move(address: String): Link = withContext(io) {
-        val url = stationUrl(address) ?: throw StationError.Refused(BAD_ADDRESS)
+        val url = newAddress(address)
         val stored = stored() ?: throw StationError.SignedOut()
         val token = secrets.open(stored.token) ?: throw StationError.SignedOut()
         // Only the station holding the pinned key can answer, and the token isn't sent to find out.
@@ -124,7 +137,7 @@ class StationPairing(
 
     suspend fun pair(address: String, check: String, code: String, deviceName: String): Link =
         withContext(io) {
-            val url = stationUrl(address) ?: throw StationError.Refused(BAD_ADDRESS)
+            val url = newAddress(address)
             // Nothing is sent until the key that answers matches the check on the slip.
             val key = try {
                 readServerKey(url.host, url.port)

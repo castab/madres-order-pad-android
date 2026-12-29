@@ -256,6 +256,23 @@ class HttpStationApiTest {
         assertEquals(asked, server.requestCount)
     }
 
+    /** A printer would put the start of the TLS connection on paper. */
+    @Test
+    fun aPrintersAddressIsNeverContacted(): Unit = runBlocking {
+        val pairing = signedIn()
+
+        for (typed in listOf("127.0.0.1:9100", "https://127.0.0.1:9100/")) {
+            val joining = failure<StationError.Refused> {
+                runBlocking { pairing.pair(typed, check, "ABCDEFGHJK", "Tablet") }
+            }
+            assertTrue(joining.message!!.contains("printer's address"))
+            val moving = failure<StationError.Refused> { runBlocking { pairing.move(typed) } }
+            assertTrue(moving.message!!.contains("printer's address"))
+        }
+
+        assertEquals("127.0.0.1:${server.port}", pairing.current()!!.address)
+    }
+
     @Test
     fun signingOutForgetsTheTokenButNotTheAddress(): Unit = runBlocking {
         val pairing = signedIn()
