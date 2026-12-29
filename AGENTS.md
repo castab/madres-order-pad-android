@@ -2,7 +2,8 @@
 
 An order pad for Madres Taco Shop that works with no internet. An Android tablet app
 (`android/`, Kotlin and Compose) takes orders. A Go "station" (`server/`) keeps the
-database, numbers orders and prints them on an Epson TM-T88V. It runs inside the app, where a
+database, numbers orders and prints them on an Epson TM-T88V, or over USB on a Star
+TSP143IIIU that nobody has tried yet. It runs inside the app, where a
 tablet is its own station and may serve others (the default), or in a container on any computer;
 a GL.iNet GL-MT3000 router is one special case. They talk HTTPS, also within one tablet.
 
@@ -118,6 +119,8 @@ go run ./cmd/orderpadd serve -printer sim -listen 127.0.0.1:8443 -data data
 - **Database:** add the next numbered file in `server/internal/store/migrations`.
   Never edit one that has run anywhere, or the station refuses to start. Each
   upgrade runs in one transaction, so no `VACUUM` or `PRAGMA foreign_keys`.
+- **The Star:** `internal/ticket/startest` is a pretend one, written from Star's specification alone.
+  Correct it when a real printer shows otherwise, never to make a test pass.
 - **Paper output:** `server/testdata/golden` is frozen output, and nothing regenerates
   it. Edit it only for an intended change. The kitchen ticket's layout is the station's
   own; the rest is from the old Kotlin formatter.

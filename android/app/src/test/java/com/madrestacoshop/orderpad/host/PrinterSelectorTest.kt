@@ -12,7 +12,11 @@ private fun device(
     name: String? = "TM-T88V",
     interfaceClass: Int = CLASS_PRINTER,
     endpoints: List<UsbEndpointInfo> = listOf(bulkOut, bulkIn),
-) = UsbDeviceInfo(key, vendor, 0x0202, name, listOf(UsbInterfaceInfo(0, interfaceClass, endpoints)))
+    product: Int = 0x0202,
+) = UsbDeviceInfo(key, vendor, product, name, listOf(UsbInterfaceInfo(0, interfaceClass, endpoints)))
+
+private fun star(key: String = "star", interfaceClass: Int = CLASS_PRINTER) =
+    device(key, STAR_VENDOR_ID, "Star TSP143IIIU", interfaceClass, product = STAR_TSP100_PRODUCT_ID)
 
 private fun chosen(selection: UsbSelection) = (selection as UsbSelection.Chosen).target
 
@@ -36,9 +40,25 @@ class PrinterSelectorTest {
     fun `nothing, another maker and an unusable device are told apart`() {
         assertEquals(UsbSelection.NoPrinter, selectPrinter(emptyList()))
         assertEquals(UsbSelection.NoPrinter, selectPrinter(listOf(device("kb", vendor = 1, interfaceClass = 3))))
-        assertEquals(UsbSelection.NotEpson, selectPrinter(listOf(device("star", vendor = 0x0519))))
+        assertEquals(UsbSelection.Unknown, selectPrinter(listOf(device("other", vendor = 0x0A5F))))
+        // Another line of Star's, with other commands.
+        assertEquals(UsbSelection.Unknown, selectPrinter(listOf(device("tsp650", vendor = STAR_VENDOR_ID))))
         assertEquals(UsbSelection.Unsupported, selectPrinter(listOf(device("a", endpoints = listOf(bulkIn)))))
         assertEquals(UsbSelection.Unsupported, selectPrinter(listOf(device("a", interfaceClass = 3))))
+    }
+
+    @Test
+    fun `a Star is chosen and told from an Epson`() {
+        listOf(CLASS_PRINTER, CLASS_VENDOR).forEach {
+            assertEquals(true, chosen(selectPrinter(listOf(star(interfaceClass = it)))).device.isStar)
+        }
+        assertEquals(false, chosen(selectPrinter(listOf(device("a")))).device.isStar)
+    }
+
+    @Test
+    fun `with a Star and an Epson receipt printer attached neither is guessed`() {
+        assertEquals(UsbSelection.Several(2), selectPrinter(listOf(device("a"), star())))
+        assertEquals("star", chosen(selectPrinter(listOf(device("office", name = "ET-8550"), star()))).device.key)
     }
 
     @Test

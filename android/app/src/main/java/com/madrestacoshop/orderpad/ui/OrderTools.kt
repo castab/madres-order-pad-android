@@ -114,6 +114,7 @@ private fun PrinterCard(state: StationState, printer: PrinterState, vm: OrderVie
                     when {
                         it.paperOut -> "out"
                         it.paperNearEnd -> "low"
+                        it.lowUnknown -> "in (this printer doesn't say when it is low)"
                         else -> "OK"
                     },
                 style = MaterialTheme.typography.bodyMedium,

@@ -104,6 +104,23 @@ address don't depend on the printer, which was simulated for them.
 - [ ] The second joins over the first one's hotspot.
 - [ ] A tablet signed in to a station before the update is still signed in to it afterwards.
 
+## A Star TSP143IIIU over USB
+
+Nothing here has been tried. On a tablet that is its own station, with **USB cable** chosen. After
+each fault, confirm **nothing printed by itself**.
+
+- [ ] Plugging in the printer offers it by name, and the state says **Ready**. If not, note the message, with its numbers.
+- [ ] The test slip prints, whole and centered, and cuts. Accents are right.
+- [ ] An order with **Customer copy** on: two pieces of paper, both cut. Time from tap to cut: ______
+- [ ] A long name, and an order with several plates.
+- [ ] Two orders in a row: each prints once.
+- [ ] Cover open, then out of paper: each named, refused, no number used.
+- [ ] Cover opened during a long print: **Outcome unknown**. Closing it prints nothing more.
+- [ ] Paper runs out during a long print: the same.
+- [ ] USB cable pulled during a long print: **Outcome unknown**. Once back, the next order prints right, or say whether the printer must be turned off and on.
+- [ ] Printer turned off and on between two orders: the second prints.
+- [ ] The Epson over USB still prints a test slip.
+
 ## Endurance
 
 - [ ] 20 consecutive orders: 20 tickets, numbers in sequence, none missing or doubled.

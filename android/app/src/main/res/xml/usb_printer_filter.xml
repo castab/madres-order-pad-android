@@ -2,4 +2,6 @@
 <resources>
     <!-- Seiko Epson vendor ID (0x04B8). No product ID is assumed. -->
     <usb-device vendor-id="1208" />
+    <!-- Star Micronics (0x0519), TSP100 family, such as the TSP143IIIU. -->
+    <usb-device vendor-id="1305" product-id="3" />
 </resources>
