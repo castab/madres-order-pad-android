@@ -25,6 +25,9 @@ server/data/
 # Never commit signing material
 *.jks
 *.keystore
+*.p12
+*.pfx
+keystore.properties
 
 # This computer's station settings, and backups, which hold the station's private key
 server/.env

@@ -261,12 +261,16 @@ For a **different** station, sign out, then sign in to it with one of its codes.
 From the `android` folder:
 
 ```powershell
-.\gradlew.bat clean assembleDebug assembleRelease
+.\gradlew.bat clean :app:assembleDebug
 ```
 
 ```powershell
-.\gradlew.bat testDebugUnitTest lintDebug
+.\gradlew.bat :app:testDebugUnitTest :app:lintDebug
 ```
+
+None of this needs a signing key. `:app:lintRelease` checks the release variant without one too;
+only packaging a release [needs the key](#sign-a-release).
+
 
 ```powershell
 .\gradlew.bat connectedDebugAndroidTest
@@ -283,6 +287,13 @@ values in place of the X's, then:
 .\gradlew.bat connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.madrestacoshop.orderpad.LiveStationTest" "-Pandroid.testInstrumentationRunnerArguments.stationAddress=10.0.2.2:8443" "-Pandroid.testInstrumentationRunnerArguments.stationCheck=XXXX-XXXX" "-Pandroid.testInstrumentationRunnerArguments.stationCode=XXXXX-XXXXX"
 ```
 
+After changing how releases are signed, run this. It builds temporary copies with throwaway
+keys, takes two to three minutes and needs no real key. It is a Java program, for any system:
+
+```powershell
+java tools/CheckReleaseSigning.java
+```
+
 From the `server` folder:
 
 ```powershell
@@ -297,13 +308,350 @@ go vet ./...
 of the station. The text rules and slips are as the earlier Kotlin formatter produced
 them; the kitchen tickets are the station's own layout.
 
-## Install and update the tablet
+## Sign a release
 
-The app is installed and updated by USB cable. On the tablet, enable Developer options and
-**USB debugging**, connect it, and from the `android` folder:
+A release is built as an APK, to install by USB, or as an Android App Bundle (AAB), to upload
+to Google Play. Both are signed with your **upload key**. Without it their tasks fail, rather
+than make an unsigned or debug-signed release. Commands here run from the `android` folder, in
+PowerShell; for macOS and Linux, see [the end of this section](#on-macos-and-linux).
+
+| Key | Signs |
+| --- | --- |
+| **Debug key**, made by the Android tools on each computer | Debug builds only |
+| **Upload key**, which you make once and keep | The release APK and AAB built here. It shows Google Play that an upload is yours |
+| **App signing key**, which Google makes and keeps | The APKs that Google Play delivers. The first Play release is planned with Google's generated key |
+
+Keep the older keys, this computer's `%USERPROFILE%\.android\debug.keystore` included: they
+identify apps already installed by USB, and may be needed to move those over.
+
+### Where the keys are kept
+
+The preferred place is one **master keystore** for all of Supernet Tech's apps, with a separate
+upload key for each app under its own alias:
+
+| | |
+| --- | --- |
+| Master keystore | `%USERPROFILE%\.android\keystores\supernet-tech.p12`, in PKCS12 format |
+| This app's alias | `madres-order-pad-upload` |
+| This app's certificate | `CN=Madres Order Pad Upload, OU=Software Development, O=Supernet Tech, ST=California, C=US` |
+| Each key | RSA 4096, SHA256withRSA, valid for 10,000 days |
+
+This is only a convention. The build takes whatever keystore and alias it is
+[given](#name-the-key), so an app can have a keystore of its own instead.
+
+The keys in a PKCS12 keystore share its password, so whoever has the master password can sign
+as every app. Keep the master keystore on this computer and in its backups, and nowhere else;
+[give a build server](#export-one-apps-key) only its own app's key.
+
+`keytool` asks for passwords as it needs them. Don't put them in the commands, which PowerShell
+keeps in its history.
+
+### Create the master keystore and its first key
+
+Do this once. It stops if the keystore is already there; then
+[add a key to it](#add-another-apps-key) instead:
 
 ```powershell
-.\gradlew.bat assembleRelease
+$keystoreDirectory = Join-Path $env:USERPROFILE '.android\keystores'
+New-Item -ItemType Directory -Path $keystoreDirectory -Force | Out-Null
+$keystore = Join-Path $keystoreDirectory 'supernet-tech.p12'
+if (Test-Path -LiteralPath $keystore) { throw 'The master keystore already exists. Add a key to it instead.' }
+
+& "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -v `
+    -keystore $keystore -storetype PKCS12 `
+    -alias madres-order-pad-upload -keyalg RSA -keysize 4096 `
+    -sigalg SHA256withRSA -validity 10000 `
+    -dname "CN=Madres Order Pad Upload, OU=Software Development, O=Supernet Tech, ST=California, C=US"
+```
+
+Then [back it up](#back-up-the-master-keystore).
+
+### List and inspect its keys
+
+```powershell
+$keystore = Join-Path $env:USERPROFILE '.android\keystores\supernet-tech.p12'
+& "$env:JAVA_HOME\bin\keytool.exe" -list -keystore $keystore
+```
+
+Each line gives an alias, and must say `PrivateKeyEntry` for a key that signs an app. For one
+key's owner, dates, algorithm and fingerprints:
+
+```powershell
+& "$env:JAVA_HOME\bin\keytool.exe" -list -v -keystore $keystore -alias madres-order-pad-upload
+```
+
+### Add another app's key
+
+[Back up the keystore](#back-up-the-master-keystore), and list its keys as above to see that
+the new alias isn't taken. Capitals don't make an alias different. Then, with the other app's
+alias and name in the first and last lines:
+
+```powershell
+$alias = 'another-app-upload'
+$keystore = Join-Path $env:USERPROFILE '.android\keystores\supernet-tech.p12'
+if (-not (Test-Path -LiteralPath $keystore)) { throw 'There is no master keystore here. Check the path.' }
+
+& "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -v `
+    -keystore $keystore -storetype PKCS12 `
+    -alias $alias -keyalg RSA -keysize 4096 `
+    -sigalg SHA256withRSA -validity 10000 `
+    -dname "CN=Another App Upload, OU=Software Development, O=Supernet Tech, ST=California, C=US"
+```
+
+This leaves the other keys as they were. If the alias is taken, `keytool` says that it already
+exists and changes nothing: choose another alias. Never use `-delete` to free it, since a
+deleted key comes back only from a backup.
+
+### Back up the master keystore
+
+Back it up after creating it and **after every key you add or change**: an older backup lacks
+the newer keys. Keep encrypted copies away from this computer, outside any repository, and the
+password and aliases in a password manager, apart from the copies. With the backup drive's
+folder in the first line, this makes a dated copy and lists the keys in it:
+
+```powershell
+$backupDirectory = 'E:\keystore-backups'
+$keystore = Join-Path $env:USERPROFILE '.android\keystores\supernet-tech.p12'
+$backup = Join-Path $backupDirectory "supernet-tech-$(Get-Date -Format yyyyMMdd-HHmmss).p12"
+Copy-Item -LiteralPath $keystore -Destination $backup -ErrorAction Stop
+& "$env:JAVA_HOME\bin\keytool.exe" -list -keystore $backup
+```
+
+### Name the key
+
+```powershell
+if (-not (Test-Path -LiteralPath .\keystore.properties)) {
+    Copy-Item .\keystore.properties.example .\keystore.properties
+}
+git check-ignore -v -- keystore.properties
+notepad.exe .\keystore.properties
+```
+
+`git check-ignore` must print a rule: the file holds the passwords **as plain text** and must
+never be committed. Fill in all four:
+
+```properties
+ORDERPAD_KEYSTORE=C:/Users/<username>/.android/keystores/supernet-tech.p12
+ORDERPAD_KEYSTORE_PASSWORD=<keystore-password>
+ORDERPAD_KEY_ALIAS=madres-order-pad-upload
+ORDERPAD_KEY_PASSWORD=<key-password>
+```
+
+- `ORDERPAD_KEY_ALIAS` chooses this app's key from those in the keystore. The build uses no other.
+- With the commands above, the two passwords are the same: the keystore's.
+- Use forward slashes in the path. A relative path starts at the `android` folder.
+- It is a Java properties file, in UTF-8: write a `\` in a password as `\\`, and a space at its
+  start as `\ `. Spaces at the end count. Don't add quotes.
+
+**Or use the environment,** as a build server would: define all four names as environment
+variables. If even one is defined, blank or not, the file is ignored and all four must come
+from there. To go back to the file, clear them:
+
+```powershell
+Remove-Item Env:ORDERPAD_KEYSTORE, Env:ORDERPAD_KEYSTORE_PASSWORD, Env:ORDERPAD_KEY_ALIAS, Env:ORDERPAD_KEY_PASSWORD -ErrorAction SilentlyContinue
+```
+
+**If you used `%USERPROFILE%\.gradle\gradle.properties` before,** the build no longer reads the
+key from there, nor from `-P` or `local.properties`. Copy the four values to
+`keystore.properties`, check a release as below, then delete the old lines yourself.
+
+### Build and check it
+
+```powershell
+.\gradlew.bat :app:signingReport
+```
+
+```powershell
+.\gradlew.bat :app:assembleRelease
+```
+
+```powershell
+.\gradlew.bat :app:bundleRelease
+```
+
+| File, in `android` | For |
+| --- | --- |
+| `app/build/outputs/apk/release/app-release.apk` | [Installing by USB](#install-and-update-the-tablet) |
+| `app/build/outputs/bundle/release/app-release.aab` | Uploading by hand to Google Play Internal Testing |
+
+A failed build leaves any earlier file in place, so check that the build succeeded. That alone
+doesn't show whose key signed it, so check that too:
+
+```powershell
+$keystore = Join-Path $env:USERPROFILE '.android\keystores\supernet-tech.p12'
+$aab = '.\app\build\outputs\bundle\release\app-release.aab'
+$apk = '.\app\build\outputs\apk\release\app-release.apk'
+
+& "$env:JAVA_HOME\bin\keytool.exe" -list -v -keystore $keystore -alias madres-order-pad-upload
+& "$env:JAVA_HOME\bin\jarsigner.exe" -verify $aab
+& "$env:JAVA_HOME\bin\keytool.exe" -printcert -jarfile $aab
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0\apksigner.bat" verify --print-certs $apk
+```
+
+- `jarsigner` must say `jar verified`, not `jar is unsigned`. Warnings that the certificate is
+  self-signed or has no timestamp are normal for an upload key. `apksigner` must report no error.
+- The certificate's **SHA-256** must be the same in the keystore, the `release` part of
+  `signingReport`, the AAB and the APK. `apksigner` writes it in lower case without colons.
+- An app installed from Google Play shows Google's certificate instead.
+
+### Export one app's key
+
+Two different things can be taken out of the master keystore:
+
+| Export | Holds | Who may have it |
+| --- | --- | --- |
+| **Public certificate**, a `.pem` file | The public key and its owner's name. It can't sign anything | Anyone. Google Play asks for it when an upload key is registered or replaced |
+| **Private key entry**, a `.p12` file | The private key and its certificate. **It signs as this app** | Only what builds this app. Protect it like the master keystore |
+
+The public certificate, with `-exportcert`:
+
+```powershell
+$keystoreDirectory = Join-Path $env:USERPROFILE '.android\keystores'
+$keystore = Join-Path $keystoreDirectory 'supernet-tech.p12'
+$certificate = Join-Path $keystoreDirectory 'madres-order-pad-upload.pem'
+& "$env:JAVA_HOME\bin\keytool.exe" -exportcert -rfc -keystore $keystore -alias madres-order-pad-upload -file $certificate
+```
+
+The private key entry, into a keystore of its own, with `-importkeystore`. `-srcalias` is what
+limits it to one key: **without it, every app's key is copied.** For the destination password,
+give a **new one, used nowhere else**, and not the master password:
+
+```powershell
+$keystoreDirectory = Join-Path $env:USERPROFILE '.android\keystores'
+$keystore = Join-Path $keystoreDirectory 'supernet-tech.p12'
+$exported = Join-Path $keystoreDirectory 'madres-order-pad-upload.p12'
+if (Test-Path -LiteralPath $exported) { throw 'That file already exists. Inspect it before proceeding.' }
+
+& "$env:JAVA_HOME\bin\keytool.exe" -importkeystore `
+    -srckeystore $keystore -srcstoretype PKCS12 -srcalias madres-order-pad-upload `
+    -destkeystore $exported -deststoretype PKCS12
+& "$env:JAVA_HOME\bin\keytool.exe" -list -keystore $exported
+```
+
+The list, opened with the new password, must show this one alias, with the same SHA-256 as in
+the master keystore.
+
+**Building on a server (CI/CD) is planned, not set up.** When it is:
+
+- The master keystore stays on this computer and in its backups. Neither it nor its password
+  ever goes to a build server or a GitHub Actions workflow.
+- Each app's workflow gets only its own exported keystore, as secrets of that app's repository,
+  and names it with the four [environment variables](#name-the-key).
+- Each exported keystore has its own password, so a leak from one app exposes no other app's key.
+
+### On macOS and Linux
+
+The steps and settings are the same, but haven't been tried there. `ANDROID_HOME` is the
+Android SDK's folder. The master keystore is `~/.android/keystores/supernet-tech.p12`. To create
+it with its first key, once:
+
+```sh
+keystore="$HOME/.android/keystores/supernet-tech.p12"
+mkdir -p "$(dirname "$keystore")"
+if [ -e "$keystore" ]; then
+    echo 'The master keystore already exists. Add a key to it instead.'
+else
+    keytool -genkeypair -v -keystore "$keystore" -storetype PKCS12 \
+        -alias madres-order-pad-upload -keyalg RSA -keysize 4096 \
+        -sigalg SHA256withRSA -validity 10000 \
+        -dname "CN=Madres Order Pad Upload, OU=Software Development, O=Supernet Tech, ST=California, C=US"
+    chmod 600 "$keystore"
+fi
+```
+
+To list its keys, then inspect one:
+
+```sh
+keystore="$HOME/.android/keystores/supernet-tech.p12"
+keytool -list -keystore "$keystore"
+keytool -list -v -keystore "$keystore" -alias madres-order-pad-upload
+```
+
+To add another app's key, after a backup and a look at the aliases already there:
+
+```sh
+alias_name=another-app-upload
+keystore="$HOME/.android/keystores/supernet-tech.p12"
+if [ ! -e "$keystore" ]; then
+    echo 'There is no master keystore here. Check the path.'
+else
+    keytool -genkeypair -v -keystore "$keystore" -storetype PKCS12 \
+        -alias "$alias_name" -keyalg RSA -keysize 4096 \
+        -sigalg SHA256withRSA -validity 10000 \
+        -dname "CN=Another App Upload, OU=Software Development, O=Supernet Tech, ST=California, C=US"
+fi
+```
+
+To back it up after every change, with the backup drive's folder in the first line:
+
+```sh
+backup_directory=/path/to/keystore-backups
+keystore="$HOME/.android/keystores/supernet-tech.p12"
+backup="$backup_directory/supernet-tech-$(date +%Y%m%d-%H%M%S).p12"
+cp "$keystore" "$backup" && keytool -list -keystore "$backup"
+```
+
+To export this app's **public certificate**:
+
+```sh
+keystores="$HOME/.android/keystores"
+keytool -exportcert -rfc -keystore "$keystores/supernet-tech.p12" \
+    -alias madres-order-pad-upload -file "$keystores/madres-order-pad-upload.pem"
+```
+
+To export this app's **private key entry** into a keystore of its own, with a new password:
+
+```sh
+keystores="$HOME/.android/keystores"
+exported="$keystores/madres-order-pad-upload.p12"
+if [ -e "$exported" ]; then
+    echo 'That file already exists. Inspect it before proceeding.'
+else
+    keytool -importkeystore \
+        -srckeystore "$keystores/supernet-tech.p12" -srcstoretype PKCS12 -srcalias madres-order-pad-upload \
+        -destkeystore "$exported" -deststoretype PKCS12
+    chmod 600 "$exported"
+    keytool -list -keystore "$exported"
+fi
+```
+
+To name the keystore and alias, giving the full path in the file (`~` and `$HOME` don't work there):
+
+```sh
+[ -e keystore.properties ] || cp keystore.properties.example keystore.properties
+chmod 600 keystore.properties
+git check-ignore -v -- keystore.properties
+```
+
+To go back from the environment to the file:
+
+```sh
+unset ORDERPAD_KEYSTORE ORDERPAD_KEYSTORE_PASSWORD ORDERPAD_KEY_ALIAS ORDERPAD_KEY_PASSWORD
+```
+
+To build, then check whose key signed it:
+
+```sh
+./gradlew :app:signingReport :app:assembleRelease :app:bundleRelease
+```
+
+```sh
+keystore="$HOME/.android/keystores/supernet-tech.p12"
+aab=app/build/outputs/bundle/release/app-release.aab
+keytool -list -v -keystore "$keystore" -alias madres-order-pad-upload
+jarsigner -verify "$aab"
+keytool -printcert -jarfile "$aab"
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+```
+
+## Install and update the tablet
+
+The app is installed and updated by USB cable. [Name the signing key](#sign-a-release). On the
+tablet, enable Developer options and **USB debugging**, connect it, and from the `android`
+folder:
+
+```powershell
+.\gradlew.bat :app:assembleRelease
 ```
 
 ```powershell
@@ -313,28 +661,12 @@ The app is installed and updated by USB cable. On the tablet, enable Developer o
 An update keeps the sign-in and any order in progress. The build number is the number of Git
 commits, and Android refuses a lower one than it has.
 
-**Keep the signing key.** Android only accepts an update signed with the same key as the app
-already installed. Unless you name a key of your own, that is this computer's debug key: back
-up `%USERPROFILE%\.android\debug.keystore`. With another key the app has to be uninstalled
-first, which erases the tablet's sign-in and any order in progress; orders already sent stay
-on the station.
-
-To use your own key, make one:
-
-```powershell
-& "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -v -keystore "$env:USERPROFILE\orderpad-release.keystore" -alias orderpad -keyalg RSA -keysize 4096 -validity 10000
-```
-
-Then name it in `%USERPROFILE%\.gradle\gradle.properties`, which is outside the
-repository. Use forward slashes. With `keytool`'s default format the two passwords
-are the same.
-
-```properties
-ORDERPAD_KEYSTORE=C:/Users/YOU/orderpad-release.keystore
-ORDERPAD_KEYSTORE_PASSWORD=your password
-ORDERPAD_KEY_ALIAS=orderpad
-ORDERPAD_KEY_PASSWORD=your password
-```
+**Changing keys means reinstalling once.** Android only accepts an update signed with the same
+key as the app already installed. Release builds used to get the computer's debug key unless
+another was named, so a tablet set up that way refuses the first one signed with the upload key.
+The app then has to be uninstalled first, which erases the tablet's sign-in and any order in
+progress; orders already sent stay on the station. Moving between a USB install and one from
+Google Play is the same, since Google signs with its own key.
 
 ## When something goes wrong
 
@@ -369,6 +701,7 @@ Ethernet (2026-12-24):
 | Real printer with its cover open, then with the roll out (DIP switch 2-1 ON) | The station says which, and refuses an order and a test slip; no order number used. A test slip after reloading was confirmed by the printer and looked right on paper |
 | The release APK on the real SM-P610 (Android 13), against the ARM64 station build in a container on the computer | Installed, signed in over Wi-Fi, and looks much as it does on the emulator |
 | Lint | 0 errors |
+| Release signing with throwaway keys, by [CheckReleaseSigning.java](android/tools/CheckReleaseSigning.java) on Windows (2026-12-28) | The APK and AAB carry the key given, from the file or the environment. With two apps' keys in one keystore, changing only the alias changes the signer of both. Packaging fails with settings missing or wrong, and with a debug key, an AES key or a certificate alone |
 | The station's container on Docker Desktop, simulated printer (2026-12-26) | Won't start without a printer named; reports healthy; stops cleanly; restarts as the same station. Finds the printer by hostname |
 | Moving the station by hand, as [described](#back-up-and-move), with the emulator app (2026-12-26) | Backup restored into a second container. A wrong address was refused and the old one kept. **Change address** to the new one, by hostname, kept the sign-in and the order in progress, which then printed (simulated) |
 | Router package in an ARM64 Alpine container, with stand-ins for `uci` and `procd` | Install, reinstall, pairing, an order to the simulated printer, backup, and the printer-network script's apply and undo |
