@@ -81,6 +81,13 @@ that it didn't answer. Epson's
 [technical reference](https://files.support.epson.com/pdf/pos/bulk/tm-t88v_trg_en_revf.pdf)
 describes the switch on pages 55, 60 and 62.
 
+**With an Ethernet board in the printer, USB is off** until the printer is fixed to its built-in
+USB port. Its automatic mode, as delivered, then uses only the board (page 66 of the same
+guide). To change it, use the Feed button, following what the printer prints (pages 68 and 71 to
+73): turn it on holding **Feed**, hold **Feed** again when it pauses, press it three times and
+hold for the settings, then pick the interface. While it is fixed to USB, nothing can print over
+Ethernet; choose **Automatic** the same way to go back.
+
 ## Use a tablet by itself
 
 A new installation opens on the order screen and is its own station. Tablets that were
@@ -91,7 +98,7 @@ printed, and no order number is used.
 
 | Connected by | Needs |
 | --- | --- |
-| **USB cable** | A USB-C (OTG) adapter. Android asks once whether the app may use the printer. The Tab S6 Lite has one port, so to charge it meanwhile, use a hub that also charges |
+| **USB cable** | A USB-C (OTG) adapter, and a printer whose [USB port is on](#set-up-the-printer). Android asks once whether the app may use the printer. The Tab S6 Lite has one port, so to charge it meanwhile, use a hub that also charges |
 | **Network** | The printer's IP address, on the network the tablet is on |
 | **Simulated** | Nothing. It is for practice: nothing comes out on paper |
 
@@ -755,6 +762,8 @@ Ethernet (2026-12-24):
 | App screen and rotation tests on the emulator | 30 passed (2026-12-28) |
 | `LiveStationTest` against the station built into the app, on an x86_64 emulator with the simulated printer (2026-12-28) | Passed: refused without a printer and no number used, then the same as below |
 | One emulator as the station of another, reached by a typed address through `adb forward` (2026-12-28) | `LiveStationTest` passed from this version and from the one before. A tablet stays signed in while the host restarts, and is refused once signed out from it |
+| The station built into the app on the real SM-P610 (Android 13), as a separate debug build (2026-12-28) | `LiveStationTest` passed with the simulated printer. The first start took about 8 seconds, once |
+| That tablet and the real TM-T88V over USB, fixed to USB in the printer (2026-12-28) | Printer offered; test slip and two orders printed, both confirmed by the printer in about a second. Refused with the cover open, with no order number used, and nothing printed by itself after closing it |
 | A tablet emulator signed in to a station, updated to this version (2026-12-28) | Still signed in to that station |
 | `LiveStationTest`: emulator app against the station in its container (2026-12-26) | Passed: sign-in, order, queue, preview, menu edits, reprint, resets, sign-out |
 | Order queue by hand on the emulator, with a second signed-in client | Orders and **Done** show on both at once; 22 open orders; a failed print; the station stopped and restarted with the queue open |
@@ -775,8 +784,8 @@ Ethernet (2026-12-24):
 
 Not verified:
 
-- **A tablet as the station, on real hardware:** the built-in station on an ARM tablet, the printer
-  on USB, tablets finding each other and following a host to a new address over Wi-Fi or a
+- **A tablet as the station, on real hardware:** the USB cable pulled during a print, the printer
+  over the network, tablets finding each other and following a host to a new address over Wi-Fi or a
   hotspot, and serving with the screen off. Emulators can't find each other, so finding is
   covered only by tests with a stand-in for the network.
 - **The router:** GL.iNet's firmware and the real hardware, including whether Wi-Fi

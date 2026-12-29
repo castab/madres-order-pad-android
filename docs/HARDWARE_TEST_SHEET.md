@@ -1,6 +1,7 @@
 # Hardware test sheet: SM-P610 + GL-MT3000 + TM-T88V
 
-**Nothing here has been run on this set of equipment.** No check may be marked from
+**Nothing here has been run on this set of equipment,** except what is ticked under
+[A tablet as its own station](#a-tablet-as-its-own-station), which needs no router. No check may be marked from
 the emulator, the simulated printer, the container test or a station running on a
 computer.
 
@@ -79,12 +80,14 @@ After each, confirm **nothing printed by itself**.
 ## A tablet as its own station
 
 These need no router: the tablet, the printer and a USB-C (OTG) adapter, and a second tablet or
-phone for the part on joining.
+phone for the part on joining. A printer with an Ethernet board must first be
+[fixed to USB](../README.md#set-up-the-printer). Ticked on 2026-12-28 with a debug build.
 
-- [ ] A new installation opens on the order screen and says **No printer yet**.
-- [ ] Plugging in the printer offers it by name. **Allow USB access** works, and the test slip prints and cuts.
+- [x] A new installation opens on the order screen and says **No printer yet**.
+- [x] Plugging in the printer offers it by name. **Allow USB access** works, and the test slip prints and cuts.
 - [ ] After unplugging and plugging in again, it prints, at most after allowing access again.
-- [ ] Cover open, then out of paper: refused, order kept, no number used.
+- [x] Cover open: refused, order kept, no number used.
+- [ ] Out of paper: the same.
 - [ ] USB cable pulled during a long print: **Outcome unknown**, and nothing prints by itself once it is back.
 - [ ] The same printer over the network: the test slip prints.
 - [ ] **Let a tablet join**: the second one lists it by name within a few seconds.
