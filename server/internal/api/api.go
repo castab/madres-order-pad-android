@@ -230,7 +230,7 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request, _ string) (any, er
 		return nil, failure{http.StatusTooManyRequests, codeLimited, "Too many tries. Wait a few minutes, then try again."}
 	}
 	if !s.Codes.Redeem(in.Code) {
-		return nil, failure{http.StatusForbidden, codeBadCode, "That code isn't valid or has expired. Print a new one."}
+		return nil, failure{http.StatusForbidden, codeBadCode, "That code isn't valid or has expired. Get a new one."}
 	}
 	s.Limiter.Succeeded(from)
 	name := order.Trim(order.CleanCustomerName(in.Name))

@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -105,6 +106,12 @@ private const val WIDE_DP = 720
 /** And from which the header's buttons keep their labels beside the queue's switch. */
 private const val LABELS_DP = 1100
 
+/** Below this the header needs a second row, or its last buttons would leave the screen. */
+private const val HEADER_ROW_DP = 640
+
+/** Below this height, such as on a phone held sideways, only what sends the order stays in place. */
+private const val SHORT_DP = 480
+
 /** Where the name field is and whether it has focus, so a tap elsewhere can leave it. */
 private class NameFocus {
     var focused = false
@@ -158,18 +165,26 @@ fun OrderScreen(vm: OrderViewModel) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Page).leaveNameOnOutsideTap(name, focus)) {
         val room = maxWidth.value / maxOf(1f, fontScale)
         val wide = room >= WIDE_DP
+        val short = maxHeight.value / maxOf(1f, fontScale) < SHORT_DP
         val cramped = imeVisible && maxHeight < 900.dp
+        // The keyboard leaves room for little more than the field being typed in.
+        val typing = short && imeVisible
         val rightWidth = (maxWidth * 0.42f).coerceIn(340.dp, 480.dp)
 
         Column(Modifier.fillMaxSize()) {
-            Header(
-                state,
-                printer,
-                vm,
-                // The queue's switch takes the room of the labels, or a row of its own.
-                labels = wide && (queue == null || room >= LABELS_DP),
-                stacked = !wide,
-            )
+            if (typing) {
+                Spacer(Modifier.fillMaxWidth().background(Brand.BrownSelected).windowInsetsTopHeight(WindowInsets.safeDrawing))
+            } else {
+                Header(
+                    state,
+                    printer,
+                    vm,
+                    // The queue's switch takes the room of the labels, or a row of its own.
+                    labels = wide && !short && (queue == null || room >= LABELS_DP),
+                    stacked = !wide,
+                    narrow = room < HEADER_ROW_DP,
+                )
+            }
             Column(
                 Modifier
                     .weight(1f)
@@ -179,7 +194,7 @@ fun OrderScreen(vm: OrderViewModel) {
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                     ),
             ) {
-                VariantBanner(printer.kind)
+                if (!typing) VariantBanner(printer.kind)
                 Box(Modifier.weight(1f)) {
                     // Each view comes back scrolled to where it was left.
                     views.SaveableStateProvider(if (onQueue) "queue" else "order") {
@@ -190,11 +205,12 @@ fun OrderScreen(vm: OrderViewModel) {
                             val scope = rememberCoroutineScope()
                             Row(Modifier.fillMaxSize()) {
                                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                                    if (!cramped) TodayBar(state, vm)
+                                    if (!cramped && !short) TodayBar(state, vm, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
                                     Column(
                                         Modifier.weight(1f).verticalScroll(builderScroll).padding(16.dp),
                                         verticalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
+                                        if (short) TodayBar(state, vm)
                                         StorageNotice(state, vm)
                                         HostNotice(vm)
                                         UnansweredReprint(state, vm)
@@ -204,39 +220,53 @@ fun OrderScreen(vm: OrderViewModel) {
                                 }
                                 Surface(Modifier.width(rightWidth).fillMaxHeight(), color = Brand.Card) {
                                     Column {
-                                        OrderSummary(state, vm, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+                                        if (!short) {
+                                            OrderSummary(state, vm, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+                                        }
                                         Column(
                                             Modifier
                                                 .weight(1f)
                                                 .verticalScroll(rememberScrollState())
                                                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
+                                            if (short) {
+                                                PrinterNotice(state, vm)
+                                                OrderSummary(state, vm)
+                                            }
                                             // A plate picked here is brought into view in the builder.
                                             OrderList(state, vm, Modifier.testTag("order-list"), follow = true) {
                                                 scope.launch { builderScroll.animateScrollTo(0) }
                                             }
+                                            if (short) NameField(state, vm, name)
                                         }
-                                        HorizontalDivider()
-                                        Column(
-                                            Modifier.padding(16.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            // This block stands on the bottom of the screen, so a notice that
-                                            // comes and goes at its top moves nothing staff are tapping.
-                                            if (!cramped) PrinterNotice(state, vm)
-                                            NameField(state, vm, name)
-                                            PrintControls(state, vm, compact = cramped)
+                                        if (!typing) {
+                                            HorizontalDivider()
+                                            Column(
+                                                Modifier.padding(horizontal = 16.dp, vertical = if (short) 8.dp else 16.dp),
+                                                verticalArrangement = Arrangement.spacedBy(if (short) 4.dp else 8.dp),
+                                            ) {
+                                                // This block stands on the bottom of the screen, so a notice that
+                                                // comes and goes at its top moves nothing staff are tapping.
+                                                if (!cramped && !short) PrinterNotice(state, vm)
+                                                if (!short) NameField(state, vm, name)
+                                                PrintControls(state, vm, compact = cramped || short)
+                                            }
                                         }
                                     }
                                 }
                             }
                         } else {
                             Column(Modifier.fillMaxSize()) {
-                                if (!cramped) TodayBar(state, vm)
+                                if (!cramped && !short) TodayBar(state, vm, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
                                 Column(
                                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
+                                    if (short) {
+                                        PrinterNotice(state, vm)
+                                        TodayBar(state, vm)
+                                    }
                                     StorageNotice(state, vm)
                                     HostNotice(vm)
                                     UnansweredReprint(state, vm)
@@ -246,13 +276,15 @@ fun OrderScreen(vm: OrderViewModel) {
                                     OrderList(state, vm, Modifier.testTag("order-list"))
                                     NameField(state, vm, name)
                                 }
-                                Surface(color = Brand.Card, shadowElevation = 8.dp) {
-                                    Column(
-                                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        if (!cramped) PrinterNotice(state, vm)
-                                        PrintControls(state, vm, compact = cramped)
+                                if (!typing) {
+                                    Surface(color = Brand.Card, shadowElevation = 8.dp) {
+                                        Column(
+                                            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            if (!cramped && !short) PrinterNotice(state, vm)
+                                            PrintControls(state, vm, compact = cramped || short)
+                                        }
                                     }
                                 }
                             }
@@ -286,7 +318,14 @@ private fun MainCard(state: StationState, vm: OrderViewModel) {
 }
 
 @Composable
-private fun Header(state: StationState, printer: PrinterState, vm: OrderViewModel, labels: Boolean, stacked: Boolean) {
+private fun Header(
+    state: StationState,
+    printer: PrinterState,
+    vm: OrderViewModel,
+    labels: Boolean,
+    stacked: Boolean,
+    narrow: Boolean,
+) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -296,7 +335,7 @@ private fun Header(state: StationState, printer: PrinterState, vm: OrderViewMode
             ),
     ) {
         val queue = state.queue?.takeIf { it.enabled }
-        HeaderRow(state, printer, vm, labels) {
+        HeaderRow(state, printer, vm, labels, narrow) {
             when {
                 queue == null -> Text(
                     state.lockedTicket?.let { "Order #${formatReference(it.number)}" } ?: "New order",
@@ -321,6 +360,7 @@ private fun HeaderRow(
     printer: PrinterState,
     vm: OrderViewModel,
     labels: Boolean,
+    narrow: Boolean,
     middle: @Composable RowScope.() -> Unit,
 ) {
     Row(
@@ -332,8 +372,12 @@ private fun HeaderRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Image(painterResource(R.drawable.logo_white), "Madres Taco Shop", Modifier.height(40.dp))
-        middle()
-        PrinterChip(printer, state.checking) { vm.station.checkPrinter() }
+        if (narrow) {
+            Spacer(Modifier.weight(1f))
+        } else {
+            middle()
+            PrinterChip(printer, state.checking) { vm.station.checkPrinter() }
+        }
         // Their own padding sets them apart, which leaves room for a long printer status.
         Row {
             // Names the order it would print again, and asks before it does.
@@ -347,6 +391,16 @@ private fun HeaderRow(
             ) { last?.let { vm.confirmation = Confirmation.Reprint(it) } }
             HeaderButton(R.drawable.ic_history, "Recent", "Recent orders", showLabel = labels) { vm.recentOpen = true }
             HeaderButton(R.drawable.ic_settings, "Order tools", "Order tools", showLabel = false) { vm.toolsOpen = true }
+        }
+    }
+    if (narrow) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PrinterChip(printer, state.checking) { vm.station.checkPrinter() }
+            middle()
         }
     }
 }
@@ -444,10 +498,10 @@ private fun VariantBanner(kind: PrinterKind?) {
 }
 
 @Composable
-private fun TodayBar(state: StationState, vm: OrderViewModel) {
+private fun TodayBar(state: StationState, vm: OrderViewModel, modifier: Modifier = Modifier) {
     val open = vm.tallyPanel == TallyPanel.TODAY
     Column(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         TallyButton(

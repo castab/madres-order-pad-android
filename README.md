@@ -787,10 +787,11 @@ Not verified:
 
 - **A tablet as the station, on real hardware:** the USB cable pulled during a print, the printer
   over the network, joining over a hotspot, a joined tablet's order on paper, and serving with the
-  screen off for longer or really on battery. The one try with a hotspot failed because the SM-P610
-  couldn't connect to the S10e's.
-- **Phones:** the screens are made for tablets. On the S10e held upright, the header pushed the
-  **Order tools** gear off the screen; held sideways, it was there.
+  screen off for longer or really on battery. In the one try with a hotspot,
+  the S10e, which has no active SIM card, didn't turn it on.
+- **Phones:** the screens are made for tablets. On the S10e, the header hid the **Order tools**
+  gear when upright, and **Print order** was cut off sideways. Both are fixed and tested at phone
+  sizes on emulators, but not yet on a real phone.
 - **The router:** GL.iNet's firmware and the real hardware, including whether Wi-Fi
   devices really can't reach the printer, and whether the printer gets its address
   if it powers up before the router is ready.
