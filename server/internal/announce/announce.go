@@ -22,6 +22,9 @@ const (
 	addressesEvery = 10 * time.Second
 	// quiet is how long one answer does for everyone who asks.
 	quiet = time.Second
+	// sayings is how often a change is said, each time after twice the wait before.
+	// Wi-Fi loses some of it, and a tablet may only start to listen later.
+	sayings = 8
 	// nameLength is the longest name that the app shows.
 	nameLength = 30
 )
@@ -40,7 +43,7 @@ type Station struct {
 // can join right now. A network that can't be used is logged, and tried again.
 func Start(about Station, open func() bool, log *slog.Logger) (stop func()) {
 	about.Name = cleanName(about.Name)
-	a := &announcer{Station: about, open: open, log: log, voices: map[place]*voice{}, failed: map[place]string{}}
+	a := &announcer{Station: about, open: open, log: log, voices: map[place]*voice{}, told: map[place]string{}}
 	ending, ended := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(ended)
@@ -74,7 +77,8 @@ type announcer struct {
 	open   func() bool
 	log    *slog.Logger
 	voices map[place]*voice
-	failed map[place]string
+	// told is what was last logged about each place, to say it once.
+	told map[place]string
 }
 
 func (a *announcer) run(ending <-chan struct{}) {
@@ -92,14 +96,22 @@ func (a *announcer) run(ending <-chan struct{}) {
 			return
 		case <-tick.C:
 		}
-		// What is sent can get lost, so each change is said twice.
-		for _, v := range a.voices {
-			v.repeat()
+		for at, v := range a.voices {
+			if err := v.repeat(time.Now()); err != nil {
+				a.tell(at, "the station can't be announced on a network", err)
+				v.conn.Close()
+				delete(a.voices, at) // the next look tries again
+			}
 		}
 		if now := a.open(); now != open {
 			open = now
-			for _, v := range a.voices {
-				v.change(open)
+			if open {
+				// Connections as old as the computer's start may have gone deaf since.
+				a.renew()
+			} else {
+				for _, v := range a.voices {
+					v.shut()
+				}
 			}
 		}
 		if time.Since(looked) >= addressesEvery {
@@ -109,6 +121,32 @@ func (a *announcer) run(ending <-chan struct{}) {
 	}
 }
 
+// tell logs what became of a place, once and not every few seconds.
+func (a *announcer) tell(at place, what string, err error) {
+	reason := ""
+	if err != nil {
+		reason = err.Error()
+	}
+	if last, ok := a.told[at]; ok && last == reason {
+		return
+	}
+	a.told[at] = reason
+	if err != nil {
+		a.log.Warn(what, "address", at.prefix.Addr().String(), "error", err)
+	} else {
+		a.log.Info(what, "name", a.Name, "address", at.prefix.Addr().String())
+	}
+}
+
+// renew begins anew on every network, now that a tablet can join.
+func (a *announcer) renew() {
+	for at, v := range a.voices {
+		v.conn.Close()
+		delete(a.voices, at)
+	}
+	a.look(true)
+}
+
 // look starts on networks that are new and ends on those that are gone.
 func (a *announcer) look(open bool) {
 	found := places(a.Address.IP)
@@ -116,6 +154,7 @@ func (a *announcer) look(open bool) {
 		if !slices.Contains(found, at) {
 			v.leave(sharing, joinable)
 			delete(a.voices, at)
+			delete(a.told, at)
 		}
 	}
 	for _, at := range found {
@@ -124,16 +163,11 @@ func (a *announcer) look(open bool) {
 		}
 		v, err := speak(a.Station, at, open)
 		if err != nil {
-			// Once for each reason, not every few seconds.
-			if a.failed[at] != err.Error() {
-				a.failed[at] = err.Error()
-				a.log.Warn("the station can't be announced on a network", "error", err)
-			}
+			a.tell(at, "the station can't be announced on a network", err)
 			continue
 		}
-		delete(a.failed, at)
 		a.voices[at] = v
-		a.log.Info("station announced", "name", a.Name, "address", at.prefix.Addr().String())
+		a.tell(at, "station announced", nil)
 	}
 }
 
@@ -176,8 +210,14 @@ type voice struct {
 
 	mu     sync.Mutex
 	open   bool
-	again  func()
 	spoken time.Time
+	// again is what to repeat, left more times, the next at due.
+	again func()
+	left  int
+	due   time.Time
+	wait  time.Duration
+	// failed is why something couldn't be sent.
+	failed error
 }
 
 func speak(about Station, at place, open bool) (*voice, error) {
@@ -193,8 +233,11 @@ func speak(about Station, at place, open bool) (*voice, error) {
 	go v.answer()
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	v.say()
-	v.again = v.say
+	v.start(v.say, sayings)
+	if v.failed != nil {
+		conn.Close()
+		return nil, v.failed
+	}
 	return v, nil
 }
 
@@ -218,25 +261,33 @@ func (v *voice) answer() {
 	}
 }
 
-// change says whether a tablet can join.
-func (v *voice) change(open bool) {
+// shut says that no tablet can join any more.
+func (v *voice) shut() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	v.open = open
-	v.again = v.say
-	if !open {
-		v.again = func() { v.send(v.about.farewell(joinable)) }
-	}
-	v.again()
+	v.open = false
+	v.start(func() { v.send(v.about.farewell(joinable)) }, 3)
 }
 
-func (v *voice) repeat() {
+// start says something now, and then again until it was said times over.
+func (v *voice) start(what func(), times int) {
+	v.again, v.left, v.wait = what, times-1, time.Second
+	v.due = time.Now().Add(v.wait)
+	what()
+}
+
+// repeat says again what is due, and returns why anything couldn't be sent.
+func (v *voice) repeat(now time.Time) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if v.again != nil {
+	// The clock that calls this isn't exact to the millisecond.
+	if v.left > 0 && !now.Before(v.due.Add(-lookEvery/4)) {
+		v.left--
+		v.wait *= 2
+		v.due = now.Add(v.wait)
 		v.again()
-		v.again = nil
 	}
+	return v.failed
 }
 
 func (v *voice) leave(types ...string) {
@@ -251,9 +302,11 @@ func (v *voice) say() {
 	v.send(v.about.records(v.at.prefix.Addr(), v.open))
 }
 
-// send tries once. A tablet that is looking asks again.
 func (v *voice) send(message []byte, err error) {
 	if err == nil {
-		_, _ = v.conn.WriteToUDP(message, group)
+		_, err = v.conn.WriteToUDP(message, group)
+	}
+	if err != nil {
+		v.failed = err
 	}
 }

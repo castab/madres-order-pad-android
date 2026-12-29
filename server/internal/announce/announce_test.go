@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
 )
@@ -116,5 +117,21 @@ func TestNamesAreFitToShow(t *testing.T) {
 func TestNothingIsAnnouncedForThisComputerAlone(t *testing.T) {
 	if found := places(net.IPv4(127, 0, 0, 1)); len(found) != 0 {
 		t.Error(found)
+	}
+}
+
+func TestAChangeIsSaidLessAndLessOften(t *testing.T) {
+	v := &voice{}
+	said := []int{}
+	begin := time.Now()
+	second := 0
+	v.start(func() { said = append(said, second) }, sayings)
+	for second = 1; second <= 300; second++ {
+		if err := v.repeat(begin.Add(time.Duration(second) * time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := []int{0, 1, 3, 7, 15, 31, 63, 127}; !slices.Equal(said, want) {
+		t.Errorf("got %v, want %v", said, want)
 	}
 }
