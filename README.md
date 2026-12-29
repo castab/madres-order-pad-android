@@ -789,9 +789,8 @@ Not verified:
   over the network, joining over a hotspot, a joined tablet's order on paper, and serving with the
   screen off for longer or really on battery. In the one try with a hotspot,
   the S10e, which has no active SIM card, didn't turn it on.
-- **Phones:** the screens are made for tablets. On the S10e, the header hid the **Order tools**
-  gear when upright, and **Print order** was cut off sideways. Both are fixed and tested at phone
-  sizes on emulators, but not yet on a real phone.
+- **Phones:** the screens are made for tablets. The order screen was fitted to phones and checked
+  on the S10e, upright and sideways (2026-12-28). The other screens weren't checked for this.
 - **The router:** GL.iNet's firmware and the real hardware, including whether Wi-Fi
   devices really can't reach the printer, and whether the printer gets its address
   if it powers up before the router is ready.
