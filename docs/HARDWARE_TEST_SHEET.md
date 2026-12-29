@@ -81,7 +81,9 @@ After each, confirm **nothing printed by itself**.
 
 These need no router: the tablet, the printer and a USB-C (OTG) adapter, and a second tablet or
 phone for the part on joining. A printer with an Ethernet board must first be
-[fixed to USB](../README.md#set-up-the-printer). Ticked on 2026-12-28 with a debug build.
+[fixed to USB](../README.md#set-up-the-printer). Ticked on 2026-12-28 with a debug build;
+the second device was a Galaxy S10e with Android 12. The ticked checks on joining and on the new
+address don't depend on the printer, which was simulated for them.
 
 - [x] A new installation opens on the order screen and says **No printer yet**.
 - [x] Plugging in the printer offers it by name. **Allow USB access** works, and the test slip prints and cuts.
@@ -90,12 +92,13 @@ phone for the part on joining. A printer with an Ethernet board must first be
 - [ ] Out of paper: the same.
 - [ ] USB cable pulled during a long print: **Outcome unknown**, and nothing prints by itself once it is back.
 - [ ] The same printer over the network: the test slip prints.
-- [ ] **Let a tablet join**: the second one lists it by name within a few seconds.
-- [ ] A wrong code is refused. The right one signs in, and the first tablet says who joined.
-- [ ] After **Stop**, and after 5 minutes, it is gone from the list and the code no longer works.
+- [x] **Let a tablet join**: the second one lists it by name within a few seconds.
+- [x] A wrong code is refused. The right one signs in, and the first tablet says who joined.
+- [x] After **Stop**, it is gone from the list and the code no longer works.
+- [ ] After 5 minutes: the same.
 - [ ] Orders from both print in turn, with one sequence of numbers, and both show the queue.
 - [ ] With the first tablet's screen off for 15 minutes, on battery, the second still prints.
-- [ ] The first tablet gets another IP address: the second finds it by itself, still signed in.
+- [x] The first tablet gets another IP address: the second finds it by itself, still signed in.
 - [ ] The second joins over the first one's hotspot.
 - [ ] A tablet signed in to a station before the update is still signed in to it afterwards.
 

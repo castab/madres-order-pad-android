@@ -764,6 +764,7 @@ Ethernet (2026-12-24):
 | One emulator as the station of another, reached by a typed address through `adb forward` (2026-12-28) | `LiveStationTest` passed from this version and from the one before. A tablet stays signed in while the host restarts, and is refused once signed out from it |
 | The station built into the app on the real SM-P610 (Android 13), as a separate debug build (2026-12-28) | `LiveStationTest` passed with the simulated printer. The first start took about 8 seconds, once |
 | That tablet and the real TM-T88V over USB, fixed to USB in the printer (2026-12-28) | Printer offered; test slip and two orders printed, both confirmed by the printer in about a second. Refused with the cover open, with no order number used, and nothing printed by itself after closing it |
+| The SM-P610 as the station for a Galaxy S10e (Android 12) on the same Wi-Fi, simulated printer (2026-12-28) | Found by name; a wrong and a cancelled code refused; joined; one sequence of numbers. The phone could still order with the tablet's screen off, for about 5 minutes in forced deep sleep and told that it was on battery. When the Wi-Fi gave the tablet a new address, the phone found it without a new code, with its app open, and ordered |
 | A tablet emulator signed in to a station, updated to this version (2026-12-28) | Still signed in to that station |
 | `LiveStationTest`: emulator app against the station in its container (2026-12-26) | Passed: sign-in, order, queue, preview, menu edits, reprint, resets, sign-out |
 | Order queue by hand on the emulator, with a second signed-in client | Orders and **Done** show on both at once; 22 open orders; a failed print; the station stopped and restarted with the queue open |
@@ -785,9 +786,11 @@ Ethernet (2026-12-24):
 Not verified:
 
 - **A tablet as the station, on real hardware:** the USB cable pulled during a print, the printer
-  over the network, tablets finding each other and following a host to a new address over Wi-Fi or a
-  hotspot, and serving with the screen off. Emulators can't find each other, so finding is
-  covered only by tests with a stand-in for the network.
+  over the network, joining over a hotspot, a joined tablet's order on paper, and serving with the
+  screen off for longer or really on battery. The one try with a hotspot failed because the SM-P610
+  couldn't connect to the S10e's.
+- **Phones:** the screens are made for tablets. On the S10e held upright, the header pushed the
+  **Order tools** gear off the screen; held sideways, it was there.
 - **The router:** GL.iNet's firmware and the real hardware, including whether Wi-Fi
   devices really can't reach the printer, and whether the printer gets its address
   if it powers up before the router is ready.
