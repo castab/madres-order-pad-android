@@ -30,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,10 +42,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.madrestacoshop.orderpad.R
+import com.madrestacoshop.orderpad.host.Host
+import com.madrestacoshop.orderpad.host.PrinterChoice
 import com.madrestacoshop.orderpad.station.AttemptStatus
 import com.madrestacoshop.orderpad.station.PrinterLink
-import com.madrestacoshop.orderpad.station.PrinterState
 import com.madrestacoshop.orderpad.station.Notice
 import com.madrestacoshop.orderpad.station.NoticeKind
 import com.madrestacoshop.orderpad.station.SavedOrder
@@ -139,7 +142,10 @@ private fun ToastButton(text: String, enabled: Boolean, onClick: () -> Unit) {
 
 /** Comes and goes by itself, so it must not stand above anything staff tap. */
 @Composable
-fun PrinterNotice(printer: PrinterState, vm: OrderViewModel) {
+fun PrinterNotice(state: StationState, vm: OrderViewModel) {
+    val printer = state.printer
+    val host = vm.station.host.takeIf { state.own }
+    if (host != null && OwnPrinterNotice(host, vm)) return
     val blocker = printer.blocker
     if (printer.link != PrinterLink.CHECKING && blocker != null) {
         SectionCard(color = Brand.ExceptionTint, borderColor = Brand.Exception) {
@@ -161,6 +167,35 @@ fun PrinterNotice(printer: PrinterState, vm: OrderViewModel) {
             Text("Load a fresh roll soon — printing still works.")
         }
     }
+}
+
+/** What this tablet needs before it can print by itself. False when it lacks nothing of the kind. */
+@Composable
+private fun OwnPrinterNotice(host: Host, vm: OrderViewModel): Boolean {
+    val own by host.state.collectAsStateWithLifecycle()
+    val attached = own.usb.device
+    val choose = own.running && own.printer.kind == PrinterChoice.Kind.NONE
+    val allow = own.printer.kind == PrinterChoice.Kind.USB && attached != null && !own.usb.allowed
+    if (!choose && !allow) return false
+    SectionCard(color = Brand.GoldTint, borderColor = Brand.Gold) {
+        if (allow) {
+            Text("Allow the USB printer", style = MaterialTheme.typography.titleMedium)
+            Text("Android asks once whether this app may use it.")
+            SecondaryButton("Allow USB access", onClick = host::allowUsb)
+        } else {
+            Text("No printer yet", style = MaterialTheme.typography.titleMedium)
+            Text("Orders can be built, but not printed.")
+            if (attached != null) {
+                PrimaryButton(
+                    "Use $attached",
+                    onClick = { host.usePrinter(PrinterChoice(PrinterChoice.Kind.USB)) },
+                    enabled = !own.busy,
+                )
+            }
+            SecondaryButton("Choose printer", onClick = { vm.toolsOpen = true })
+        }
+    }
+    return true
 }
 
 @Composable

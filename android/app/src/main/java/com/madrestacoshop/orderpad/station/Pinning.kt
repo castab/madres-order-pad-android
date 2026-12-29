@@ -22,7 +22,7 @@ import javax.net.ssl.X509TrustManager
 private const val ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 private const val CHECK_SALT = "orderpad station check v1"
 private const val CHECK_ITERATIONS = 600_000
-private const val CHECK_LENGTH = 8
+internal const val CHECK_LENGTH = 8
 
 /** The short code derived from a public key. Deliberately slow: about a second. */
 fun stationCheck(publicKeyInfo: ByteArray): String {

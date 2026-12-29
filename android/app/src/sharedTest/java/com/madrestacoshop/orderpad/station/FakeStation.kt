@@ -287,9 +287,25 @@ class FakePairing(private val station: FakeStation, var key: String = "key-one")
     /** Where the station is not to be found. */
     val nowhere = mutableSetOf<String>()
 
-    override suspend fun current(): Link? = if (signedIn) Link(address, key, station) else null
+    override suspend fun current(): Link? = if (own) own() else if (signedIn) Link(address, key, station) else null
+
+    /** This tablet's own station, and whether it is the one in use. */
+    val ownStation = FakeStation()
+    var own = false
+    var ownProblem: String? = null
+
+    /** The checks and codes that were tried. */
+    val codes = mutableListOf<Pair<String, String>>()
+
+    override suspend fun own(): Link {
+        ownProblem?.let { throw StationError.Refused(it) }
+        own = true
+        return Link("127.0.0.1:1", "key-own", ownStation, own = true)
+    }
 
     override suspend fun pair(address: String, check: String, code: String, deviceName: String): Link {
+        codes += check to code
+        own = false
         signedIn = true
         station.signedOut = false
         this.address = address
@@ -307,6 +323,6 @@ class FakePairing(private val station: FakeStation, var key: String = "key-one")
     override suspend fun lastAddress(): String? = address
 
     override suspend fun forget() {
-        signedIn = false
+        if (!own) signedIn = false
     }
 }

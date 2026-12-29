@@ -13,6 +13,10 @@ import com.madrestacoshop.orderpad.domain.printablePlates
 import com.madrestacoshop.orderpad.domain.removeLine
 import com.madrestacoshop.orderpad.domain.restoreLine
 import com.madrestacoshop.orderpad.domain.selectPlate
+import com.madrestacoshop.orderpad.host.Host
+import com.madrestacoshop.orderpad.host.Nearby
+import com.madrestacoshop.orderpad.host.NearbyStation
+import com.madrestacoshop.orderpad.host.stationId
 import com.madrestacoshop.orderpad.printing.PaperJob
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,6 +28,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -50,6 +57,8 @@ private const val CHECK_FIRST = "Check the printed output first."
 private const val OTHER_STATION =
     "This tablet is now signed in to a different station. Check the printer: the order may have printed."
 private const val SIGNED_OUT = "This tablet was signed out by the station. Sign in again; the order is still here."
+private const val UNSETTLED = "Finish the last order first: print it again or start a new one."
+private const val CODE_LENGTH = "That isn't a whole code. A tablet's screen shows 18 characters; a slip has 8 and 10."
 private const val CODE_SIMULATED = "SIMULATED"
 
 /** How soon to ask again while the station is still printing our request. */
@@ -64,6 +73,14 @@ sealed interface RecentAnswer {
 
     data class Unavailable(val message: String) : RecentAnswer
 }
+
+/** The station check and the sign-in code, typed apart or as one. Null if they can't be those. */
+private fun splitCode(check: String, code: String): Pair<String, String>? {
+    val all = normalizeCode(check) + normalizeCode(code)
+    return if (all.length == CHECK_LENGTH + CODE_LENGTH_ALONE) all.take(CHECK_LENGTH) to all.drop(CHECK_LENGTH) else null
+}
+
+private const val CODE_LENGTH_ALONE = 10
 
 /** Paper the station laid out, or why it can't be shown. */
 sealed interface PaperAnswer {
@@ -94,6 +111,9 @@ class Station(
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val newId: () -> String = { UUID.randomUUID().toString() },
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** This tablet as a station of its own. Null where that isn't offered. */
+    val host: Host? = null,
+    private val nearby: Nearby = Nearby.None,
 ) {
     private val mutableState = MutableStateFlow(StationState())
     val state: StateFlow<StationState> = mutableState.asStateFlow()
@@ -106,6 +126,9 @@ class Station(
     private val links = MutableStateFlow<Link?>(null)
     private var link: Link? by links::value
     private var noticeCount = 0L
+
+    /** The station that the order on screen, once submitted, is saved on. */
+    private var orderStation = ""
 
     /** Counts changes to what the station told us, so a slow, older answer is dropped. */
     private var generation = 0L
@@ -141,14 +164,23 @@ class Station(
                 null
             }
         }
-        link = pairing.current()
-        val address = link?.address ?: pairing.lastAddress().orEmpty()
+        var signInProblem: String? = null
+        link = try {
+            pairing.current()
+        } catch (e: StationError) {
+            signInProblem = "This tablet's own station couldn't start. ${e.message}"
+            null
+        }
+        val address = link?.takeUnless { it.own }?.address ?: pairing.lastAddress().orEmpty()
         val draft = stored ?: DeviceDraft(newId())
+        orderStation = link?.station ?: draft.station
         val since = businessDayStart(now(), zone()).toEpochMilli()
         mutableState.update {
             it.copy(
                 loading = false,
                 paired = link != null,
+                own = link?.own == true,
+                signInProblem = signInProblem,
                 address = address,
                 draftId = draft.draftId,
                 draft = draft.draft,
@@ -171,15 +203,62 @@ class Station(
 
     // --- Signing in ---
 
+    /** Signs in with a code from a slip, or with one from another tablet's screen, which has the check in it. */
     fun signIn(address: String, check: String, code: String, deviceName: String) {
+        if (link?.own == true && !state.value.settled) {
+            mutableState.update { it.copy(signInProblem = UNSETTLED) }
+            return
+        }
+        val both = splitCode(check, code)
+        if (both == null) {
+            mutableState.update { it.copy(signInProblem = CODE_LENGTH) }
+            return
+        }
+        connect("Signing in didn't work. Try again.") { pairing.pair(address, both.first, both.second, deviceName) }
+    }
+
+    /**
+     * Makes this tablet its own station again, with the orders it had then. An order that another
+     * station was sent stays on screen, to be sent here as a new one.
+     */
+    fun useOwn() {
+        if (link != null) return
+        connect("This tablet's own station couldn't start.") { pairing.own() }
+    }
+
+    private fun connect(problem: String, sign: suspend () -> Link) {
         if (state.value.loading || !exclusive.tryLock()) return
         mutableState.update { it.copy(busy = true, signInProblem = null, notice = null) }
         scope.launch {
             try {
-                val next = pairing.pair(address, check, code, deviceName)
+                val next = sign()
+                val elsewhere = state.value.lockedTicket != null &&
+                    (if (orderStation.isEmpty()) next.own else orderStation != next.station)
                 link = next
+                orderStation = next.station
+                // Whatever the station before said, or is still to answer, no longer matters.
+                generation++
+                withContext(io) { files.clearCache() }
                 mutableState.update {
-                    it.copy(paired = true, address = next.address, printer = PrinterState.CHECKING)
+                    it.copy(
+                        paired = true,
+                        own = next.own,
+                        joining = false,
+                        address = if (next.own) it.address else next.address,
+                        printer = PrinterState.CHECKING,
+                        queue = null,
+                        queueLive = false,
+                        latestAttempt = null,
+                        latestTicket = null,
+                        lastTicket = null,
+                        lastTicketAttempts = emptyList(),
+                    )
+                }
+                if (elsewhere) {
+                    // The other station knows this order by its ID; here it is a new one.
+                    mutableState.update { it.copy(lockedTicket = null, draftId = newId()) }
+                    persist()
+                    notify(NoticeKind.PROBLEM, OTHER_STATION)
                 }
                 // A request left over from an earlier sign-in is settled first.
                 resolve(next)
@@ -189,20 +268,53 @@ class Station(
             } catch (e: StationError) {
                 mutableState.update { it.copy(signInProblem = e.message) }
             } catch (e: Exception) {
-                mutableState.update { it.copy(signInProblem = "Signing in didn't work. Try again.") }
+                mutableState.update { it.copy(signInProblem = problem) }
             } finally {
                 release()
             }
         }
     }
 
+    /** Shows the screen for joining another station, or goes back to the order. Nothing changes until it works. */
+    fun showJoining(show: Boolean) {
+        if (show && !state.value.settled) {
+            notify(NoticeKind.PROBLEM, UNSETTLED)
+            return
+        }
+        mutableState.update { it.copy(joining = show, signInProblem = null) }
+    }
+
+    /** Hosts on this network that let tablets join right now. */
+    fun joinable(): Flow<List<NearbyStation>> = nearby.joinable()
+
+    /**
+     * For as long as it runs, follows the station that was joined if it isn't where it was: another
+     * tablet's address changes often. Only the station holding the pinned key is ever taken for it.
+     */
+    suspend fun seek() {
+        state.map { it.paired && !it.own && it.printer.link == PrinterLink.UNREACHABLE }
+            .distinctUntilChanged()
+            .collectLatest { lost ->
+                if (!lost) return@collectLatest
+                val tried = mutableSetOf<String>()
+                nearby.sharing().collect { all ->
+                    val current = link ?: return@collect
+                    val found = all.firstOrNull {
+                        it.id == stationId(current.station) && it.address != current.address && it.address !in tried
+                    } ?: return@collect
+                    tried += found.address
+                    changeAddress(found.address, quiet = true)
+                }
+            }
+    }
+
     /**
      * Looks for the same station at another [address], after it or the network moved. The sign-in, the
      * order and a print waiting for its answer are kept. If it isn't there, nothing changes.
      */
-    fun changeAddress(address: String) {
-        if (link == null || state.value.loading || state.value.moving) return
-        mutableState.update { it.copy(moving = true, notice = null) }
+    fun changeAddress(address: String, quiet: Boolean = false) {
+        if (link == null || link?.own == true || state.value.loading || state.value.moving) return
+        mutableState.update { it.copy(moving = true, notice = if (quiet) it.notice else null) }
         scope.launch {
             // Waits its turn: asking a dead address about a print takes up most of the time.
             exclusive.lock()
@@ -219,9 +331,9 @@ class Station(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: StationError) {
-                notify(NoticeKind.PROBLEM, "${e.message} The address wasn't changed.")
+                if (!quiet) notify(NoticeKind.PROBLEM, "${e.message} The address wasn't changed.")
             } catch (e: Exception) {
-                notify(NoticeKind.PROBLEM, "Something went wrong. The address wasn't changed.")
+                if (!quiet) notify(NoticeKind.PROBLEM, "Something went wrong. The address wasn't changed.")
             } finally {
                 mutableState.update { it.copy(moving = false) }
                 release()
@@ -229,9 +341,17 @@ class Station(
         }
     }
 
+    /**
+     * Not while something about an order is open. A station that is gone can't settle that, though, and
+     * must not hold on to the tablet.
+     */
     fun signOut() = exclusively { current ->
-        if (state.value.pending != null) {
-            notify(NoticeKind.PROBLEM, "Wait for the station to answer about the last print first.")
+        if (current.own) return@exclusively
+        if (state.value.pending != null) resolve(current)
+        if (link !== current) return@exclusively
+        val gone = state.value.printer.link == PrinterLink.UNREACHABLE
+        if (!gone && !state.value.settled) {
+            notify(NoticeKind.PROBLEM, UNSETTLED)
             return@exclusively
         }
         try {
@@ -256,6 +376,8 @@ class Station(
         mutableState.update {
             it.copy(
                 paired = false,
+                own = false,
+                joining = false,
                 lastTicket = null,
                 lastTicketAttempts = emptyList(),
                 latestAttempt = null,
@@ -402,6 +524,7 @@ class Station(
             order.lockedTicket,
             order.pending,
             order.next,
+            orderStation,
         )
         try {
             withContext(io) { files.writeDraft(record) }

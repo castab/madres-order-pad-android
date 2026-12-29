@@ -11,6 +11,8 @@ import com.madrestacoshop.orderpad.domain.addPlate
 import com.madrestacoshop.orderpad.domain.addTaco
 import com.madrestacoshop.orderpad.domain.toggleSide
 import kotlinx.coroutines.CompletableDeferred
+import com.madrestacoshop.orderpad.host.FakeNearby
+import com.madrestacoshop.orderpad.host.NearbyStation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -50,6 +52,7 @@ class StationTest {
 
     private val fake = FakeStation()
     private val pairing = FakePairing(fake)
+    private val nearby = FakeNearby()
     private var ids = 0
 
     private fun TestScope.open(files: DeviceFiles = DeviceFiles(folder.root)): Station {
@@ -62,6 +65,7 @@ class StationTest {
             zone = { ZoneId.of("America/Chicago") },
             newId = { "id-${++ids}" },
             io = dispatcher,
+            nearby = nearby,
         ).also { it.start() }
     }
 
@@ -837,7 +841,7 @@ class StationTest {
         assertEquals(1, station.now.draft.tacoCount)
         assertNotNull(station.now.signInProblem)
 
-        station.signIn("https://station:8443", "check", "code", "Tablet")
+        station.signIn("https://station:8443", "AAAA-AAAA", "ABCDE-FGHJK", "Tablet")
 
         assertTrue(station.now.paired)
         assertEquals(1, station.now.draft.tacoCount)
@@ -960,5 +964,179 @@ class StationTest {
         station.removeChoice("asada")
         assertTrue(station.now.menu.proteins.any { it.name == "Asada" })
         assertTrue(station.now.notice!!.message.contains("Nothing changed"))
+    }
+
+    private val joinCode = "AAAA-BBBB-CCCCC-DDDDD"
+
+    private fun Station.join(code: String = joinCode) = signIn("tablet:8443", "", code, "Tablet")
+
+    @Test
+    fun anotherTabletsCodeHoldsTheCheckAndTheCode() = runTest {
+        val station = open()
+
+        station.signIn("tablet:8443", "", "aaaa-bbbb cccc-ddddd", "Tablet")
+        assertEquals(emptyList<Any>(), pairing.codes)
+        assertTrue(station.now.signInProblem!!.contains("isn't a whole code"))
+
+        station.join("aaaa-bbbb-ccccc ddddd")
+        assertEquals(listOf("AAAABBBB" to "CCCCCDDDDD"), pairing.codes)
+        assertNull(station.now.signInProblem)
+    }
+
+    @Test
+    fun aTabletByItselfPrintsOnItsOwnStation() = runTest {
+        pairing.own = true
+        val station = open()
+        assertTrue(station.now.own && station.now.paired)
+        // Its loopback address means nothing to anyone.
+        assertEquals("station:8443", station.now.address)
+        station.order()
+        assertEquals(1, pairing.ownStation.count("submit"))
+        assertEquals(0, fake.count("submit"))
+
+        station.signOut()
+        assertTrue(station.now.paired)
+    }
+
+    @Test
+    fun joiningAnotherStationTakesTheDraftAlong() = runTest {
+        pairing.own = true
+        val station = open()
+        station.order()
+        station.tap("Chorizo")
+        station.showJoining(true)
+        assertTrue(station.now.joining)
+
+        station.join()
+
+        assertFalse(station.now.own || station.now.joining)
+        assertEquals(1, station.now.draft.tacoCount)
+        assertNull(station.now.lastTicket)
+        station.submit()
+        assertEquals(1, fake.count("submit"))
+        assertEquals(1, pairing.ownStation.count("submit"))
+    }
+
+    @Test
+    fun anOpenPrintKeepsATabletAtItsOwnStation() = runTest {
+        pairing.own = true
+        val station = open()
+        station.tap()
+        pairing.ownStation.status = AttemptStatus.FAILED
+        station.submit()
+        assertNotNull(station.now.lockedTicket)
+
+        station.showJoining(true)
+        assertFalse(station.now.joining)
+        station.join()
+
+        assertTrue(station.now.own)
+        assertEquals(emptyList<Any>(), pairing.codes)
+    }
+
+    @Test
+    fun anOpenPrintKeepsATabletSignedInWhileTheStationAnswers() = runTest {
+        val station = open()
+        station.tap()
+        fake.status = AttemptStatus.UNKNOWN
+        station.submit()
+        station.signOut()
+        assertTrue(station.now.paired)
+
+        // A station that is gone can't settle anything, and doesn't hold on to the tablet.
+        fake.away = true
+        station.refresh()
+        station.signOut()
+        assertFalse(station.now.paired)
+    }
+
+    @Test
+    fun beingSignedOutDoesNotMakeATabletItsOwnStation() = runTest {
+        val station = open()
+        station.tap()
+        fake.signedOut = true
+        station.refresh()
+
+        assertFalse(station.now.paired || station.now.own || pairing.own)
+
+        station.useOwn()
+        assertTrue(station.now.paired && station.now.own)
+        assertEquals(1, station.now.draft.tacoCount)
+        assertEquals(0, pairing.ownStation.count("submit"))
+    }
+
+    @Test
+    fun aSavedOrderOfAStationThatIsGoneBecomesANewOneHere() = runTest {
+        var station = open()
+        station.tap()
+        fake.status = AttemptStatus.FAILED
+        station.submit()
+        val saved = station.now.lockedTicket!!.id
+        fake.away = true
+        station.refresh()
+        station.signOut()
+
+        // Also when the app was closed in between.
+        station = open()
+        station.useOwn()
+
+        assertNull(station.now.lockedTicket)
+        assertNotEquals(saved, station.now.draftId)
+        assertEquals(1, station.now.draft.tacoCount)
+        assertTrue(station.now.notice!!.message.contains("different station"))
+        assertEquals(0, pairing.ownStation.count("submit"))
+    }
+
+    @Test
+    fun aSavedOrderStaysSavedAtTheSameStation() = runTest {
+        val station = open()
+        station.tap()
+        fake.status = AttemptStatus.FAILED
+        station.submit()
+        val saved = station.now.lockedTicket!!.id
+        fake.signedOut = true
+        station.refresh()
+
+        station.signIn("station:8443", "AAAA-AAAA", "ABCDE-FGHJK", "Tablet")
+
+        assertEquals(saved, station.now.lockedTicket?.id)
+    }
+
+    @Test
+    fun anOwnStationThatCantStartSaysSo() = runTest {
+        pairing.own = true
+        pairing.ownProblem = "disk full"
+        val station = open()
+        assertFalse(station.now.loading || station.now.paired)
+        assertTrue(station.now.signInProblem!!.contains("disk full"))
+
+        pairing.ownProblem = null
+        station.useOwn()
+        assertTrue(station.now.own)
+        assertNull(station.now.signInProblem)
+    }
+
+    @Test
+    fun aHostThatMovedIsFollowed() = runTest(UnconfinedTestDispatcher()) {
+        pairing.key = "0123456789abcdef-and-more"
+        val station = open()
+        backgroundScope.launch { station.seek() }
+        nearby.sharing.value = listOf(NearbyStation("Counter", "tablet:2", "0123456789abcdef"))
+        // Not while it answers where it is.
+        assertEquals("station:8443", station.now.address)
+
+        pairing.nowhere += "tablet:1"
+        nearby.sharing.value = listOf(
+            NearbyStation("Counter", "tablet:0", "someone-else"),
+            NearbyStation("Counter", "tablet:1", "0123456789abcdef"),
+        )
+        fake.away = true
+        station.refresh()
+        assertEquals("station:8443", station.now.address)
+        assertNull(station.now.notice)
+
+        nearby.sharing.value = listOf(NearbyStation("Counter", "tablet:2", "0123456789abcdef"))
+        assertEquals("tablet:2", station.now.address)
+        assertEquals(PrinterLink.READY, station.now.printer.link)
     }
 }

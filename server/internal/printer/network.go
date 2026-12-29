@@ -27,7 +27,7 @@ func (n *Network) dial() (net.Conn, error) {
 	return net.DialTimeout("tcp", n.Address, n.Timing.Connect)
 }
 
-const unreachable = "The station can't reach the printer."
+const unreachable = "Can't reach the printer."
 
 // Check asks the printer for its status.
 func (n *Network) Check() State {

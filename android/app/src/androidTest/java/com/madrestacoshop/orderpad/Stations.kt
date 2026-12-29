@@ -1,6 +1,7 @@
 package com.madrestacoshop.orderpad
 
 import androidx.test.platform.app.InstrumentationRegistry
+import com.madrestacoshop.orderpad.host.Nearby
 import com.madrestacoshop.orderpad.station.DeviceFiles
 import com.madrestacoshop.orderpad.station.FakePairing
 import com.madrestacoshop.orderpad.station.FakeStation
@@ -12,11 +13,12 @@ import java.io.File
 import java.util.UUID
 
 /** A tablet signed in to a station in memory, with its own empty files. */
-fun stationOver(fake: FakeStation, pairing: FakePairing = FakePairing(fake)): Station {
+fun stationOver(fake: FakeStation, pairing: FakePairing = FakePairing(fake), nearby: Nearby = Nearby.None): Station {
     val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
     return Station(
         pairing = pairing,
         files = DeviceFiles(File(cache, "station-${UUID.randomUUID()}")),
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+        nearby = nearby,
     )
 }

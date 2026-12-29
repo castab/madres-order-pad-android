@@ -130,7 +130,7 @@ private fun Modifier.leaveNameOnOutsideTap(name: NameFocus, focus: FocusManager)
 fun OrderScreen(vm: OrderViewModel) {
     val state by vm.station.state.collectAsStateWithLifecycle()
     val printer = state.printer
-    if (!state.loading && !state.paired) {
+    if (!state.loading && (!state.paired || state.joining)) {
         // A panel left open would come back on the next sign-in.
         LaunchedEffect(Unit) { vm.closePanels() }
         PairScreen(state, vm)
@@ -196,6 +196,7 @@ fun OrderScreen(vm: OrderViewModel) {
                                         verticalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
                                         StorageNotice(state, vm)
+                                        HostNotice(vm)
                                         UnansweredReprint(state, vm)
                                         MainCard(state, vm)
                                         NextOrderNote(state)
@@ -222,7 +223,7 @@ fun OrderScreen(vm: OrderViewModel) {
                                         ) {
                                             // This block stands on the bottom of the screen, so a notice that
                                             // comes and goes at its top moves nothing staff are tapping.
-                                            if (!cramped) PrinterNotice(printer, vm)
+                                            if (!cramped) PrinterNotice(state, vm)
                                             NameField(state, vm, name)
                                             PrintControls(state, vm, compact = cramped)
                                         }
@@ -237,6 +238,7 @@ fun OrderScreen(vm: OrderViewModel) {
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     StorageNotice(state, vm)
+                                    HostNotice(vm)
                                     UnansweredReprint(state, vm)
                                     MainCard(state, vm)
                                     NextOrderNote(state)
@@ -249,7 +251,7 @@ fun OrderScreen(vm: OrderViewModel) {
                                         Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        if (!cramped) PrinterNotice(printer, vm)
+                                        if (!cramped) PrinterNotice(state, vm)
                                         PrintControls(state, vm, compact = cramped)
                                     }
                                 }
@@ -656,8 +658,13 @@ private fun Confirmations(vm: OrderViewModel) {
         )
         Confirmation.SignOut -> Triple(
             "Sign out of this station?",
-            "You'll need a new sign-in code to use this tablet again: print one on the station or from another signed-in tablet.",
+            "You'll need a new sign-in code to come back to it, from the station or from a tablet signed in to it.",
             "Sign out",
+        )
+        is Confirmation.SignOutTablet -> Triple(
+            "Sign out ${confirmation.device.name}?",
+            "It can't take orders here until it joins again with a new code. Orders it sent are kept.",
+            "Sign out tablet",
         )
     }
     ConfirmDialog(
@@ -678,6 +685,7 @@ private fun Confirmations(vm: OrderViewModel) {
                 Confirmation.ResetNumbers -> vm.station.resetNumbers()
                 is Confirmation.AllDone -> vm.station.markDone(confirmation.orders)
                 Confirmation.SignOut -> vm.station.signOut()
+                is Confirmation.SignOutTablet -> vm.station.host?.signOut(confirmation.device)
             }
         },
         onDismiss = close,

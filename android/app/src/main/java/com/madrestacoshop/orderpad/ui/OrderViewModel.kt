@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.madrestacoshop.orderpad.domain.LineKey
+import com.madrestacoshop.orderpad.host.HostDevice
 import com.madrestacoshop.orderpad.station.SavedOrder
 import com.madrestacoshop.orderpad.station.Station
 
@@ -35,6 +36,9 @@ sealed interface Confirmation {
     data class AllDone(val orders: List<SavedOrder>) : Confirmation
 
     data object SignOut : Confirmation
+
+    /** Another tablet, from this one that is its station. */
+    data class SignOutTablet(val device: HostDevice) : Confirmation
 }
 
 private const val REPRINT_DEBOUNCE_MS = 1_500L
