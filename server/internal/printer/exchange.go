@@ -80,34 +80,43 @@ func (e exchange) send(job ticket.Job) Result {
 	}
 
 	payload := append(append([]byte{}, ticket.DisableAutoStatus...), ticket.ESCPOS(job)...)
+	if failure := e.transfer(payload); failure != nil {
+		return *failure
+	}
+	return e.confirm(job)
+}
+
+// transfer writes a job once, and returns what to report if that didn't go well.
+func (e exchange) transfer(payload []byte) *Result {
 	deadline := time.Now().Add(e.timing.SendDeadline)
 	for offset := 0; offset < len(payload); {
 		end := min(offset+e.timing.ChunkBytes, len(payload))
 		// A failed or stalled transfer may have delivered bytes: never replay it.
 		if err := e.write(payload[offset:end]); err != nil {
-			return Result{Status: Unknown, Code: CodeTransport,
+			return &Result{Status: Unknown, Code: CodeTransport,
 				Message: "The connection failed while sending. The ticket may have printed, fully or partly."}
 		}
 		offset = end
 		if offset < len(payload) && time.Now().After(deadline) {
-			return Result{Status: Unknown, Code: CodeTimeout,
+			return &Result{Status: Unknown, Code: CodeTimeout,
 				Message: "Sending took too long. Part of the ticket may have printed."}
 		}
 	}
-	return e.confirm(job)
+	return nil
 }
 
+var notConfirmed = Result{Status: Unknown, Code: CodeTimeout,
+	Message: "The printer did not confirm that it finished. The ticket may have printed, fully or partly."}
+
 func (e exchange) confirm(job ticket.Job) Result {
-	noAnswer := Result{Status: Unknown, Code: CodeTimeout,
-		Message: "The printer did not confirm that it finished. The ticket may have printed, fully or partly."}
 	if e.write(ticket.TransmitPaperStatus) != nil {
-		return noAnswer
+		return notConfirmed
 	}
 	wait := e.timing.Confirm + time.Duration(job.EstimatedMM())*10*time.Millisecond
 	// GS r replies have bits 4 and 7 clear, unlike real-time status bytes.
 	reply, ok := readByte(e.wire, wait, func(b byte) bool { return b&0x90 == 0 })
 	if !ok {
-		return noAnswer
+		return notConfirmed
 	}
 	if reply&0x0C != 0 {
 		return Result{Status: Unknown, Code: CodePaperOut,

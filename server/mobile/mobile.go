@@ -45,6 +45,8 @@ type USBPrinter interface {
 	Open() string
 	// Device names the printer.
 	Device() string
+	// Star reports whether the open printer is a Star, and not an Epson.
+	Star() bool
 	// Write returns how many bytes were transferred: zero or less when it failed.
 	Write(data []byte, timeoutMs int) int
 	// Read returns what arrived within the time, or nothing.
