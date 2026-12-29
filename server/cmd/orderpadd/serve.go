@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"orderpad/internal/announce"
 	"orderpad/internal/auth"
 	"orderpad/internal/printer"
 	"orderpad/internal/service"
@@ -20,7 +21,7 @@ import (
 
 const socketName = "admin.sock"
 
-func serve(data, listen, device string) error {
+func serve(data, listen, device, name string) error {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	if err := os.MkdirAll(data, 0o700); err != nil {
 		return err
@@ -62,6 +63,11 @@ func serve(data, listen, device string) error {
 	failed := make(chan error, 1)
 	public := owner.Serve(listener)
 	go func() { failed <- local.Serve(admin) }()
+
+	if name != "" {
+		about := announce.Station{Name: name, ID: owner.Identity.ID, Address: listener.Addr().(*net.TCPAddr)}
+		defer announce.Start(about, owner.Station.Joinable, logger)()
+	}
 
 	devices, err := owner.Store.Devices()
 	if err != nil {

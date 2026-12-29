@@ -31,15 +31,11 @@ type adminService struct {
 	log     *slog.Logger
 }
 
-type mintRequest struct {
-	Count int
-	Print bool
-}
+type mintRequest struct{ Print bool }
 
-type mintReply struct {
-	Codes []string
-	Check string
-}
+type mintReply struct{ Code string }
+
+type cancelReply struct{ Voided int }
 
 type statusReply struct {
 	Check string
@@ -67,6 +63,7 @@ func adminHandler(a *adminService) http.Handler {
 		})
 	}
 	handle("POST /mint", a.mint)
+	handle("POST /cancel", a.cancel)
 	handle("GET /status", a.status)
 	handle("POST /revoke", a.revoke)
 	handle("POST /backup", a.backup)
@@ -78,20 +75,24 @@ func (a *adminService) mint(r *http.Request) (any, error) {
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		return nil, err
 	}
-	codes, err := a.codes.Mint(in.Count)
+	make := a.station.NewCode
+	if in.Print {
+		make = a.station.PrintCodeInTurn
+	}
+	code, err := make()
+	if err != nil && in.Print {
+		return nil, fmt.Errorf("%w (use -no-print to show a code here instead)", err)
+	}
 	if err != nil {
 		return nil, err
 	}
-	if in.Print {
-		if _, err := a.station.PrintMinted(codes); err != nil {
-			return nil, fmt.Errorf("%w (use -no-print to show a code here instead)", err)
-		}
-	}
-	reply := mintReply{Check: auth.Group(a.station.Check)}
-	for _, code := range codes {
-		reply.Codes = append(reply.Codes, auth.Group(code))
-	}
-	a.log.Info("sign-in codes made", "count", len(codes), "printed", in.Print)
+	a.log.Info("sign-in code made", "printed", in.Print)
+	return mintReply{Code: auth.Joined(a.station.Check, code)}, nil
+}
+
+func (a *adminService) cancel(*http.Request) (any, error) {
+	reply := cancelReply{Voided: a.codes.VoidAll()}
+	a.log.Info("sign-in codes cancelled", "codes", reply.Voided)
 	return reply, nil
 }
 
@@ -185,22 +186,24 @@ func call(data, method, path string, in, out any) error {
 
 func access(action string, args []string) error {
 	set, data := flags("access " + action)
-	count := set.Int("n", 1, "how many codes")
-	noPrint := set.Bool("no-print", false, "show the codes here instead of printing slips")
+	noPrint := set.Bool("no-print", false, "show the code here instead of printing a slip")
 	if err := set.Parse(args); err != nil {
 		return err
 	}
 	switch {
 	case action == "mint" && set.NArg() == 0:
 		var reply mintReply
-		if err := call(*data, "POST", "/mint", mintRequest{Count: *count, Print: !*noPrint}, &reply); err != nil {
+		if err := call(*data, "POST", "/mint", mintRequest{Print: !*noPrint}, &reply); err != nil {
 			return err
 		}
-		for _, code := range reply.Codes {
-			fmt.Println("Code:         ", code)
+		fmt.Println("Code:", reply.Code)
+		fmt.Println("It signs in one tablet, once, within 5 minutes. Any code before it no longer works.")
+	case action == "cancel" && set.NArg() == 0:
+		var reply cancelReply
+		if err := call(*data, "POST", "/cancel", struct{}{}, &reply); err != nil {
+			return err
 		}
-		fmt.Println("Station check:", reply.Check)
-		fmt.Println("Each code pairs one tablet, once, within 1 hour.")
+		fmt.Printf("Cancelled %d unused code(s). Tablets stay signed in.\n", reply.Voided)
 	case action == "status" && set.NArg() == 0:
 		var reply statusReply
 		if err := call(*data, "GET", "/status", nil, &reply); err != nil {

@@ -19,9 +19,7 @@ const (
 	codeLength = 10
 
 	// CodeLifetime is how long a code can be redeemed.
-	CodeLifetime = time.Hour
-	// MintLimit is the most codes one request creates.
-	MintLimit = 5
+	CodeLifetime = 5 * time.Minute
 	// OutstandingLimit is the most unused codes at once.
 	OutstandingLimit = 10
 )
@@ -42,6 +40,10 @@ func symbol() byte {
 
 // Group splits a code or check in two halves for reading: XXXXX-XXXXX.
 func Group(s string) string { return s[:len(s)/2] + "-" + s[len(s)/2:] }
+
+// Joined is what a person types to join: the station check, which the app compares
+// with the station's key before it sends anything, then the sign-in code.
+func Joined(check, code string) string { return Group(check) + "-" + Group(code) }
 
 // Normalize removes the spacing people type and uppercases.
 func Normalize(s string) string {
@@ -74,31 +76,24 @@ func (c *Codes) prune(now time.Time) {
 	}
 }
 
-// Mint creates count new codes, or none.
-func (c *Codes) Mint(count int) ([]string, error) {
-	if count < 1 || count > MintLimit {
-		return nil, errors.New("ask for 1 to 5 codes at a time")
-	}
+// Mint creates a code.
+func (c *Codes) Mint() (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := c.now()
 	c.prune(now)
-	if len(c.live)+count > OutstandingLimit {
-		return nil, errors.New("too many unused codes: use or revoke them first")
+	if len(c.live) >= OutstandingLimit {
+		return "", errors.New("too many unused codes: use or revoke them first")
 	}
 	if c.live == nil {
 		c.live = map[[sha256.Size]byte]time.Time{}
 	}
-	codes := make([]string, count)
-	for i := range codes {
-		raw := make([]byte, codeLength)
-		for j := range raw {
-			raw[j] = symbol()
-		}
-		codes[i] = string(raw)
-		c.live[sha256.Sum256(raw)] = now.Add(CodeLifetime)
+	raw := make([]byte, codeLength)
+	for i := range raw {
+		raw[i] = symbol()
 	}
-	return codes, nil
+	c.live[sha256.Sum256(raw)] = now.Add(CodeLifetime)
+	return string(raw), nil
 }
 
 // Redeem spends a code. It is true exactly once per code.

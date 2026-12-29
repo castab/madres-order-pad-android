@@ -21,7 +21,7 @@ func (s *Store) AddDevice(name string, tokenHash []byte, now time.Time) (string,
 	id := NewID()
 	_, err := s.db.Exec("INSERT INTO device (id, name, token_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)",
 		id, name, tokenHash, now.UnixMilli(), now.UnixMilli())
-	return id, err
+	return id, s.changedIf(err)
 }
 
 // DeviceByToken returns the ID of the unrevoked device holding the token, or "".

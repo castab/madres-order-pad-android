@@ -63,6 +63,13 @@ data class PrinterState(
     }
 }
 
+/** Every tablet signed in to the station, this one included. */
+@Serializable
+data class SignedIn(val devices: List<SignedInDevice> = emptyList()) : Live
+
+@Serializable
+data class SignedInDevice(val id: String, val name: String)
+
 @Serializable
 enum class AttemptStatus {
     @SerialName("accepted") ACCEPTED,

@@ -21,6 +21,7 @@ to it over the same HTTPS.
 | `internal/store` | SQLite, where every durable rule is a transaction |
 | `internal/station` | The print protocol: one printer job at a time. Watching the printer between them |
 | `internal/notify` | Telling open streams to look again |
+| `internal/announce` | Lets tablets find a station that isn't on a tablet (mDNS) |
 | `internal/auth` | Codes, the station's certificate and check, rate limits |
 | `internal/api` | The HTTPS endpoints |
 
@@ -125,7 +126,12 @@ screen is the station check and the sign-in code in one: the app checks the stat
 against the first 8 characters before it sends the other 10. A joined tablet that lost its host
 tries the announced address the same way as **Change address**, where only the pinned key counts.
 
-Each code works once and is replaced when used. It is cancelled when the time is up or on
+A station that isn't on a tablet announces the same, if it was given a name
+(`internal/announce`). It can be joined while the last code it gave out is unused: for 5 minutes,
+or until a tablet joins, the code is cancelled or another takes its place. It only announces
+private IPv4 addresses that it listens on, each on its own network.
+
+On a host tablet each code works once and is replaced when used. It is cancelled when the time is up or on
 **Stop**. The code reaches the screen by a direct call in the app: no request can ask for one, so
 `POST /codes` still only prints.
 
@@ -161,7 +167,7 @@ HTTPS under `/v1`. Every request except `health` and `pair` carries
 | --- | --- |
 | `GET /health` | Alive and version |
 | `POST /pair`, `POST /unpair` | Spend a code for a token; sign this tablet out |
-| `POST /codes` | Print new sign-in slips |
+| `POST /codes` | Print a sign-in slip, which ends the code before |
 | `GET /state` | Menu, next number, Today, this tablet's last order and attempts, and the printer as last seen. `check=true` asks the printer now |
 | `GET /orders` | This tablet's latest 50 orders with their attempts, newest first |
 | `POST /orders` | Save, number and print once |
@@ -267,14 +273,15 @@ good evidence, but it is not proof of what is on the paper.
   only the station should be able to reach it. The [router](ROUTER.md) scripts set that up;
   elsewhere it is up to the network.
 - **HTTPS, pinned.** The station makes its own key and certificate on first start.
-  The person types the station check from the slip (8 characters derived from the
-  key with 600,000 rounds of PBKDF2). The app reads the station's key, compares,
-  and only then sends the code. From then on it accepts that key and no other. The
+  The code that the person types starts with the station check (8 characters derived from
+  the key with 600,000 rounds of PBKDF2). The app reads the station's key, compares,
+  and only then sends the rest. From then on it accepts that key and no other. The
   certificate's dates are fixed far apart, because the station may have no clock
   of its own.
-- **Codes** are 10 characters, single use, good for an hour by the station's
-  uptime, at most 5 per request and 10 unused, and are forgotten on restart. One shown on a
-  host tablet lasts at most the 5 minutes that it can be found.
+- **Codes** are 10 characters, single use, good for 5 minutes by the station's
+  uptime, and are forgotten on restart. A station's new slip ends the one before.
+- **Joining is seen.** The live stream names the tablets that are signed in, and each app shows a
+  message about one that wasn't there before.
 - **Tokens** do not expire. The station stores only their hashes.
 - **Guessing** is limited to 5 failed sign-ins per address, and 100 in all, per 15
   minutes. Requests are limited to 64 KiB and have timeouts.

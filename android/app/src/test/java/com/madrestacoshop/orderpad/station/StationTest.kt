@@ -207,6 +207,42 @@ class StationTest {
         assertEquals(coverOpen, station.now.printer)
     }
 
+    private fun signedIn(vararg names: String) = SignedIn(names.map { SignedInDevice("id-$it", it) })
+
+    @Test
+    fun aTabletThatJoinsIsAnnounced() = runTest(UnconfinedTestDispatcher()) {
+        val station = watching()
+        station.now.notice?.let { station.dismissNotice(it.id) }
+        fake.signedIn.value = signedIn("Counter", "Kitchen")
+        assertNull(station.now.notice)
+
+        fake.signedIn.value = signedIn("Counter", "Kitchen", "Stranger")
+        assertEquals("“Stranger” joined this station.", station.now.notice?.message)
+        station.dismissNotice(station.now.notice!!.id)
+
+        // One that leaves is no news, and one that came during a lost connection is.
+        fake.signedIn.value = signedIn("Counter", "Stranger")
+        assertNull(station.now.notice)
+        fake.away = true
+        fake.cutQueue()
+        fake.signedIn.value = signedIn("Counter", "Stranger", "Later")
+        fake.away = false
+        advanceTimeBy(30_000)
+        assertEquals("“Later” joined this station.", station.now.notice?.message)
+    }
+
+    @Test
+    fun aTabletThatJoinsDoesntHideAnotherMessage() = runTest(UnconfinedTestDispatcher()) {
+        val station = watching()
+        fake.signedIn.value = signedIn("Counter")
+        station.setQueueEnabled(true)
+        val earlier = station.now.notice!!
+        fake.signedIn.value = signedIn("Counter", "Stranger")
+        assertEquals(earlier, station.now.notice)
+        station.dismissNotice(earlier.id)
+        assertEquals("“Stranger” joined this station.", station.now.notice?.message)
+    }
+
     @Test
     fun aRefusedDoneChangesNothing() = runTest(UnconfinedTestDispatcher()) {
         fake.showQueue(true)

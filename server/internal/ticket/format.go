@@ -69,16 +69,16 @@ func TestSlip(millis int64, utcOffsetSeconds int) Job {
 
 // CodeSlip prints a one-time sign-in code and the station check the tablet
 // verifies before it sends the code.
-func CodeSlip(code, stationCheck string) Job {
+func CodeSlip(code string) Job {
 	var w writer
 	w.line("ORDER PAD SIGN-IN CODE", style{bold: true, align: Center})
 	w.blank()
 	w.line(code, style{bold: true, width: 2, height: 2, align: Center})
 	w.blank()
-	w.line("Station check", style{align: Center})
-	w.line(stationCheck, style{bold: true, height: 2, align: Center})
+	w.line("On the tablet: Join a station. Pick this station or type", style{font: FontB, align: Center})
+	w.line("its address, then type this code.", style{font: FontB, align: Center})
 	w.blank()
-	w.line("Works once, on one tablet, within 1 hour.", style{font: FontB, align: Center})
+	w.line("Works once, on one tablet, within 5 minutes.", style{font: FontB, align: Center})
 	w.line("Keep this slip private, then throw it away.", style{font: FontB, align: Center})
 	w.cut(false)
 	return w.job()

@@ -53,6 +53,8 @@ type stream struct {
 	events chan queue
 	// printer has each message about the printer.
 	printer chan string
+	// devices has the names of the tablets signed in, each time that changes.
+	devices chan string
 	ended   chan struct{}
 	close   func()
 }
@@ -73,7 +75,7 @@ func listen(t *testing.T, client *http.Client, url, token string, when int64) *s
 	if response.StatusCode != 200 || !strings.HasPrefix(response.Header.Get("Content-Type"), "text/event-stream") {
 		t.Fatalf("got %d %s", response.StatusCode, response.Header)
 	}
-	s := &stream{t: t, events: make(chan queue, 100), printer: make(chan string, 100), ended: make(chan struct{}), close: cancel}
+	s := &stream{t: t, events: make(chan queue, 100), printer: make(chan string, 100), devices: make(chan string, 100), ended: make(chan struct{}), close: cancel}
 	t.Cleanup(cancel)
 	go func() {
 		defer close(s.ended)
@@ -89,6 +91,16 @@ func listen(t *testing.T, client *http.Client, url, token string, when int64) *s
 				var q queue
 				if json.Unmarshal([]byte(data), &q) == nil {
 					s.events <- q
+				}
+			}
+			if data, ok := strings.CutPrefix(lines.Text(), "data: "); ok && event == "devices" {
+				var all struct{ Devices []struct{ ID, Name string } }
+				if json.Unmarshal([]byte(data), &all) == nil {
+					names := []string{}
+					for _, d := range all.Devices {
+						names = append(names, d.Name)
+					}
+					s.devices <- strings.Join(names, " ")
 				}
 			}
 			if data, ok := strings.CutPrefix(lines.Text(), "data: "); ok && event == "printer" {
@@ -384,4 +396,29 @@ func TestATabletThatStopsReadingHoldsNobodyUp(t *testing.T) {
 			t.Fatalf("order %d took %s", i, took)
 		}
 	}
+}
+
+func TestTabletsHearWhoJoined(t *testing.T) {
+	r := newRig(t)
+	r.pair()
+	s := listen(t, r.client, r.server.URL, r.token, at)
+	hears := func(want string) {
+		t.Helper()
+		select {
+		case got := <-s.devices:
+			if got != want {
+				t.Fatalf("got %q, want %q", got, want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("nobody said %q", want)
+		}
+	}
+	hears("Counter")
+	code, _ := r.codes.Mint()
+	joined := r.want(200, "POST", "/v1/pair", map[string]string{"code": code, "name": "Stranger"})
+	hears("Counter Stranger")
+	if _, err := r.store.Revoke(joined.body["deviceId"].(string), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	hears("Counter")
 }

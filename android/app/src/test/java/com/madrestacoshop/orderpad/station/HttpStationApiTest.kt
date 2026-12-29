@@ -91,14 +91,23 @@ class HttpStationApiTest {
 
     private val ready = """{"kind":"NETWORK","link":"READY","message":"Ready.","hardware":null,"device":""}"""
 
+    private val devices = """{"devices":[{"id":"d1","name":"Counter"}]}"""
+
     @Test
     fun theStationIsHeardUntilTheStationHangsUp(): Unit = runBlocking {
-        server.enqueue(events("event: ping\ndata: {}\n\nevent: queue\ndata: $open\n\nevent: printer\ndata: $ready\n\n").build())
+        server.enqueue(events("event: ping\ndata: {}\n\nevent: queue\ndata: $open\n\nevent: printer\ndata: $ready\n\nevent: devices\ndata: $devices\n\n").build())
 
         val heard = mutableListOf<Live>()
         failure<StationError.NoAnswer> { runBlocking { api().live(CLOCK).collect { heard += it } } }
 
-        assertEquals(listOf(Queue(enabled = true), PrinterState(PrinterLink.READY, "Ready.", PrinterKind.NETWORK)), heard)
+        assertEquals(
+            listOf(
+                Queue(enabled = true),
+                PrinterState(PrinterLink.READY, "Ready.", PrinterKind.NETWORK),
+                SignedIn(listOf(SignedInDevice("d1", "Counter"))),
+            ),
+            heard,
+        )
         val request = server.takeRequest()
         assertEquals("Bearer secret-token", request.headers["Authorization"])
         assertEquals("/v1/events", request.url.encodedPath)

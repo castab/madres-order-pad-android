@@ -5,6 +5,11 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PinningTest {
+    /** The station announces the same ID: see auth_test.go. */
+    @Test
+    fun aStationIsLookedUpByTheStartOfItsKey() =
+        assertEquals("69d2g1Qg6/+b/+6F", com.madrestacoshop.orderpad.host.stationId(keyPin("orderpad test key".toByteArray())))
+
     /** The same vector server/internal/auth computes: the two must agree. */
     @Test
     fun theStationCheckMatchesTheStations() {

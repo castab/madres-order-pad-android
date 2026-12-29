@@ -256,12 +256,14 @@ func (s *Server) codes(_ http.ResponseWriter, r *http.Request, _ string) (any, e
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	// The codes go to paper only, never back to the tablet.
-	printed, err := s.Station.PrintCodes(in.Count)
-	if err != nil {
+	if in.Count != 1 {
+		return nil, invalid("Only one sign-in code can be made at a time.")
+	}
+	// The code goes to paper only, never back to the tablet.
+	if err := s.Station.PrintCode(); err != nil {
 		return nil, err
 	}
-	return map[string]int{"printed": printed}, nil
+	return map[string]int{"printed": 1}, nil
 }
 
 // queryClock reads the tablet's time from the address of a GET request.

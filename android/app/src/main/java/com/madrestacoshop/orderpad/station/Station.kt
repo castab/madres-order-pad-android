@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -235,6 +236,7 @@ class Station(
                 val elsewhere = state.value.lockedTicket != null &&
                     (if (orderStation.isEmpty()) next.own else orderStation != next.station)
                 link = next
+                known = null
                 orderStation = next.station
                 // Whatever the station before said, or is still to answer, no longer matters.
                 generation++
@@ -782,7 +784,7 @@ class Station(
     fun printCode() = exclusively { current ->
         mutableState.update { it.copy(sending = "a sign-in code") }
         current.api.printCodes(1)
-        notify(NoticeKind.SUCCESS, "Sign-in code printed. It works once, for an hour.")
+        notify(NoticeKind.SUCCESS, "Sign-in code printed. It works once, and the slip says for how long.")
     }
 
     /** Reads the station and reports on the printer. Never prints. */
@@ -1005,6 +1007,18 @@ class Station(
         mutableState.update { it.copy(queueLive = false) }
     }
 
+    /** The tablets that this station had when it last said, or null before it has. */
+    private var known: Set<String>? = null
+
+    /** Waits for a message that is there, which may be about a print or offer to undo something. */
+    private fun announceJoined(names: List<String>) {
+        if (names.isEmpty()) return
+        scope.launch {
+            state.first { it.notice == null }
+            notify(NoticeKind.INFO, "${names.joinToString(" and ") { "“$it”" }} joined this station.")
+        }
+    }
+
     private suspend fun follow(current: Link) {
         printerLive = false
         var wait = LIVE_RETRY_MS
@@ -1018,6 +1032,12 @@ class Station(
                             printerLive = true
                             printerGeneration++
                             mutableState.update { it.copy(printer = news) }
+                        }
+                        is SignedIn -> {
+                            // Those there from the start aren't news. Those who came while this was cut off are.
+                            val joined = known?.let { before -> news.devices.filterNot { it.id in before } }.orEmpty()
+                            known = news.devices.map { it.id }.toSet()
+                            announceJoined(joined.map { it.name })
                         }
                     }
                 }

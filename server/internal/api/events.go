@@ -63,7 +63,13 @@ func (s *Server) CloseStreams() {
 	}
 }
 
-// events streams the queue and the printer's state as server-sent events: all of
+// joinedDevice is what the tablets are told of each other.
+type joinedDevice struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// events streams the queue, who is signed in and the printer's state as server-sent events: all of
 // each at once, then all of it again whenever it changes. A tablet that lost its
 // connection is up to date as soon as it has a new one.
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
@@ -134,6 +140,24 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		return true, send("queue", data)
 	}
 
+	var lastDevices []byte
+	updateDevices := func() error {
+		all, err := s.Store.Devices()
+		if err != nil {
+			return err
+		}
+		devices := make([]joinedDevice, len(all))
+		for i, d := range all {
+			devices[i] = joinedDevice{d.ID, d.Name}
+		}
+		data, err := json.Marshal(map[string]any{"devices": devices})
+		if err != nil || bytes.Equal(data, lastDevices) {
+			return err
+		}
+		lastDevices = data
+		return send("devices", data)
+	}
+
 	var lastPrinter []byte
 	updatePrinter := func() error {
 		state, ok := s.Station.LastPrinterState()
@@ -152,6 +176,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	if _, err = update(); err == nil {
 		err = updatePrinter()
 	}
+	if err == nil {
+		err = updateDevices()
+	}
 	ping := time.NewTicker(pingEvery)
 	defer ping.Stop()
 	for err == nil {
@@ -161,7 +188,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		case <-ended:
 			err = errStreamEnded
 		case <-changes:
-			_, err = update()
+			if _, err = update(); err == nil {
+				err = updateDevices()
+			}
 		case <-looks:
 			err = updatePrinter()
 		case <-ping.C:

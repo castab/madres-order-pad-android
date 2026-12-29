@@ -34,6 +34,17 @@ type Identity struct {
 	// Check is the short code, printed on each sign-in slip, that a tablet
 	// compares with the certificate it is shown.
 	Check string
+	// ID is what a tablet that joined looks for on the network, taken from the key
+	// that it remembers. It proves nothing by itself.
+	ID string
+}
+
+// idLength must match stationId in the app's Nearby.kt.
+const idLength = 16
+
+func stationID(publicKeyInfo []byte) string {
+	pin := sha256.Sum256(publicKeyInfo)
+	return base64.StdEncoding.EncodeToString(pin[:])[:idLength]
 }
 
 // StationCheck derives the check from a certificate's public key.
@@ -80,7 +91,7 @@ func LoadIdentity(dir string) (Identity, error) {
 	if err != nil {
 		return Identity{}, err
 	}
-	return Identity{Certificate: certificate, Check: check}, nil
+	return Identity{Certificate: certificate, Check: check, ID: stationID(leaf.RawSubjectPublicKeyInfo)}, nil
 }
 
 func generate(certPath, keyPath string) error {

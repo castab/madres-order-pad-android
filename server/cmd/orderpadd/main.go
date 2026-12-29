@@ -1,14 +1,15 @@
 // Command orderpadd is the order station: it owns the database and the receipt
 // printer and serves paired tablets over HTTPS.
 //
-//	orderpadd [serve] -printer HOST[:PORT]|sim [-listen ADDR] [-data DIR]
-//	orderpadd access mint [-n COUNT] [-no-print]
+//	orderpadd [serve] -printer HOST[:PORT]|sim [-listen ADDR] [-name NAME] [-data DIR]
+//	orderpadd access mint [-no-print]
+//	orderpadd access cancel
 //	orderpadd access status
 //	orderpadd access revoke DEVICE-ID|all
 //	orderpadd backup NEW-DIRECTORY
 //
-// ORDERPAD_PRINTER, ORDERPAD_LISTEN and ORDERPAD_DATA stand in for the flags of
-// the same names, which win when both are given.
+// ORDERPAD_PRINTER, ORDERPAD_LISTEN, ORDERPAD_NAME and ORDERPAD_DATA stand in for
+// the flags of the same names, which win when both are given.
 //
 // The access and backup commands talk to the running service through a socket
 // in the data directory, so only someone on the station itself can use them.
@@ -27,13 +28,14 @@ import (
 var version = "dev"
 
 const usage = `usage:
-  orderpadd [serve] -printer HOST[:PORT]|sim [-listen ADDR] [-data DIR]
-  orderpadd access mint [-n COUNT] [-no-print] [-data DIR]
+  orderpadd [serve] -printer HOST[:PORT]|sim [-listen ADDR] [-name NAME] [-data DIR]
+  orderpadd access mint [-no-print] [-data DIR]
+  orderpadd access cancel [-data DIR]
   orderpadd access status [-data DIR]
   orderpadd access revoke [-data DIR] DEVICE-ID|all
   orderpadd backup [-data DIR] NEW-DIRECTORY
   orderpadd version
-ORDERPAD_PRINTER, ORDERPAD_LISTEN and ORDERPAD_DATA stand in for flags left out.`
+ORDERPAD_PRINTER, ORDERPAD_LISTEN, ORDERPAD_NAME and ORDERPAD_DATA stand in for flags left out.`
 
 var errUsage = errors.New(usage)
 
@@ -71,6 +73,7 @@ func run(args []string) error {
 		set, data := flags("serve")
 		listen := set.String("listen", setting("ORDERPAD_LISTEN", "127.0.0.1:8443"), "address to serve tablets on; never one open to the internet")
 		device := set.String("printer", setting("ORDERPAD_PRINTER", ""), "printer as HOST[:PORT], an IP address or a hostname, or sim")
+		name := set.String("name", setting("ORDERPAD_NAME", ""), "name that tablets on the same network find the station by; without one it isn't announced")
 		if err := set.Parse(args); err != nil {
 			return err
 		}
@@ -78,7 +81,7 @@ func run(args []string) error {
 			// No default: a station must never fall back to a pretend printer.
 			return errUsage
 		}
-		return serve(*data, *listen, *device)
+		return serve(*data, *listen, *device, *name)
 	case "access":
 		if len(args) == 0 {
 			return errUsage

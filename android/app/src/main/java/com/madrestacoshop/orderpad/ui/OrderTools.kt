@@ -455,7 +455,7 @@ private fun StationCard(state: StationState, vm: OrderViewModel) {
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            "Prints a slip that signs in one more tablet. The code isn't shown here.",
+            "Prints a slip that lets one more tablet join. The code isn't shown here.",
             style = MaterialTheme.typography.bodySmall,
             color = Brand.BrownMuted,
         )

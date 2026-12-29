@@ -342,17 +342,37 @@ func TestAResultThatCantBeSavedIsKeptAndNeverResent(t *testing.T) {
 	}
 }
 
-func TestOnlyPrintedCodesStayValid(t *testing.T) {
+func TestOneCodeLetsOneTabletJoin(t *testing.T) {
 	r := newRig(t)
-	printed, err := r.station.PrintCodes(2)
-	if err != nil || printed != 2 || r.jobs() != 2 || len(r.station.Codes.Outstanding()) != 2 {
-		t.Fatal(printed, err)
+	if r.station.Joinable() {
+		t.Fatal("open before anyone asked")
 	}
+	first, err := r.station.PrintCodeInTurn()
+	if err != nil || r.jobs() != 1 || !r.station.Joinable() {
+		t.Fatal(err, r.jobs())
+	}
+	second, err := r.station.NewCode()
+	if err != nil || r.station.Codes.Redeem(first) || !r.station.Joinable() {
+		t.Fatal("the code before still works", err)
+	}
+	if !r.station.Codes.Redeem(second) || r.station.Joinable() {
+		t.Fatal("still open after a tablet joined")
+	}
+	if err := r.station.PrintCode(); err != nil || !r.station.Joinable() {
+		t.Fatal(err)
+	}
+	r.station.Codes.VoidAll()
+	if r.station.Joinable() {
+		t.Fatal("still open after it was cancelled")
+	}
+}
+
+func TestACodeThatDidNotPrintIsVoid(t *testing.T) {
+	r := newRig(t)
 	r.printer.SetMode(printer.ModeDiesMidSend)
-	_, err = r.station.PrintCodes(3)
-	refused(t, err, "Only 0 of 3")
-	if n := len(r.station.Codes.Outstanding()); n != 2 {
-		t.Fatalf("%d codes outstanding", n)
+	refused(t, r.station.PrintCode(), "didn't print")
+	if r.station.Joinable() || len(r.station.Codes.Outstanding()) != 0 {
+		t.Fatal("a code that nobody has still works")
 	}
 }
 

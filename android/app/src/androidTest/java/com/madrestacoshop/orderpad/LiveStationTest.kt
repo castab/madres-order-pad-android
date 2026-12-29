@@ -62,9 +62,8 @@ class LiveStationTest {
     fun theAppAndTheStationUnderstandEachOther() {
         val arguments = InstrumentationRegistry.getArguments()
         val address = arguments.getString("stationAddress")
-        val check = arguments.getString("stationCheck")
         val code = arguments.getString("stationCode")
-        assumeTrue("No station named", address != null && check != null && code != null)
+        assumeTrue("No station named", address != null && code != null)
 
         instrumentation.runOnMainSync { station = app.station }
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -77,7 +76,6 @@ class LiveStationTest {
             val byAddress = compose.onAllNodesWithText("Enter an address instead")
             if (byAddress.fetchSemanticsNodes().isNotEmpty()) byAddress.onFirst().performScrollTo().performClick()
             compose.onNodeWithTag("station-address").performTextReplacement(address!!)
-            compose.onNodeWithTag("station-check").performTextInput(check!!)
             compose.onNodeWithTag("station-code").performTextInput(code!!)
             compose.onNodeWithTag("sign-in").performScrollTo().performClick()
             waitFor("sign-in and the menu") { state.paired && !state.own && state.menu.proteins.isNotEmpty() && !state.busy }
