@@ -798,8 +798,8 @@ Ethernet (2026-12-24):
 | Check | Result |
 | --- | --- |
 | Station tests (`go test`), including a fake port-9100 printer | All passed |
-| App unit tests (`testDebugUnitTest`) | 124 passed (2026-12-28) |
-| App screen and rotation tests on the emulator | 30 passed (2026-12-28) |
+| App unit tests (`testDebugUnitTest`) | 130 passed (2026-12-29) |
+| App screen and rotation tests on the emulator | 36 passed (2026-12-29) |
 | `LiveStationTest` against the station built into the app, on an x86_64 emulator with the simulated printer (2026-12-28) | Passed: refused without a printer and no number used, then the same as below |
 | One emulator as the station of another, reached by a typed address through `adb forward` (2026-12-28) | `LiveStationTest` passed from this version and from the one before. A tablet stays signed in while the host restarts, and is refused once signed out from it |
 | The station built into the app on the real SM-P610 (Android 13), as a separate debug build (2026-12-28) | `LiveStationTest` passed with the simulated printer. The first start took about 8 seconds, once |
