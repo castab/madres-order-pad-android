@@ -106,15 +106,19 @@ address don't depend on the printer, which was simulated for them.
 
 ## A Star TSP143IIIU over USB
 
-Nothing here has been tried. On a tablet that is its own station, with **USB cable** chosen. After
-each fault, confirm **nothing printed by itself**.
+On a tablet that is its own station, with **USB cable** chosen. After each fault, confirm
+**nothing printed by itself**. Ticked on 2026-12-29 after a short first try with the SM-P610;
+what wasn't noted then is left open.
 
+- [x] A ticket prints and looks right, and the app says it was sent.
+- [x] Cover open: the app says so.
 - [ ] Plugging in the printer offers it by name, and the state says **Ready**. If not, note the message, with its numbers.
 - [ ] The test slip prints, whole and centered, and cuts. Accents are right.
 - [ ] An order with **Customer copy** on: two pieces of paper, both cut. Time from tap to cut: ______
 - [ ] A long name, and an order with several plates.
 - [ ] Two orders in a row: each prints once.
-- [ ] Cover open, then out of paper: each named, refused, no number used.
+- [ ] Printing with the cover open: refused, order kept, no number used.
+- [ ] Out of paper: named, and the same.
 - [ ] Cover opened during a long print: **Outcome unknown**. Closing it prints nothing more.
 - [ ] Paper runs out during a long print: the same.
 - [ ] USB cable pulled during a long print: **Outcome unknown**. Once back, the next order prints right, or say whether the printer must be turned off and on.

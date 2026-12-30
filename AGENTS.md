@@ -3,7 +3,7 @@
 An order pad for Madres Taco Shop that works with no internet. An Android tablet app
 (`android/`, Kotlin and Compose) takes orders. A Go "station" (`server/`) keeps the
 database, numbers orders and prints them on an Epson TM-T88V, or over USB on a Star
-TSP143IIIU that nobody has tried yet. It runs inside the app, where a
+TSP143IIIU that has printed but isn't fully checked yet. It runs inside the app, where a
 tablet is its own station and may serve others (the default), or in a container on any computer;
 a GL.iNet GL-MT3000 router is one special case. They talk HTTPS, also within one tablet.
 

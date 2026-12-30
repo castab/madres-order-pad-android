@@ -5,7 +5,7 @@ An order pad for Madres Taco Shop that works with no internet connection:
 - an **Android tablet** app (Samsung Galaxy Tab S6 Lite) that takes the order, and
 - an **order station**, a small Go service that keeps the database, numbers the
   orders and drives an Epson TM-T88V. In the app it can also drive a Star TSP143IIIU over USB,
-  which [hasn't been tried on a real one yet](#a-star-tsp143iiiu).
+  which [has printed on a real one but isn't fully checked yet](#a-star-tsp143iiiu).
 
 The station is also built into the app, so there are two ways to run it:
 
@@ -91,10 +91,13 @@ Ethernet; choose **Automatic** the same way to go back.
 
 ### A Star TSP143IIIU
 
-> **Not tried on a real printer yet.** It is written from Star's
-> [published commands](https://www.starmicronics.com/support/Mannualfolder/star_graphic_cm_en.pdf)
-> and tested against a pretend printer only. Don't count on it for service. An answer from the
-> printer that the app doesn't know means that nothing is printed, and the message shows it.
+> **Not fully checked yet.** On a real one (2026-12-29) tickets print, the printer confirms them,
+> and the app says when the cover is open. Long names, two orders in a row, running out of paper,
+> and losing power or the cable have only been tried against a pretend printer, so have another
+> way to take orders if you use it for service. It is written from Star's
+> [published commands](https://www.starmicronics.com/support/Mannualfolder/star_graphic_cm_en.pdf).
+> An answer from the printer that the app doesn't know means that nothing is printed, and the
+> message shows it.
 
 It works only on the USB port of a tablet that is its own station, and needs no settings. This
 printer has no letters of its own, so the station draws each ticket. The layout and sizes are the
@@ -804,6 +807,7 @@ Ethernet (2026-12-24):
 | One emulator as the station of another, reached by a typed address through `adb forward` (2026-12-28) | `LiveStationTest` passed from this version and from the one before. A tablet stays signed in while the host restarts, and is refused once signed out from it |
 | The station built into the app on the real SM-P610 (Android 13), as a separate debug build (2026-12-28) | `LiveStationTest` passed with the simulated printer. The first start took about 8 seconds, once |
 | That tablet and the real TM-T88V over USB, fixed to USB in the printer (2026-12-28) | Printer offered; test slip and two orders printed, both confirmed by the printer in about a second. Refused with the cover open, with no order number used, and nothing printed by itself after closing it |
+| A real Star TSP143IIIU on the SM-P610's USB port, the tablet its own station (2026-12-29) | Tickets printed and looked right, the app said they were sent, which on a Star needs the printer's confirmation, and it said when the cover was open. A short first try, with no photos or timings |
 | A station run directly on Windows, simulated printer, found by the SM-P610 on the same Wi-Fi (2026-12-28) | In the list a few seconds after a code was made, also when the list was opened later; gone after `access cancel`. Not joined from there. In Docker Desktop with host networking on, the tablet reached the port but never listed the station, while it listed the one on Windows at the same moment. Announcements were also heard between containers on a Linux Docker network, and on the virtual router only that it starts to announce |
 | The SM-P610 as the station for a Galaxy S10e (Android 12) on the same Wi-Fi, simulated printer (2026-12-28) | Found by name; a wrong and a cancelled code refused; joined; one sequence of numbers. The phone could still order with the tablet's screen off, for about 5 minutes in forced deep sleep and told that it was on battery. When the Wi-Fi gave the tablet a new address, the phone found it without a new code, with its app open, and ordered |
 | A tablet emulator signed in to a station, updated to this version (2026-12-28) | Still signed in to that station |
@@ -826,8 +830,9 @@ Ethernet (2026-12-24):
 
 Not verified:
 
-- **The Star TSP143IIIU:** nothing was tried on a real one. The Go tests check its commands and
-  answers against a pretend printer, written from Star's specification.
+- **The Star TSP143IIIU:** on a real one, only what the table above says. The rest of its
+  [test sheet](docs/HARDWARE_TEST_SHEET.md#a-star-tsp143iiiu-over-usb) is open. The Go tests check
+  its commands and answers against a pretend printer, written from Star's specification.
 - **A tablet as the station, on real hardware:** the USB cable pulled during a print, the printer
   over the network, joining over a hotspot, a joined tablet's order on paper, and serving with the
   screen off for longer or really on battery. In the one try with a hotspot,

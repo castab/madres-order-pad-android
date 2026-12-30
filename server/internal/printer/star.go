@@ -8,8 +8,8 @@ import (
 )
 
 // starExchange is the conversation with a Star TSP143IIIU, which prints pictures. It
-// follows Star's published commands, and hasn't been tried on a real printer yet: an
-// answer that it doesn't understand means no printing.
+// follows Star's published commands. A real one has printed, but not been put
+// through every fault. An answer that it doesn't understand means no printing.
 type starExchange struct{ exchange }
 
 // starAsk is how often a printing Star is asked how far it is.

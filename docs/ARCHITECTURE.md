@@ -270,7 +270,8 @@ good evidence, but it is not proof of what is on the paper.
 
 ### A Star over USB
 
-Not tried on a real printer yet. The commands are from
+A real one has printed, confirmed its prints and reported an open cover (2026-12-29). The other
+faults have only been tried against a pretend printer. The commands are from
 [Star's specification](https://www.starmicronics.com/support/Mannualfolder/star_graphic_cm_en.pdf);
 its closed library isn't used. `internal/ticket/raster.go` draws the same paper lines as
 black-and-white pictures, `star.go` there encodes them, and `internal/printer/star.go` talks.

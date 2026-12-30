@@ -106,7 +106,7 @@ internal fun PrinterChoices(state: StationState, host: Host) {
         PrimaryButton("Allow USB access", onClick = host::allowUsb, modifier = Modifier.fillMaxWidth())
     }
     Text(
-        "Works with the Epson TM-T88V. The Star TSP143IIIU, by USB, hasn't been tried on a real printer yet. " +
+        "Works with the Epson TM-T88V. The Star TSP143IIIU, by USB, prints too, but isn't fully checked yet. " +
             "Simulated is for practice: nothing comes out on paper.",
         style = MaterialTheme.typography.bodySmall,
         color = Brand.BrownMuted,
