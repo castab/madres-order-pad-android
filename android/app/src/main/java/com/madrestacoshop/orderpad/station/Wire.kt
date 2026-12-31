@@ -27,6 +27,8 @@ data class HardwareStatus(
     val paperOut: Boolean,
     val paperNearEnd: Boolean,
     val error: Boolean,
+    /** This printer never says when paper is low. */
+    val lowUnknown: Boolean = false,
 ) {
     /** The first thing stopping a print, or null. Low paper never blocks. */
     val blocker: String?

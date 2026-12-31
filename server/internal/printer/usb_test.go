@@ -33,6 +33,7 @@ func (c *cable) Open() string {
 	return c.problem
 }
 func (c *cable) Device() string { return "TM-T88V" }
+func (c *cable) Star() bool     { return false }
 func (c *cable) Close()         { c.open = false }
 
 func (c *cable) unplugged() bool {

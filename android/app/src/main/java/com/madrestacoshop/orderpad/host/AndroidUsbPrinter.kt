@@ -27,6 +27,7 @@ class AndroidUsbPrinter(private val context: Context) : UsbPort {
         val iface: UsbInterface,
         val out: UsbEndpoint,
         val input: UsbEndpoint?,
+        val isStar: Boolean,
     )
 
     /** Set between [open] and [close], which the station calls in turn. */
@@ -83,7 +84,8 @@ class AndroidUsbPrinter(private val context: Context) : UsbPort {
         return UsbState(target.name, manager.hasPermission(device))
     }
 
-    private val UsbPrinterTarget.name: String get() = device.productName?.trim()?.ifEmpty { null } ?: "Epson printer"
+    private val UsbPrinterTarget.name: String get() = device.productName?.trim()?.ifEmpty { null }
+        ?: if (device.isStar) "Star printer" else "Epson printer"
 
     override fun requestAccess() {
         val target = (select() as? UsbSelection.Chosen)?.target ?: return
@@ -100,9 +102,9 @@ class AndroidUsbPrinter(private val context: Context) : UsbPort {
     override fun open(): String? {
         val target = when (val selection = select()) {
             UsbSelection.NoPrinter -> return "No printer found. Check the USB cable and that the printer is on."
-            UsbSelection.NotEpson -> return "A printer is attached, but it isn't an Epson."
-            UsbSelection.Unsupported -> return "The Epson device has no interface this app can print through."
-            is UsbSelection.Several -> return "${selection.count} Epson printers are attached. Unplug all but the receipt printer."
+            UsbSelection.Unknown -> return "A printer is attached, but not one that this app works with."
+            UsbSelection.Unsupported -> return "The attached printer has no interface this app can print through."
+            is UsbSelection.Several -> return "${selection.count} printers are attached. Unplug all but the receipt printer."
             is UsbSelection.Chosen -> selection.target
         }
         val device = devices()[target.device.key] ?: return "The printer was unplugged."
@@ -128,8 +130,10 @@ class AndroidUsbPrinter(private val context: Context) : UsbPort {
             connection.close()
             return null
         }
-        return Held(connection, iface, out, input)
+        return Held(connection, iface, out, input, target.device.isStar)
     }
+
+    override fun isStar(): Boolean = held?.isStar == true
 
     override fun write(data: ByteArray, timeoutMs: Int): Int =
         held?.run { connection.bulkTransfer(out, data, data.size, timeoutMs) } ?: -1

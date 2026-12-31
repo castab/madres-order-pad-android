@@ -78,6 +78,8 @@ type HardwareStatus struct {
 	PaperOut     bool `json:"paperOut"`
 	PaperNearEnd bool `json:"paperNearEnd"`
 	Error        bool `json:"error"`
+	// LowUnknown means that this printer never says when paper is low.
+	LowUnknown bool `json:"lowUnknown,omitempty"`
 }
 
 // Blocker is the first thing stopping a print, or "". Low paper never blocks.

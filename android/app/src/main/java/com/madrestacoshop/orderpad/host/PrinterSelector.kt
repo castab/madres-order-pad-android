@@ -1,12 +1,16 @@
 package com.madrestacoshop.orderpad.host
 
 /*
- * Chooses the receipt printer from the attached USB devices. A TM-T88V may
- * present the printer class (07) or Epson's vendor class (FF), depending on its
- * own settings, which the app never changes. Product IDs are not assumed.
+ * Chooses the receipt printer from the attached USB devices. A TM-T88V, like a
+ * Star, may present the printer class (07) or its maker's own class (FF), depending
+ * on its settings, which the app never changes. Epson's product IDs are not assumed.
  */
 
 const val EPSON_VENDOR_ID = 0x04B8
+const val STAR_VENDOR_ID = 0x0519
+
+/** The TSP143IIIU, and some others of the TSP100 family that take the same commands. */
+const val STAR_TSP100_PRODUCT_ID = 0x0003
 const val CLASS_PRINTER = 0x07
 const val CLASS_VENDOR = 0xFF
 
@@ -20,7 +24,10 @@ data class UsbDeviceInfo(
     val productId: Int,
     val productName: String?,
     val interfaces: List<UsbInterfaceInfo>,
-)
+) {
+    val isEpson: Boolean get() = vendorId == EPSON_VENDOR_ID
+    val isStar: Boolean get() = vendorId == STAR_VENDOR_ID && productId == STAR_TSP100_PRODUCT_ID
+}
 
 data class UsbPrinterTarget(
     val device: UsbDeviceInfo,
@@ -33,10 +40,10 @@ data class UsbPrinterTarget(
 sealed interface UsbSelection {
     data object NoPrinter : UsbSelection
 
-    /** A printer-class device from another maker is attached. */
-    data object NotEpson : UsbSelection
+    /** A printer-class device that this app can't talk to is attached. */
+    data object Unknown : UsbSelection
 
-    /** An Epson device without a usable bulk interface. */
+    /** An Epson or Star device without a usable bulk interface. */
     data object Unsupported : UsbSelection
 
     data class Several(val count: Int) : UsbSelection
@@ -58,18 +65,20 @@ private fun target(device: UsbDeviceInfo): UsbPrinterTarget? {
 }
 
 fun selectPrinter(devices: List<UsbDeviceInfo>): UsbSelection {
-    val epson = devices.filter { it.vendorId == EPSON_VENDOR_ID }
-    var targets = epson.mapNotNull(::target)
+    val known = devices.filter { it.isEpson || it.isStar }
+    var targets = known.mapNotNull(::target)
     if (targets.isEmpty()) {
         return when {
-            epson.isNotEmpty() -> UsbSelection.Unsupported
-            devices.any { d -> d.interfaces.any { it.interfaceClass == CLASS_PRINTER } } -> UsbSelection.NotEpson
+            known.isNotEmpty() -> UsbSelection.Unsupported
+            devices.any { d -> d.interfaces.any { it.interfaceClass == CLASS_PRINTER } } -> UsbSelection.Unknown
             else -> UsbSelection.NoPrinter
         }
     }
     if (targets.size > 1) {
-        // Receipt printers are Epson's "TM" line.
-        val receipt = targets.filter { it.device.productName?.startsWith("TM", ignoreCase = true) == true }
+        // Epson's receipt printers are its "TM" line.
+        val receipt = targets.filter {
+            it.device.isStar || it.device.productName?.startsWith("TM", ignoreCase = true) == true
+        }
         if (receipt.size == 1) targets = receipt else return UsbSelection.Several(targets.size)
     }
     return UsbSelection.Chosen(targets.single())

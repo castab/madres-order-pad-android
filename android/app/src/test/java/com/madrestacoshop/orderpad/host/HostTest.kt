@@ -50,6 +50,7 @@ private class FakeUsb : UsbPort {
 
     override fun open(): String? = null
     override fun device() = "USB"
+    override fun isStar() = false
     override fun write(data: ByteArray, timeoutMs: Int) = data.size
     override fun read(timeoutMs: Int) = ByteArray(0)
     override fun close() = Unit

@@ -16,7 +16,7 @@ to it over the same HTTPS.
 | `mobile` | The service as a library for the app, with the calls only its host may make |
 | `internal/service` | Puts the parts together, for both |
 | `internal/order` | Menu rules, limits, names, validation, tally, the 04:00 business day |
-| `internal/ticket` | Ticket and slip layout, paper lines, ESC/POS bytes |
+| `internal/ticket` | Ticket and slip layout, paper lines, ESC/POS bytes, and pictures for a Star |
 | `internal/printer` | The printer over the network or USB, the simulated one, and none |
 | `internal/store` | SQLite, where every durable rule is a transaction |
 | `internal/station` | The print protocol: one printer job at a time. Watching the printer between them |
@@ -104,7 +104,8 @@ Other tablets: screen -> Station -> HTTPS on the Wi-Fi -------^   (only while it
   can't be reached may be left then; the order stays on screen as a new one, with a warning to
   look at the paper.
 - **Printer.** The conversation with the printer (`internal/printer/exchange.go`) is the same over
-  USB and the network. For USB, Kotlin only moves bytes. A new printer takes over between two
+  USB and the network. For USB, Kotlin only moves bytes, and says whether the printer is a Star,
+  which has [its own conversation](#a-star-over-usb). A new printer takes over between two
   prints, never during one. To tablets, USB and no printer have the kind `null`, as an older app
   can't read a new name.
 - **Serving others** is off until it is asked for: the station then listens on loopback only.
@@ -266,6 +267,26 @@ and the draft is unlocked. Otherwise the tablet shows the stored result.
 
 The printer answers `GS r 1` only after processing what came before it. That is
 good evidence, but it is not proof of what is on the paper.
+
+### A Star over USB
+
+A real one has printed, confirmed its prints and reported an open cover (2026-12-29). The other
+faults have only been tried against a pretend printer. The commands are from
+[Star's specification](https://www.starmicronics.com/support/Mannualfolder/star_graphic_cm_en.pdf);
+its closed library isn't used. `internal/ticket/raster.go` draws the same paper lines as
+black-and-white pictures, `star.go` there encodes them, and `internal/printer/star.go` talks.
+
+| `GS r 1` on the Epson | On the Star |
+| --- | --- |
+| Answered once the job is processed | `ETB` raises a counter once the job is printed. The station asks for the status until the counter shows it |
+
+- **The counter can't be mistaken for an earlier print's.** Before each job the station starts it
+  over and raises it to a number that an earlier print, still ending, couldn't show. A printer
+  that doesn't get there is busy, and is sent nothing.
+- **A stopped print doesn't finish later.** The job is sent as a document: after an error, such as
+  an open cover, the printer discards the rest of it. The `ETB` is inside, so a discarded job never
+  counts as printed.
+- **An answer that isn't understood** is no answer: nothing is printed, and staff see the bytes.
 
 ## Trust on a shared Wi-Fi
 

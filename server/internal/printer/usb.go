@@ -16,6 +16,8 @@ type USBLink interface {
 	Open() (problem string)
 	// Device names the printer.
 	Device() string
+	// Star reports whether the open printer is a Star, and not an Epson.
+	Star() bool
 	// Write returns how many bytes were transferred: zero or less when it failed.
 	Write(data []byte, timeoutMs int) int
 	// Read returns what arrived within the time, or nothing.
@@ -23,8 +25,8 @@ type USBLink interface {
 	Close()
 }
 
-// USB is a raw ESC/POS printer on a USB cable. It is opened for each status
-// check or job and closed afterwards.
+// USB is an Epson TM-T88V or a Star TSP143IIIU on a USB cable. It is opened for each
+// status check or job and closed afterwards.
 type USB struct {
 	Link   USBLink
 	Timing Timing
@@ -42,7 +44,7 @@ func (u *USB) Check() State {
 		return State{Kind: KindUSB, Link: LinkNotConnected, Message: problem, Device: u.Link.Device()}
 	}
 	defer u.Link.Close()
-	link, message, hardware := exchange{&usbWire{link: u.Link}, u.Timing}.look()
+	link, message, hardware := u.conversation().look()
 	return State{Kind: KindUSB, Link: link, Message: message, Hardware: hardware, Device: u.Link.Device()}
 }
 
@@ -52,7 +54,19 @@ func (u *USB) Send(job ticket.Job) Result {
 		return Result{Status: Failed, Code: CodeDisconnected, Message: problem + " Nothing was sent."}
 	}
 	defer u.Link.Close()
-	return exchange{&usbWire{link: u.Link}, u.Timing}.send(job)
+	return u.conversation().send(job)
+}
+
+// conversation is in the language of the printer that is open.
+func (u *USB) conversation() interface {
+	look() (Link, string, *ticket.HardwareStatus)
+	send(ticket.Job) Result
+} {
+	e := exchange{&usbWire{link: u.Link}, u.Timing}
+	if u.Link.Star() {
+		return starExchange{e}
+	}
+	return e
 }
 
 var errUSB = errors.New("the USB transfer failed")

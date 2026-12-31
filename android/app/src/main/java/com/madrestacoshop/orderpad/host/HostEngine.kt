@@ -63,6 +63,9 @@ interface UsbLink {
 
     fun device(): String
 
+    /** Whether the open printer is a Star, which has its own language, and not an Epson. */
+    fun isStar(): Boolean
+
     /** Bytes transferred; zero or less when it failed. */
     fun write(data: ByteArray, timeoutMs: Int): Int
 
@@ -110,6 +113,8 @@ class GoEngine(directory: File, private val usb: UsbLink) : HostEngine {
         override fun open(): String = link.open().orEmpty()
 
         override fun device(): String = link.device()
+
+        override fun star(): Boolean = link.isStar()
 
         override fun write(data: ByteArray, timeoutMs: Long): Long = link.write(data, timeoutMs.toInt()).toLong()
 
