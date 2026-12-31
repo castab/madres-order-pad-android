@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.lifecycleScope
+import androidx.test.espresso.Espresso
 import com.madrestacoshop.orderpad.domain.Topping
 import com.madrestacoshop.orderpad.domain.addTaco
 import com.madrestacoshop.orderpad.domain.togglePlateTopping
@@ -43,6 +44,8 @@ import com.madrestacoshop.orderpad.station.PrinterState
 import com.madrestacoshop.orderpad.station.Station
 import com.madrestacoshop.orderpad.ui.OrderScreen
 import com.madrestacoshop.orderpad.ui.OrderViewModel
+import com.madrestacoshop.orderpad.ui.PRIVACY_POLICY_ASSET
+import com.madrestacoshop.orderpad.ui.parsePolicy
 import com.madrestacoshop.orderpad.ui.theme.OrderPadTheme
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -105,6 +108,67 @@ class ScreenTest {
     private fun tapDone(reference: String) {
         compose.onNodeWithContentDescription("Order #$reference done").performClick()
         compose.waitForIdle()
+    }
+
+    /** The policy as this build packaged it. */
+    private fun packagedPolicy() = parsePolicy(
+        compose.activity.assets.open(PRIVACY_POLICY_ASSET).bufferedReader().use { it.readText() },
+    )
+
+    private fun readPolicyToTheEnd() {
+        compose.onNodeWithText("Privacy policy").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Close privacy policy").assertIsDisplayed()
+        compose.onNodeWithText(packagedPolicy().first { it.tag == "h1" }.text).assertIsDisplayed()
+        val last = packagedPolicy().last().text
+        compose.onNodeWithTag("privacy-policy").performScrollToNode(hasText(last))
+        compose.onNodeWithText(last).assertIsDisplayed()
+    }
+
+    @Test
+    fun thePrivacyPolicyOpensOverOrderToolsAndLeavesTheOrderAsItWas() {
+        protein("Asada")
+        compose.onNodeWithTag("customer-name").performTextInput("maria")
+        compose.runOnUiThread { station.setCustomerCopy(true) }
+        compose.onNodeWithContentDescription("Order tools").performClick()
+        compose.onNodeWithText("Show ticket preview").performScrollTo().performClick()
+        compose.waitForIdle()
+        val draft = station.state.value.draft
+        val asked = fake.calls.toList()
+
+        readPolicyToTheEnd()
+        Espresso.pressBack()
+        compose.waitForIdle()
+
+        compose.onNodeWithContentDescription("Close privacy policy").assertDoesNotExist()
+        // Order tools is where it was left, down at the policy's button.
+        compose.onNodeWithText("Privacy policy").assertIsDisplayed()
+        compose.onNodeWithText("Hide ticket preview").assertExists()
+        assertEquals(draft, station.state.value.draft)
+        assertEquals(true, station.state.value.customerCopy)
+        assertEquals(asked, fake.calls.toList())
+
+        readPolicyToTheEnd()
+        compose.onNodeWithContentDescription("Close privacy policy").performClick()
+        compose.onNodeWithContentDescription("Close order tools").performClick()
+        compose.onNodeWithText("Print order · 1 taco").assertIsDisplayed()
+    }
+
+    @Test
+    fun thePrivacyPolicyNeedsNoStationAndLeavesAnUnansweredPrintAlone() {
+        fake.cut = FakeStation.Cut.ANSWER_LOST
+        fake.awayAfterThis = true
+        protein("Asada")
+        compose.onNodeWithTag("print-order").performClick()
+        waitFor { station.state.value.pending != null && !station.state.value.busy }
+        val pending = station.state.value.pending
+
+        compose.onNodeWithContentDescription("Order tools").performClick()
+        readPolicyToTheEnd()
+        Espresso.pressBack()
+        compose.waitForIdle()
+
+        assertEquals(pending, station.state.value.pending)
+        assertEquals(1, fake.count("submit"))
     }
 
     @Test

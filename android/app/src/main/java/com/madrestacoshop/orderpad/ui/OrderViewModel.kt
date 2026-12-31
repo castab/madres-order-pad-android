@@ -57,6 +57,8 @@ class OrderViewModel(
     var queueOpen by mutableStateOf(false)
     var tallyPanel by mutableStateOf<TallyPanel?>(null)
     var toolsOpen by mutableStateOf(false)
+    /** The privacy policy, over Order tools. */
+    var policyOpen by mutableStateOf(false)
     var recentOpen by mutableStateOf(false)
     var drawer by mutableStateOf<Drawer?>(null)
 
@@ -86,6 +88,7 @@ class OrderViewModel(
         queueOpen = false
         recentOpen = false
         toolsOpen = false
+        policyOpen = false
     }
 
     fun toggleTally(panel: TallyPanel) {

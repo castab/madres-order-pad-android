@@ -8,12 +8,15 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.then
@@ -29,6 +32,8 @@ import com.madrestacoshop.orderpad.station.PrinterState
 import com.madrestacoshop.orderpad.station.Station
 import com.madrestacoshop.orderpad.ui.OrderScreen
 import com.madrestacoshop.orderpad.ui.OrderViewModel
+import com.madrestacoshop.orderpad.ui.PRIVACY_POLICY_ASSET
+import com.madrestacoshop.orderpad.ui.parsePolicy
 import com.madrestacoshop.orderpad.ui.theme.OrderPadTheme
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
@@ -125,6 +130,31 @@ class PhoneSizeTest {
         fake.showQueue(true)
         show(740, 360)
         assertAllUsable()
+    }
+
+    /** The policy is within reach and can be left again, however little room there is. */
+    private fun readPolicy() {
+        compose.onNodeWithContentDescription("Order tools").performClick()
+        compose.onNodeWithText("Privacy policy").performScrollTo().assertUsable("Privacy policy")
+        compose.onNodeWithText("Privacy policy").performClick()
+        val last = parsePolicy(
+            compose.activity.assets.open(PRIVACY_POLICY_ASSET).bufferedReader().use { it.readText() },
+        ).last().text
+        compose.onNodeWithTag("privacy-policy").performScrollToNode(hasText(last))
+        compose.onNodeWithText(last).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close privacy policy").assertUsable("Close privacy policy")
+    }
+
+    @Test
+    fun uprightThePrivacyPolicyCanBeReadWithLargeText() {
+        show(360, 720, fontScale = 1.3f)
+        readPolicy()
+    }
+
+    @Test
+    fun sidewaysThePrivacyPolicyCanBeRead() {
+        show(740, 360)
+        readPolicy()
     }
 
     @Test

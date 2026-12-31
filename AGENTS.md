@@ -25,6 +25,7 @@ print protocol. Behavior was modeled on the web app
 | `server/cmd/orderpadd` | The service and its `access` and `backup` commands |
 | `server/mobile` | The station as a library for the app, built by Gradle's `buildStationLibrary` |
 | `server/internal` | Station packages, listed in the architecture note |
+| `docs/index.html`, `docs/privacy.html` | The public website. The app's privacy policy is built from the second |
 | `server/Dockerfile`, `compose.yaml`, `compose.host.yaml` | The station's container; settings in `.env` (see `.env.example`) |
 | `server/deploy` | Only for the GL-MT3000: its build, OpenWrt scripts, and a virtual router to try them on (`vm`) |
 
@@ -96,7 +97,7 @@ go run ./cmd/orderpadd serve -printer sim -listen 127.0.0.1:8443 -data data
 - A tablet never changes station by itself: signed out, it asks. It doesn't leave a station that
   answers while a print is unsettled.
 - A sign-in code shows only on the host tablet's own screen, by a direct call. No request returns one.
-- No prices, accounts or web pages.
+- No prices, accounts or web pages in the app. The website in `docs/` only informs.
 - Customer names and request bodies are never logged.
 - The **Customer copy** switch stays as the user left it.
 - In the order on a kitchen ticket, white on black means only that a topping is left off.
@@ -104,6 +105,9 @@ go run ./cmd/orderpadd serve -printer sim -listen 127.0.0.1:8443 -data data
 
 ## Changes that touch both sides
 
+- **Privacy policy:** `docs/privacy.html` is the only copy. It stays well-formed XML, and its
+  `<article id="policy">` holds only what `GeneratePrivacyPolicy` in `android/app/build.gradle.kts`
+  reads. Check a change with `testDebugUnitTest`.
 - **Order rules** (limits, names, toppings, menu, business day) exist in both
   `android/.../domain` and `server/internal/order`. Change them together.
 - **API:** `station/Wire.kt` and `server/internal/api`. Stations are updated before

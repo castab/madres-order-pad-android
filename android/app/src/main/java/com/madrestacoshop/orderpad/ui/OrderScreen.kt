@@ -299,6 +299,8 @@ fun OrderScreen(vm: OrderViewModel) {
 
     if (vm.recentOpen) RecentOrdersDialog(state, vm)
     if (vm.toolsOpen) OrderToolsDialog(state, printer, vm)
+    // Opened from Order tools, which stays as it was underneath.
+    if (vm.toolsOpen && vm.policyOpen) PrivacyPolicyDialog(onClose = { vm.policyOpen = false })
     // After the panels above, so that it opens over them.
     Confirmations(vm)
 }

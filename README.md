@@ -51,11 +51,13 @@ These are from a tablet emulator with a simulated printer.
 - [Architecture](docs/ARCHITECTURE.md)
 - [Running the station on a GL-MT3000 router](docs/ROUTER.md)
 - [More screenshots](docs/screenshots)
+- [Privacy policy](docs/privacy.html), also [in the app](#website-and-privacy-policy)
 
 | Folder | Holds |
 | --- | --- |
 | `android/` | The tablet app (Gradle project) |
 | `server/` | The station (Go module), its container, router scripts and test fixtures |
+| `docs/` | These notes, and the [website](#website-and-privacy-policy) |
 
 ## Prerequisites
 
@@ -419,6 +421,40 @@ go vet ./...
 `server/testdata/golden` holds the exact lines and printer bytes the Go tests require
 of the station. The text rules and slips are as the earlier Kotlin formatter produced
 them; the kitchen tickets are the station's own layout.
+
+## Website and privacy policy
+
+`docs/index.html` is a short public page about the app, and `docs/privacy.html` is its privacy
+policy. It is for information only: the app is distributed through Google Play internal testing,
+and the site offers no download. Both pages are plain HTML, with no scripts or outside requests.
+
+In the app, the same policy is under **Order tools > Privacy policy**. It needs no network,
+printer or station.
+
+![The privacy policy open in the app, on a tablet in airplane mode](docs/screenshots/18-privacy-policy.png)
+
+**To edit the policy,** change `docs/privacy.html`, its date included, and nothing else: the
+build copies its text into the app. Then check it, from `android`:
+
+```powershell
+.\gradlew.bat testDebugUnitTest
+```
+
+The build takes what is inside `<article id="policy">`, and stops with a message rather than
+leave something out. The file has to be well-formed XML (close every tag, such as `<br />`, and
+write `&#160;`, not `&nbsp;`). The article can hold `header`, `div` and `section`, with `h1`,
+`h2` and `p` in them, and `strong`, `em` and `time` within those. The app shows their text
+without bold or italics. For anything else, such as a list or a link, teach
+`GeneratePrivacyPolicy` in `android/app/build.gradle.kts` and the app's reader first.
+
+**How a change reaches people:** the website changes when GitHub Pages deploys the commit. An
+installed app keeps the copy it was built with until it is updated.
+
+**Publish the site** in the repository's **Settings > Pages**: **Deploy from a branch**, `main`,
+`/docs`, **Save**. That serves everything in `docs/`, the other notes and screenshots included.
+`docs/.nojekyll` has the files served as they are. The default addresses are
+<https://castab.github.io/madres-order-pad-android/> and
+<https://castab.github.io/madres-order-pad-android/privacy.html>.
 
 ## Sign a release
 
@@ -822,6 +858,7 @@ Ethernet (2026-12-24):
 | Real printer with its cover open, then with the roll out (DIP switch 2-1 ON) | The station says which, and refuses an order and a test slip; no order number used. A test slip after reloading was confirmed by the printer and looked right on paper |
 | The release APK on the real SM-P610 (Android 13), against the ARM64 station build in a container on the computer | Installed, signed in over Wi-Fi, and looks much as it does on the emulator |
 | Lint | 0 errors |
+| The privacy policy (2026-12-31): unit tests, built in WSL, and all screen and rotation tests on a phone emulator set to the tablet's screen size | 132 and 43 passed, `LiveStationTest` without a station. The policy opened on a fresh install in airplane mode. Changing the page changed the APK; a missing page or markup the app can't show failed the build |
 | Release signing with throwaway keys, by [CheckReleaseSigning.java](android/tools/CheckReleaseSigning.java) on Windows (2026-12-28) | The APK and AAB carry the key given, from the file or the environment. With two apps' keys in one keystore, changing only the alias changes the signer of both. Packaging fails with settings missing or wrong, and with a debug key, an AES key or a certificate alone |
 | The station's container on Docker Desktop, simulated printer (2026-12-26) | Won't start without a printer named; reports healthy; stops cleanly; restarts as the same station. Finds the printer by hostname |
 | Moving the station by hand, as [described](#back-up-and-move), with the emulator app (2026-12-26) | Backup restored into a second container. A wrong address was refused and the old one kept. **Change address** to the new one, by hostname, kept the sign-in and the order in progress, which then printed (simulated) |

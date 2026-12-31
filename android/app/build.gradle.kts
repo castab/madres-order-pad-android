@@ -5,6 +5,10 @@ import java.security.cert.X509Certificate
 import java.util.Properties
 import javax.inject.Inject
 import javax.naming.ldap.LdapName
+import javax.xml.parsers.DocumentBuilderFactory
+import org.w3c.dom.Element
+import org.w3c.dom.Node
+import org.xml.sax.SAXException
 import org.gradle.process.ExecOperations
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -254,6 +258,99 @@ val checkReleaseSigning = tasks.register<CheckReleaseSigning>("checkReleaseSigni
     keystorePassword = signingValues["ORDERPAD_KEYSTORE_PASSWORD"]
     keyAlias = signingValues["ORDERPAD_KEY_ALIAS"]
     keyPassword = signingValues["ORDERPAD_KEY_PASSWORD"]
+}
+
+/**
+ * Takes the privacy policy out of the website's page, so that the app shows the same words offline.
+ * The asset holds one block on each line: its tag, a tab and its text. Only the article with the ID
+ * "policy" is read, and anything in it that wouldn't be shown stops the build.
+ */
+@CacheableTask
+abstract class GeneratePrivacyPolicy : DefaultTask() {
+    // A list of one file, so that a missing one is reported below rather than by Gradle.
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) abstract val source: ConfigurableFileCollection
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    private val containers = setOf("article", "header", "div", "section")
+    private val blocks = setOf("h1", "h2", "p")
+    private val inline = setOf("strong", "em", "time")
+
+    @TaskAction
+    fun generate() {
+        val file = source.singleFile
+        if (!file.isFile) fail("$file is missing. The app is built from the whole repository.")
+        val factory = DocumentBuilderFactory.newInstance()
+        factory.setFeature("http://xml.org/sax/features/external-general-entities", false)
+        factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+        factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+        val builder = factory.newDocumentBuilder()
+        builder.setEntityResolver { _, _ -> throw SAXException("External entities aren't read.") }
+        val document = try {
+            builder.parse(file)
+        } catch (e: SAXException) {
+            fail("$file isn't well-formed XML: ${e.message}")
+        }
+        val articles = document.getElementsByTagName("article")
+        val policy = (0 until articles.length).map { articles.item(it) as Element }
+            .singleOrNull { it.getAttribute("id") == "policy" }
+            ?: fail("$file needs one <article id=\"policy\">.")
+        val lines = mutableListOf<String>()
+        read(policy, lines)
+        if (lines.none { it.startsWith("h1\t") }) fail("The policy in $file has no <h1>.")
+        val folder = output.get().asFile
+        folder.mkdirs()
+        folder.resolve("privacy_policy.txt").writeText(lines.joinToString("\n"))
+    }
+
+    private fun children(element: Element): List<Node> =
+        (0 until element.childNodes.length).map { element.childNodes.item(it) }
+
+    private fun read(element: Element, lines: MutableList<String>) {
+        for (child in children(element)) {
+            when {
+                child is Element && child.tagName in containers -> read(child, lines)
+                // A no-break space stays: only the page's own layout is folded away.
+                child is Element && child.tagName in blocks ->
+                    lines += child.tagName + "\t" + text(child).replace(Regex("[ \t\r\n]+"), " ").trim(' ')
+                child is Element -> fail("The app can't show <${child.tagName}> in <${element.tagName}> of the privacy policy.")
+                child.nodeType == Node.TEXT_NODE && child.textContent.isBlank() -> Unit
+                child.nodeType == Node.COMMENT_NODE -> Unit
+                else -> fail("The privacy policy has text outside a heading or paragraph, in <${element.tagName}>.")
+            }
+        }
+    }
+
+    private fun text(element: Element): String = children(element).joinToString("") { child ->
+        when {
+            child is Element && child.tagName in inline -> text(child)
+            child is Element -> fail("The app can't show <${child.tagName}> in <${element.tagName}> of the privacy policy.")
+            child.nodeType == Node.COMMENT_NODE -> ""
+            else -> child.textContent
+        }
+    }
+
+    private fun fail(message: String): Nothing = throw GradleException("The privacy policy can't be packaged. $message")
+}
+
+val privacyPolicy = rootProject.layout.projectDirectory.file("../docs/privacy.html")
+
+androidComponents.onVariants { variant ->
+    val name = variant.name.replaceFirstChar { it.uppercase() }
+    val generate = tasks.register<GeneratePrivacyPolicy>("generate${name}PrivacyPolicy") {
+        source.from(privacyPolicy)
+    }
+    variant.sources.assets?.addGeneratedSourceDirectory(generate, GeneratePrivacyPolicy::output)
+    // PrivacyPolicyTest compares what is packaged with the page.
+    tasks.withType<Test>().matching { it.name == "test${name}UnitTest" }.configureEach {
+        val generated = generate.flatMap { it.output }
+        val page = privacyPolicy.asFile
+        inputs.files(generated, page).withPathSensitivity(PathSensitivity.RELATIVE)
+        jvmArgumentProviders.add(
+            CommandLineArgumentProvider {
+                listOf("-Dorderpad.policy.page=$page", "-Dorderpad.policy.asset=${generated.get().asFile.resolve("privacy_policy.txt")}")
+            },
+        )
+    }
 }
 
 // Without a key the Android plugin would package an unsigned release. Everything that makes

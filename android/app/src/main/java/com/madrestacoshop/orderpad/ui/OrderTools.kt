@@ -92,6 +92,7 @@ fun OrderToolsDialog(state: StationState, printer: PrinterState, vm: OrderViewMo
                 val host = vm.station.host
                 if (state.own && host != null) OtherTabletsCard(vm, host)
                 if (state.own) OwnStationCard(state, vm) else StationCard(state, vm)
+                SecondaryButton("Privacy policy", onClick = { vm.policyOpen = true }, modifier = Modifier.fillMaxWidth())
             }
             // The screen leaves its toast to this panel, which would cover it.
             NoticeToast(state, vm, Modifier.align(Alignment.TopCenter))

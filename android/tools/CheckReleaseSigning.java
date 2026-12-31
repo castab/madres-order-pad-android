@@ -414,7 +414,7 @@ public class CheckReleaseSigning {
             Files.createDirectories(work.resolve("android-home"));
             Path list = work.resolve("files.txt");
             Process git = new ProcessBuilder("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
-                    "--", "android", "server")
+                    "--", "android", "server", "docs/privacy.html")
                 .directory(project.getParent().toFile())
                 .redirectOutput(list.toFile())
                 .redirectError(ProcessBuilder.Redirect.INHERIT)
