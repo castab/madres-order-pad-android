@@ -52,12 +52,12 @@ class SharingService : Service() {
 
     private fun notification(): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Serving other tablets", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL, "Serving other devices", NotificationManager.IMPORTANCE_LOW),
         )
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_print)
-            .setContentTitle("Other tablets can use this one")
+            .setContentTitle("Other devices can use this one")
             .setContentText("Their orders are saved and printed here. Keep it on.")
             .setContentIntent(open)
             .setOngoing(true)

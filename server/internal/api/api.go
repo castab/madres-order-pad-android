@@ -55,7 +55,7 @@ type failure struct {
 func (f failure) Error() string { return f.message }
 
 var (
-	errSignedOut   = errors.New("the tablet was signed out")
+	errSignedOut   = errors.New("the device was signed out")
 	errStreamEnded = errors.New("replaced by a newer one, or the station is stopping")
 )
 
@@ -108,7 +108,7 @@ func address(r *http.Request) string {
 
 func (s *Server) authenticate(r *http.Request) (string, error) {
 	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	refused := failure{http.StatusUnauthorized, codeUnauthorized, "This tablet isn't signed in to the station."}
+	refused := failure{http.StatusUnauthorized, codeUnauthorized, "This device isn't signed in to the station."}
 	if !ok || token == "" || len(token) > 128 {
 		return "", refused
 	}
@@ -199,7 +199,7 @@ type clock struct {
 func (c clock) check() error {
 	if c.At <= 0 || c.At > math.MaxInt64/int64(time.Millisecond) || len(c.Zone) > 64 || c.Zone == "" ||
 		c.UTCOffsetSeconds < -18*3600 || c.UTCOffsetSeconds > 18*3600 {
-		return invalid("The tablet's time is missing or invalid.")
+		return invalid("The device's time is missing or invalid.")
 	}
 	return nil
 }
@@ -235,7 +235,7 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request, _ string) (any, er
 	s.Limiter.Succeeded(from)
 	name := order.Trim(order.CleanCustomerName(in.Name))
 	if name == "" {
-		name = "Tablet"
+		name = "Device"
 	}
 	token := auth.NewToken()
 	id, err := s.Store.AddDevice(name, auth.TokenHash(token), time.Now())

@@ -96,7 +96,7 @@ class LiveStationTest {
             waitFor("the tablet to start") { !state.loading && !state.busy }
             if (!state.own) {
                 if (state.paired) act("sign out", { !state.paired }) { signOut() }
-                compose.onNodeWithText("Use this tablet by itself").performScrollTo().performClick()
+                compose.onNodeWithText("Use this device by itself").performScrollTo().performClick()
             }
             waitFor("its own station") { state.own && state.menu.proteins.isNotEmpty() && !state.busy }
             val host = station.host!!

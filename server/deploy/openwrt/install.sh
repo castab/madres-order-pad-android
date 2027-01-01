@@ -55,4 +55,4 @@ until /usr/bin/orderpad access status 2>/dev/null; do
 	fi
 	sleep 1
 done
-echo "Installed version $(/usr/bin/orderpad version). To pair a tablet: orderpad access mint"
+echo "Installed version $(/usr/bin/orderpad version). To pair a device: orderpad access mint"

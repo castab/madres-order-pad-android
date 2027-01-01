@@ -42,11 +42,11 @@ Source: "{#Binary}"; DestDir: "{app}"; DestName: "{#Program}"; Flags: ignorevers
 Source: "{#License}"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#Product}"; Filename: "{app}\{#Program}"; Parameters: "menu"; Comment: "Let a tablet join, change the printer, or back up"
+Name: "{autoprograms}\{#Product}"; Filename: "{app}\{#Program}"; Parameters: "menu"; Comment: "Let a device join, change the printer, or back up"
 
 [Run]
 ; As administrator already, so Windows doesn't ask a second time.
-Filename: "{app}\{#Program}"; Parameters: "menu"; Description: "Open {#Product} now, to let the first tablet join"; Flags: postinstall nowait skipifsilent runascurrentuser; Check: StationStarted
+Filename: "{app}\{#Program}"; Parameters: "menu"; Description: "Open {#Product} now, to let the first device join"; Flags: postinstall nowait skipifsilent runascurrentuser; Check: StationStarted
 
 [Code]
 var
@@ -135,7 +135,7 @@ begin
 
   PrinterChoice := NewChoice('Print on an Epson TM-T88V on the network, at this &address:', 0);
   PrinterEdit := NewEdit(Printer, ScaleX(18), ScaleY(24));
-  Title := NewLabel('Such as 192.168.1.50. The printer''s own status sheet shows it. A printer on a USB cable works only with a tablet.', ScaleY(52));
+  Title := NewLabel('Such as 192.168.1.50. The printer''s own status sheet shows it. A printer on a USB cable works only with an Android device.', ScaleY(52));
   Title.Left := ScaleX(18);
   Title.Width := SettingsPage.SurfaceWidth - ScaleX(18);
   Title.AdjustHeight;
@@ -146,7 +146,7 @@ begin
     PrinterEdit.Text := '';
   ChoiceChanged(nil);
 
-  NewLabel('The station''s &name, which tablets on the same network show when they join:', ScaleY(132));
+  NewLabel('The station''s &name, which devices on the same network show when they join:', ScaleY(132));
   NameEdit := NewEdit(ExpandConstant('{param:NAME|Order Pad Station}'), 0, ScaleY(152));
   NameEdit.MaxLength := 30;
 end;

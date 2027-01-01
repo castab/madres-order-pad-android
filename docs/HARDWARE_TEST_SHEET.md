@@ -1,14 +1,14 @@
 # Hardware test sheet: SM-P610 + GL-MT3000 + TM-T88V
 
 **Nothing here has been run on this set of equipment,** except what is ticked under
-[A tablet as its own station](#a-tablet-as-its-own-station), which needs no router. No check may be marked from
+[An Android device as its own station](#an-android-device-as-its-own-station), which needs no router. No check may be marked from
 the emulator, the simulated printer, the container test or a station running on a
 computer.
 
 | | |
 | --- | --- |
 | Tester / date | |
-| Tablet Android version | |
+| Android device and version | |
 | APK installed and version | |
 | Router firmware (`cat /etc/glversion`) | |
 | Station version (`orderpad version`) | |
@@ -19,7 +19,7 @@ computer.
 
 - [ ] `install.sh` finishes and prints the station check.
 - [ ] `printer-network.sh` shows its plan; `apply`, then reboot.
-- [ ] The tablet and a laptop still join the Wi-Fi and reach `192.168.8.1`.
+- [ ] The device and a laptop still join the Wi-Fi and reach `192.168.8.1`.
 - [ ] The printer gets `192.168.192.168` (`ping` it from the router).
 - [ ] From a laptop on the Wi-Fi, `192.168.192.168` port 9100 and its settings page **cannot** be reached.
 - [ ] From the same laptop, `https://192.168.8.1:8443/v1/state` is refused without a sign-in.
@@ -30,11 +30,11 @@ computer.
 ## Sign-in
 
 - [ ] `orderpad access mint` prints a slip with one code of 18 characters.
-- [ ] The tablet finds the station by name while that code is unused, and not after `orderpad access cancel`.
+- [ ] The device finds the station by name while that code is unused, and not after `orderpad access cancel`.
 - [ ] A code with its first characters wrong is refused, and the right one still works afterwards.
-- [ ] A tablet that is signed in already says who joined.
-- [ ] The tablet signs in, and stays signed in after a reboot of both.
-- [ ] `orderpad access revoke` sends the tablet back to sign-in with its order intact.
+- [ ] An Android device that is signed in already says who joined.
+- [ ] The device signs in, and stays signed in after a reboot of both.
+- [ ] `orderpad access revoke` sends the device back to sign-in with its order intact.
 - [ ] **Change address** to the station's hostname, then back to its IP address: still signed in, order kept.
 - [ ] A new build installed by cable (`adb install -r`) keeps the sign-in and the order in progress.
 
@@ -74,14 +74,14 @@ After each, confirm **nothing printed by itself**.
 - [ ] Out of paper before printing: refused, order kept, no number used.
 - [ ] Paper runs out during a long print: **Outcome unknown** or a clear warning to check the paper.
 - [ ] Printer cable pulled during a long print: **Outcome unknown**.
-- [ ] Tablet's Wi-Fi turned off during a print: **Waiting to hear**, then the saved result.
+- [ ] Device's Wi-Fi turned off during a print: **Waiting to hear**, then the saved result.
 - [ ] Router unplugged during a print: the same, and **Outcome unknown** once it is back.
 - [ ] App force-closed during a print: the order comes back with the result.
-- [ ] Tablet rebooted with an order half built: the order is still there.
+- [ ] Device rebooted with an order half built: the order is still there.
 
-## A tablet as its own station
+## An Android device as its own station
 
-These need no router: the tablet, the printer and a USB-C (OTG) adapter, and a second tablet or
+These need no router: the device, the printer and a USB-C (OTG) adapter, and a second device or
 phone for the part on joining. A printer with an Ethernet board must first be
 [fixed to USB](../README.md#set-up-the-printer). Ticked on 2026-12-28 with a debug build;
 the second device was a Galaxy S10e with Android 12. The ticked checks on joining and on the new
@@ -94,19 +94,19 @@ address don't depend on the printer, which was simulated for them.
 - [ ] Out of paper: the same.
 - [ ] USB cable pulled during a long print: **Outcome unknown**, and nothing prints by itself once it is back.
 - [ ] The same printer over the network: the test slip prints.
-- [x] **Let a tablet join**: the second one lists it by name within a few seconds.
-- [x] A wrong code is refused. The right one signs in, and the first tablet says who joined.
+- [x] **Let a device join**: the second one lists it by name within a few seconds.
+- [x] A wrong code is refused. The right one signs in, and the first device says who joined.
 - [x] After **Stop**, it is gone from the list and the code no longer works.
 - [ ] After 5 minutes: the same.
 - [ ] Orders from both print in turn, with one sequence of numbers, and both show the queue.
-- [ ] With the first tablet's screen off for 15 minutes, on battery, the second still prints.
-- [x] The first tablet gets another IP address: the second finds it by itself, still signed in.
+- [ ] With the first device's screen off for 15 minutes, on battery, the second still prints.
+- [x] The first device gets another IP address: the second finds it by itself, still signed in.
 - [ ] The second joins over the first one's hotspot.
-- [ ] A tablet signed in to a station before the update is still signed in to it afterwards.
+- [ ] An Android device signed in to a station before the update is still signed in to it afterwards.
 
 ## A Star TSP143IIIU over USB
 
-On a tablet that is its own station, with **USB cable** chosen. After each fault, confirm
+On an Android device that is its own station, with **USB cable** chosen. After each fault, confirm
 **nothing printed by itself**. Ticked on 2026-12-29 after a short first try with the SM-P610;
 what wasn't noted then is left open.
 
@@ -124,6 +124,24 @@ what wasn't noted then is left open.
 - [ ] USB cable pulled during a long print: **Outcome unknown**. Once back, the next order prints right, or say whether the printer must be turned off and on.
 - [ ] Printer turned off and on between two orders: the second prints.
 - [ ] The Epson over USB still prints a test slip.
+
+## Order Pad Station on a computer
+
+These need no router: a Windows or Linux computer with [Order Pad Station](STATION.md#order-pad-station)
+installed, the device, and the Epson on the same network.
+
+| | |
+| --- | --- |
+| Computer and its system | |
+| Station version (`orderpad-station version`) | |
+
+- [ ] The installer's own screens ask for the printer and the name, and the station starts.
+- [ ] The device finds it by name and signs in, with the computer's firewall on.
+- [ ] An order prints and is cut, and shows in **Recent**.
+- [ ] The computer is restarted: the station answers before anyone signs in to it.
+- [ ] The computer is shut down while a ticket prints: the ticket is whole, and after a start the order isn't printed again.
+- [ ] A newer version is installed over it: the device is still signed in, and the orders are there.
+- [ ] Moved to a second computer with a backup: the device uses it after **Change address**.
 
 ## Endurance
 

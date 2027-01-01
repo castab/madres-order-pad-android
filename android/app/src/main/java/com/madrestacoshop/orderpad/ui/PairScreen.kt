@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -36,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,9 +56,13 @@ import com.madrestacoshop.orderpad.ui.theme.Brand
 internal const val ADDRESS_HINT = "An IP address or a hostname. Add a port, such as :443, if it isn't 8443."
 
 /** Shown until this tablet has a station, and when it is to join another one. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PairScreen(state: StationState, vm: OrderViewModel) {
     BackHandler(enabled = state.joining && !state.busy) { vm.station.showJoining(false) }
+
+    // On a phone held sideways the keyboard leaves room for little more than the field being typed in.
+    val typing = WindowInsets.isImeVisible && LocalConfiguration.current.screenHeightDp < SHORT_PANEL_DP
 
     Column(Modifier.fillMaxSize().background(Brand.Page)) {
         Row(
@@ -65,11 +72,11 @@ fun PairScreen(state: StationState, vm: OrderViewModel) {
                 .windowInsetsPadding(
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 )
-                .heightIn(min = 64.dp)
+                .heightIn(min = if (typing) 0.dp else 64.dp)
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(painterResource(R.drawable.logo_white), "Madres Taco Shop", Modifier.height(40.dp))
+            if (!typing) Image(painterResource(R.drawable.logo_white), "Madres Taco Shop", Modifier.height(40.dp))
         }
         Column(
             Modifier
@@ -90,8 +97,8 @@ fun PairScreen(state: StationState, vm: OrderViewModel) {
                 }
                 if (state.joining) {
                     Text(
-                        "This tablet's own orders stay on it, for when you come back to them. " +
-                            "Tablets that joined this one can't print until then.",
+                        "This device's own orders stay on it, for when you come back to them. " +
+                            "Devices that joined this one can't print until then.",
                         color = Brand.Brown,
                     )
                 }
@@ -103,7 +110,7 @@ fun PairScreen(state: StationState, vm: OrderViewModel) {
                 AddressCard(state, vm)
                 if (state.joining) {
                     SecondaryButton(
-                        "Keep using this tablet by itself",
+                        "Keep using this device by itself",
                         onClick = { vm.station.showJoining(false) },
                         enabled = !state.busy,
                         modifier = Modifier.fillMaxWidth(),
@@ -111,9 +118,9 @@ fun PairScreen(state: StationState, vm: OrderViewModel) {
                 } else {
                     SectionCard {
                         Heading("No other station?")
-                        Text("This tablet can save and print orders by itself. They stay apart from any other station's.")
+                        Text("This device can save and print orders by itself. They stay apart from any other station's.")
                         SecondaryButton(
-                            "Use this tablet by itself",
+                            "Use this device by itself",
                             onClick = { vm.station.useOwn() },
                             enabled = !state.busy,
                             modifier = Modifier.fillMaxWidth(),
@@ -125,7 +132,7 @@ fun PairScreen(state: StationState, vm: OrderViewModel) {
     }
 }
 
-/** Tablets that let others join right now, as they are heard of. */
+/** Stations that let tablets join right now, as they are heard of. */
 @Composable
 private fun NearbyCard(state: StationState, vm: OrderViewModel) {
     val found by remember { vm.station.joinable() }.collectAsStateWithLifecycle(emptyList())
@@ -139,7 +146,7 @@ private fun NearbyCard(state: StationState, vm: OrderViewModel) {
             var code by rememberSaveable(picked.id) { mutableStateOf("") }
             val ready = code.isNotBlank() && !state.busy
             val join = { vm.station.signIn(target.address, "", code, Build.MODEL) }
-            Text("Type the code from the screen of “${picked.name}”, or from the slip it printed.")
+            Text("Type the code that “${picked.name}” shows, or that is on the slip it printed.")
             OutlinedTextField(
                 value = code,
                 onValueChange = { code = it },
@@ -168,9 +175,10 @@ private fun NearbyCard(state: StationState, vm: OrderViewModel) {
             )
             return@SectionCard
         }
+        Text("To join another Android device, open Order tools > Other devices on it and tap Let a device join.")
         Text(
-            "On the tablet to join, open Order tools > Other tablets and tap Let a tablet join. " +
-                "For a station without a screen, print a sign-in code from a tablet that uses it.",
+            "To join Order Pad Station, choose Let a device join in its menu, or print a sign-in code " +
+                "from a device that already uses it. If it isn't listed here, enter its address.",
         )
         found.forEach { station ->
             SecondaryButton(
@@ -206,8 +214,8 @@ private fun AddressCard(state: StationState, vm: OrderViewModel) {
     SectionCard {
         Heading("Sign in with an address")
         Text(
-            "Print a sign-in slip on the station, or from a tablet that is already signed in. " +
-                "Then type the station's address and what the slip says.",
+            "Make a sign-in code on the station, or print one from a device that is already signed in. " +
+                "Then type the station's address and the code.",
         )
         OutlinedTextField(
             value = address,
@@ -239,7 +247,7 @@ private fun AddressCard(state: StationState, vm: OrderViewModel) {
             value = code,
             onValueChange = { code = it },
             label = { Text("Sign-in code") },
-            supportingText = { Text("From a slip or another tablet's screen. Works once, for a few minutes.") },
+            supportingText = { Text("From the station's screen or a slip. Works once, for a few minutes.") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Characters,
@@ -257,7 +265,7 @@ private fun AddressCard(state: StationState, vm: OrderViewModel) {
             modifier = Modifier.fillMaxWidth().testTag("sign-in"),
         )
         Text(
-            "Keep this tablet on a network that reaches the station.",
+            "Keep this device on a network that reaches the station.",
             style = MaterialTheme.typography.bodySmall,
             color = Brand.BrownMuted,
         )

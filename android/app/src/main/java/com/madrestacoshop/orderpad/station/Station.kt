@@ -42,9 +42,9 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 
-private const val SAVE_PROBLEM = "The order couldn't be saved on this tablet. Printing is paused until it is."
+private const val SAVE_PROBLEM = "The order couldn't be saved on this device. Printing is paused until it is."
 private const val DRAFT_UNREADABLE =
-    "The order saved on this tablet couldn't be read, so it was set aside. Check the printer before taking it again."
+    "The order saved on this device couldn't be read, so it was set aside. Check the printer before taking it again."
 /** How often the station is read. Less often while it reports on the printer by itself. */
 private const val REFRESH_MS = 10_000L
 private const val REFRESH_LIVE_MS = 30_000L
@@ -53,13 +53,13 @@ private const val REFRESH_LIVE_MS = 30_000L
 private const val LIVE_RETRY_MS = 1_000L
 private const val LIVE_RETRY_MOST_MS = 5_000L
 private const val LIVE_MISSING_MS = 60_000L
-private const val OFFLINE = "Can't reach the station. The order stays on this tablet."
+private const val OFFLINE = "Can't reach the station. The order stays on this device."
 private const val CHECK_FIRST = "Check the printed output first."
 private const val OTHER_STATION =
-    "This tablet is now signed in to a different station. Check the printer: the order may have printed."
-private const val SIGNED_OUT = "This tablet was signed out by the station. Sign in again; the order is still here."
+    "This device is now signed in to a different station. Check the printer: the order may have printed."
+private const val SIGNED_OUT = "This device was signed out by the station. Sign in again; the order is still here."
 private const val UNSETTLED = "Finish the last order first: print it again or start a new one."
-private const val CODE_LENGTH = "That isn't a whole code. A tablet's screen shows 18 characters; a slip has 8 and 10."
+private const val CODE_LENGTH = "That isn't a whole code. A device's screen shows 18 characters; a slip has 8 and 10."
 private const val CODE_SIMULATED = "SIMULATED"
 
 /** How soon to ask again while the station is still printing our request. */
@@ -169,7 +169,7 @@ class Station(
         link = try {
             pairing.current()
         } catch (e: StationError) {
-            signInProblem = "This tablet's own station couldn't start. ${e.message}"
+            signInProblem = "This device's own station couldn't start. ${e.message}"
             null
         }
         val address = link?.takeUnless { it.own }?.address ?: pairing.lastAddress().orEmpty()
@@ -224,7 +224,7 @@ class Station(
      */
     fun useOwn() {
         if (link != null) return
-        connect("This tablet's own station couldn't start.") { pairing.own() }
+        connect("This device's own station couldn't start.") { pairing.own() }
     }
 
     private fun connect(problem: String, sign: suspend () -> Link) {
@@ -361,7 +361,7 @@ class Station(
         } catch (e: StationError.NoAnswer) {
             notify(
                 NoticeKind.PROBLEM,
-                "Signed out on this tablet only. The station lists it until it is revoked there.",
+                "Signed out on this device only. The station lists it until it is revoked there.",
             )
         } catch (e: StationError.SignedOut) {
             // It already didn't know this tablet.
@@ -1064,7 +1064,7 @@ class Station(
     /** Shows or hides the queue on every tablet. Orders are kept for it either way. */
     fun setQueueEnabled(enabled: Boolean) = changeQueue(
         { it.setQueueEnabled(enabled) },
-        { notify(NoticeKind.INFO, if (enabled) "The order queue is on for every tablet." else "The order queue is off for every tablet.") },
+        { notify(NoticeKind.INFO, if (enabled) "The order queue is on for every device." else "The order queue is off for every device.") },
     )
 
     /** Takes orders off the queue and offers to put them back. */

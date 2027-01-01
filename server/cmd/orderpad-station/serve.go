@@ -87,7 +87,7 @@ func serve(stop context.Context, with options, logger *slog.Logger) error {
 	logger.Info("station ready", "version", version, "listen", listener.Addr().String(), "printer", device,
 		"stationCheck", auth.Group(owner.Identity.Check), "pairedDevices", len(devices))
 	if len(devices) == 0 {
-		logger.Info("no tablet is paired yet; to pair one, run: orderpad-station access mint")
+		logger.Info("no device is paired yet; to pair one, run: orderpad-station access mint")
 	}
 
 	select {

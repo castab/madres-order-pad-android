@@ -43,7 +43,7 @@ fun RecentOrdersDialog(state: StationState, vm: OrderViewModel) {
     LaunchedEffect(Unit) { answer = vm.station.recent() }
     PanelDialog(
         "Recent orders",
-        "Sent from this tablet, newest first",
+        "Sent from this device, newest first",
         onClose = { vm.recentOpen = false },
     ) {
         if (state.unresolved != null) {
@@ -58,7 +58,7 @@ fun RecentOrdersDialog(state: StationState, vm: OrderViewModel) {
             null -> Message("Loading recent orders…")
             is RecentAnswer.Unavailable -> Message(current.message)
             is RecentAnswer.Ready -> if (current.orders.isEmpty()) {
-                Message("No orders sent from this tablet yet.")
+                Message("No orders sent from this device yet.")
             } else {
                 LazyColumn(Modifier.testTag("recent-orders")) {
                     items(current.orders, key = { it.ticket.id }) { order ->

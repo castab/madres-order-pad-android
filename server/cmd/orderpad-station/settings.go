@@ -28,8 +28,8 @@ const (
 
 var settingFlags = map[string]struct{ flag, usage string }{
 	keyPrinter: {"printer", "printer as `HOST[:PORT]`, an IP address or a hostname, or sim"},
-	keyListen:  {"listen", "`address` to serve tablets on; never one open to the internet"},
-	keyName:    {"name", "`name` that tablets on the same network find the station by; without one it isn't announced"},
+	keyListen:  {"listen", "`address` to serve devices on; never one open to the internet"},
+	keyName:    {"name", "`name` that devices on the same network find the station by; without one it isn't announced"},
 	keyData:    {"data", "`directory` holding the database and certificate"},
 }
 
@@ -224,7 +224,7 @@ func showSettings(c *command) error {
 	}
 	name := now.Name
 	if name == "" {
-		name = "none, so tablets need its address"
+		name = "none, so devices need its address"
 	}
 	fmt.Println("Printer:  ", now.Printer)
 	fmt.Println("Name:     ", name)

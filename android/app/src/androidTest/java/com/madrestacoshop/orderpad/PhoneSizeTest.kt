@@ -1,6 +1,14 @@
 package com.madrestacoshop.orderpad
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
@@ -8,6 +16,9 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -16,10 +27,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.then
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -30,6 +43,7 @@ import com.madrestacoshop.orderpad.station.PrinterKind
 import com.madrestacoshop.orderpad.station.PrinterLink
 import com.madrestacoshop.orderpad.station.PrinterState
 import com.madrestacoshop.orderpad.station.Station
+import com.madrestacoshop.orderpad.ui.BesideOrBelow
 import com.madrestacoshop.orderpad.ui.OrderScreen
 import com.madrestacoshop.orderpad.ui.OrderViewModel
 import com.madrestacoshop.orderpad.ui.PRIVACY_POLICY_ASSET
@@ -41,7 +55,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** The screens are made for a tablet, but a phone that joins one must reach every button. */
+/** The screens were made for a tablet first, but a phone that joins one must reach every button. */
 class PhoneSizeTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
@@ -49,13 +63,16 @@ class PhoneSizeTest {
     private val fake = FakeStation()
     private lateinit var station: Station
 
+    /** Added to the time of day, to make orders wait. */
+    private var later = 0L
+
     private fun show(width: Int, height: Int, fontScale: Float = 1f) {
         station = stationOver(fake)
         compose.runOnUiThread {
             station.start()
             compose.activity.lifecycleScope.launch { station.listen() }
         }
-        val vm = OrderViewModel(station)
+        val vm = OrderViewModel(station, now = { System.currentTimeMillis() + later })
         val size = DeviceConfigurationOverride.ForcedSize(DpSize(width.dp, height.dp)) then
             DeviceConfigurationOverride.FontScale(fontScale)
         compose.setContent { DeviceConfigurationOverride(size) { OrderPadTheme { OrderScreen(vm) } } }
@@ -130,6 +147,98 @@ class PhoneSizeTest {
         fake.showQueue(true)
         show(740, 360)
         assertAllUsable()
+    }
+
+    @Test
+    fun uprightWithLargeTextAPrinterProblemLeavesRoomForTheOrder() {
+        printerProblem()
+        show(360, 760, fontScale = 1.3f)
+        assertAllUsable()
+        compose.onNodeWithTag("protein-Asada").performScrollTo().assertUsable("Asada")
+        sendOne()
+    }
+
+    /** All of [text] is there, rather than the part that fits. */
+    private fun SemanticsNodeInteraction.assertWhole(text: String) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals("lines of $text", 1, layouts.single().lineCount)
+        assertEquals("what shows of $text", text.length, layouts.single().getLineEnd(0))
+    }
+
+    /** One finished order and two to make, all of which have waited long. */
+    private fun fillQueue() {
+        for (number in 1..3) {
+            listOf("Asada", "Chicken", "Chorizo", "Adobada").forEach {
+                compose.onNodeWithTag("protein-$it").performScrollTo().performClick()
+            }
+            compose.onNodeWithTag("print-order").performClick()
+            compose.waitUntil(10_000) { fake.count("submit") == number && !station.state.value.busy }
+        }
+        compose.runOnUiThread { station.markDone(listOf(station.state.value.queue!!.open.first())) }
+        compose.waitUntil(10_000) { station.state.value.queue?.done?.size == 1 }
+        later = 75 * 60_000L
+        compose.onNodeWithContentDescription("Queue, 2 orders").performClick()
+        compose.waitForIdle()
+    }
+
+    private fun assertQueueUsable() {
+        compose.onNodeWithText("Mark all done").assertUsable("Mark all done")
+        val longest = hasText("1 h 15 min") and hasAnyAncestor(hasTestTag("queue-summary"))
+        compose.onNode(longest, useUnmergedTree = true).assertWhole("1 h 15 min")
+        listOf("0002", "0003").forEach {
+            compose.onNodeWithTag("queue").performScrollToNode(hasContentDescription("Order #$it done"))
+            compose.onNodeWithContentDescription("Order #$it done").assertUsable("Done for $it")
+        }
+    }
+
+    @Test
+    fun uprightOrdersCanBeFinishedWithLargeText() {
+        fake.showQueue(true)
+        show(360, 760, fontScale = 1.3f)
+        fillQueue()
+        assertQueueUsable()
+    }
+
+    @Test
+    fun sidewaysOrdersCanBeFinished() {
+        fake.showQueue(true)
+        show(740, 360)
+        fillQueue()
+        assertQueueUsable()
+    }
+
+    /** In the panels' own rows. A panel is a window of its own, which the sizes above don't reach. */
+    @Test
+    fun aNameIsNotSqueezedByTheButtonsInItsRow() {
+        compose.setContent {
+            Box(Modifier.width(264.dp)) {
+                BesideOrBelow({ Text("Barbacoa de res", it.testTag("name")) }) { Spacer(Modifier.size(192.dp, 48.dp).testTag("buttons")) }
+            }
+        }
+        compose.onNodeWithTag("name").assertWhole("Barbacoa de res")
+        compose.onNodeWithTag("buttons").assertUsable("Buttons")
+    }
+
+    @Test
+    fun sidewaysWithLargeTextAPrinterProblemAndTheQueue() {
+        printerProblem()
+        fake.showQueue(true)
+        show(740, 360, fontScale = 1.3f)
+        assertAllUsable()
+        compose.onNodeWithContentDescription("Queue, 0 orders").assertUsable("Queue")
+        compose.onNodeWithTag("protein-Asada").performScrollTo().assertUsable("Asada")
+        sendOne()
+    }
+
+    @Test
+    fun sidewaysOnASmallPhone() {
+        printerProblem()
+        fake.showQueue(true)
+        show(640, 360)
+        assertAllUsable()
+        compose.onNodeWithTag("protein-Asada").performScrollTo().assertUsable("Asada")
+        sendOne()
     }
 
     /** The policy is within reach and can be left again, however little room there is. */

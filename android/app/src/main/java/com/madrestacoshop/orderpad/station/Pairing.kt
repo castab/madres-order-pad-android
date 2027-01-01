@@ -72,7 +72,7 @@ private const val PRINTER_ADDRESS =
 private const val WRONG_CHECK =
     "The station check doesn't match, so nothing was sent. Compare it with the slip and check the address."
 private const val NOT_THERE = "Can't reach the station at that address."
-private const val CODE_LOST = "The station didn't answer. The code may be used up: print a new one and try again."
+private const val CODE_LOST = "The station didn't answer. The code may be used up: make a new one and try again."
 
 /** Raw printing. A printer puts whatever it is sent on paper, also the start of a TLS connection. */
 private const val PRINTER_PORT = 9100
@@ -130,7 +130,7 @@ class StationPairing(
         try {
             file.write(stored.copy(address = url.asAddress()))
         } catch (e: IOException) {
-            throw StationError.Refused("This tablet couldn't save the address.")
+            throw StationError.Refused("This device couldn't save the address.")
         }
         Link(url.asAddress(), stored.pin, HttpStationApi(url, token, client))
     }
@@ -159,7 +159,7 @@ class StationPairing(
             try {
                 file.write(StoredLink(shown, pin, secrets.seal(answer.token), answer.deviceId))
             } catch (e: IOException) {
-                throw StationError.Refused("This tablet couldn't save the sign-in. Print a new code and try again.")
+                throw StationError.Refused("This device couldn't save the sign-in. Print a new code and try again.")
             }
             Link(shown, pin, HttpStationApi(url, answer.token, client))
         }
@@ -206,7 +206,7 @@ class ChosenPairing(
         try {
             file.write(StoredMode(own))
         } catch (e: IOException) {
-            throw StationError.Refused("This tablet couldn't save which station it uses.")
+            throw StationError.Refused("This device couldn't save which station it uses.")
         }
     }
 

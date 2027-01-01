@@ -243,16 +243,17 @@ private fun MenuCard(state: StationState, vm: OrderViewModel) {
                 Heading(category.many)
                 val choices = state.menu.choices(category)
                 choices.forEachIndexed { index, choice ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(choice.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        ChoiceButton(R.drawable.ic_up, "Move ${choice.name} up", !state.busy && index > 0) {
-                            vm.station.moveChoice(choice.id, -1)
+                    BesideOrBelow({ Text(choice.name, it, style = MaterialTheme.typography.titleMedium) }) {
+                        Row {
+                            ChoiceButton(R.drawable.ic_up, "Move ${choice.name} up", !state.busy && index > 0) {
+                                vm.station.moveChoice(choice.id, -1)
+                            }
+                            ChoiceButton(R.drawable.ic_down, "Move ${choice.name} down", !state.busy && index < choices.lastIndex) {
+                                vm.station.moveChoice(choice.id, 1)
+                            }
+                            ChoiceButton(R.drawable.ic_edit, "Rename ${choice.name}", !state.busy) { renaming = choice }
+                            ChoiceButton(R.drawable.ic_delete, "Remove ${choice.name}", !state.busy) { removing = choice }
                         }
-                        ChoiceButton(R.drawable.ic_down, "Move ${choice.name} down", !state.busy && index < choices.lastIndex) {
-                            vm.station.moveChoice(choice.id, 1)
-                        }
-                        ChoiceButton(R.drawable.ic_edit, "Rename ${choice.name}", !state.busy) { renaming = choice }
-                        ChoiceButton(R.drawable.ic_delete, "Remove ${choice.name}", !state.busy) { removing = choice }
                     }
                 }
                 AddChoice(state, vm, category)
@@ -292,7 +293,7 @@ private fun ChoiceButton(icon: Int, description: String, enabled: Boolean, onCli
 private fun AddChoice(state: StationState, vm: OrderViewModel, category: ChoiceCategory) {
     var name by rememberSaveable(category) { mutableStateOf("") }
     var problem by remember(category) { mutableStateOf<String?>(null) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    BesideOrBelow({ modifier ->
         OutlinedTextField(
             value = name,
             onValueChange = {
@@ -304,8 +305,9 @@ private fun AddChoice(state: StationState, vm: OrderViewModel, category: ChoiceC
             isError = problem != null,
             supportingText = problem?.let { message -> { Text(message) } },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-            modifier = Modifier.weight(1f),
+            modifier = modifier,
         )
+    }) {
         SecondaryButton(
             "Add ${category.one}",
             enabled = !state.busy && name.isNotBlank(),
@@ -388,9 +390,9 @@ private fun QueueCard(enabled: Boolean, live: Boolean, vm: OrderViewModel) {
                 Heading("Order queue")
                 Text(
                     if (enabled) {
-                        "On for every tablet: switch between Order and Queue at the top of the screen."
+                        "On for every device: switch between Order and Queue at the top of the screen."
                     } else {
-                        "Off for every tablet. Orders sent after you switch it on join the queue, from all tablets."
+                        "Off for every device. Orders sent after you switch it on join the queue, from all devices."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = Brand.BrownMuted,
@@ -421,7 +423,7 @@ private fun HousekeepingCard(state: StationState, vm: OrderViewModel) {
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            (if (state.own) "Orders are saved on this tablet. " else "Orders are saved on the station. The order being built stays on this tablet. ") +
+            (if (state.own) "Orders are saved on this device. " else "Orders are saved on the station. The order being built stays on this device. ") +
                 "Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}).",
             style = MaterialTheme.typography.bodySmall,
             color = Brand.BrownMuted,
@@ -434,7 +436,7 @@ private fun HousekeepingCard(state: StationState, vm: OrderViewModel) {
 private fun OwnStationCard(state: StationState, vm: OrderViewModel) {
     SectionCard {
         Heading("Station")
-        Text("This tablet works by itself: it saves the orders and prints them.")
+        Text("This device works by itself: it saves the orders and prints them.")
         SecondaryButton(
             "Join another station",
             onClick = { vm.station.showJoining(true) },
@@ -457,7 +459,7 @@ private fun StationCard(state: StationState, vm: OrderViewModel) {
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            "Prints a slip that lets one more tablet join. The code isn't shown here.",
+            "Prints a slip that lets one more device join. The code isn't shown here.",
             style = MaterialTheme.typography.bodySmall,
             color = Brand.BrownMuted,
         )
@@ -511,7 +513,7 @@ private fun ChangeAddress(state: StationState, vm: OrderViewModel) {
         modifier = Modifier.fillMaxWidth(),
     )
     Text(
-        "For when this station has moved. The tablet stays signed in. To use a different station, sign out first.",
+        "For when this station has moved. The device stays signed in. To use a different station, sign out first.",
         style = MaterialTheme.typography.bodySmall,
         color = Brand.BrownMuted,
     )

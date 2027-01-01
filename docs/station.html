@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Order Pad Station keeps a restaurant's orders and runs its receipt printer, on an Android device, Windows, Linux or Docker. It needs no internet connection.">
+  <title>Order Pad Station | Madres Order Pad</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./assets/site.css">
+</head>
+<body>
+  <nav class="site" aria-label="Site">
+    <div class="wrap"><a href="./index.html">&#8592; Madres Order Pad home</a></div>
+  </nav>
+  <header class="banner">
+    <div class="wrap">
+      <p class="app">Madres Order Pad</p>
+      <h1>One station for every order</h1>
+      <p class="byline">On an Android device, Windows, Linux or Docker</p>
+    </div>
+  </header>
+  <main class="wrap content">
+    <p class="intro">A station is the one place that keeps your orders and runs your receipt printer. Your devices only talk to the station, so there is nothing else to set up on them.</p>
+    <ul>
+      <li><strong>Works without internet.</strong> Devices, station and printer only need the same local network.</li>
+      <li><strong>Your orders stay with you.</strong> They are saved on your own device or computer, not in a cloud service.</li>
+      <li><strong>One set of orders.</strong> Every device sees the same order numbers, queue and daily tally.</li>
+      <li><strong>Free.</strong> The source code is <a href="https://github.com/castab/madres-order-pad-android">on GitHub</a>.</li>
+    </ul>
+
+    <h2>Choose where it runs</h2>
+    <div class="choices">
+      <section class="choice">
+        <h3>On an Android device</h3>
+        <p class="tag">Start here</p>
+        <p>It is already inside the app. One device saves and prints the orders, and others can join it with a code.</p>
+        <p><strong>Best for</strong> one device, or a few sharing one.</p>
+        <p><strong>You need</strong> Android 10 or newer, and only the app. The device that is the station has to stay on.</p>
+      </section>
+      <section class="choice">
+        <h3>Order Pad Station for Windows</h3>
+        <p class="tag">Installer</p>
+        <p>Runs in the background as a Windows service, set to start with the PC.</p>
+        <p><strong>Best for</strong> a shop with a PC that stays on.</p>
+        <p><strong>You need</strong> Windows 10 (1809) or 11, 64&#8209;bit.</p>
+      </section>
+      <section class="choice">
+        <h3>Order Pad Station for Linux</h3>
+        <p class="tag">One command</p>
+        <p>Installs as a system service, with an account of its own.</p>
+        <p><strong>Best for</strong> a small computer set aside for it.</p>
+        <p><strong>You need</strong> systemd, and a 64&#8209;bit Intel, AMD or ARM processor.</p>
+      </section>
+      <section class="choice">
+        <h3>Order Pad Station for Docker</h3>
+        <p class="tag">Container</p>
+        <p>One file to download, and one setting to fill in.</p>
+        <p><strong>Best for</strong> someone who already runs Docker.</p>
+        <p><strong>You need</strong> Docker with Compose.</p>
+      </section>
+    </div>
+    <p>It also runs on a GL.iNet GL-MT3000 travel router, as an experiment that has not been tried on a real one yet.</p>
+
+    <h2>Receipt printers</h2>
+    <ul>
+      <li><strong>Epson TM-T88V:</strong> over the network with any station, or by USB cable to an Android device that is the station.</li>
+      <li><strong>Star TSP143IIIU:</strong> only by USB cable to an Android device that is the station. It prints, but is not fully checked yet.</li>
+    </ul>
+
+    <h2>Three steps to the first order</h2>
+    <ol>
+      <li>Install the station, and give it the printer’s address.</li>
+      <li>Make a sign-in code on it, for one device at a time.</li>
+      <li>On that device, open <strong>Order tools &gt; Join another station</strong> and type the code within 5 minutes.</li>
+    </ol>
+    <p>With an Android device as the station, just choose its printer and start taking orders.</p>
+
+    <h2>Get it</h2>
+    <p>Order Pad Station is not published for download yet. Versions will appear on its <a href="https://github.com/castab/madres-order-pad-android/releases">releases page</a>.</p>
+    <p>It has been installed, updated and removed on Windows and Linux with a simulated printer, but it has not been through a day of service. Try it with your own printer before you rely on it.</p>
+    <p><a href="https://github.com/castab/madres-order-pad-android/blob/main/docs/STATION.md">Read the station guide</a></p>
+  </main>
+</body>
+</html>

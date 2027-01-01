@@ -5,19 +5,24 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -184,28 +191,63 @@ fun <T> Grid(
     }
 }
 
+/** Width, in dp per unit of font scale, that a name or a field needs to share its row with buttons. */
+private const val BESIDE_DP = 360
+
+/** [side] at the end of [main]'s row, or under it where that would squeeze [main]. */
+@Composable
+fun BesideOrBelow(main: @Composable (Modifier) -> Unit, side: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth.value / maxOf(1f, LocalDensity.current.fontScale) >= BESIDE_DP) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                main(Modifier.weight(1f))
+                side()
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                main(Modifier.fillMaxWidth())
+                Row(Modifier.align(Alignment.End)) { side() }
+            }
+        }
+    }
+}
+
+/** Height, in dp, of a screen that has none to spare: a phone held sideways. */
+internal const val SHORT_PANEL_DP = 480
+
 /** A panel over the order, for what isn't part of taking one. The order stays as it was. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PanelDialog(title: String, subtitle: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     // Laid out around the keyboard, which would otherwise push the title and close button off the top.
     val properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     Dialog(onDismissRequest = onClose, properties = properties) {
+        // A phone held sideways has no height to spare around the panel.
+        val short = LocalConfiguration.current.screenHeightDp < SHORT_PANEL_DP
         Surface(
-            Modifier.safeDrawingPadding().padding(16.dp).widthIn(max = 680.dp).fillMaxWidth().fillMaxHeight(0.9f),
+            Modifier
+                .safeDrawingPadding()
+                .padding(horizontal = 16.dp, vertical = if (short) 4.dp else 16.dp)
+                .widthIn(max = 680.dp)
+                .fillMaxWidth()
+                .fillMaxHeight(if (short) 1f else 0.9f),
             shape = MaterialTheme.shapes.extraLarge,
             color = Brand.Card,
         ) {
             Column {
-                Row(
-                    Modifier.padding(start = 24.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Heading(title)
-                        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Brand.BrownMuted)
-                    }
-                    IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-                        Icon(painterResource(R.drawable.ic_close), "Close ${title.lowercase()}")
+                // Above the keyboard there is then only room for the field being typed in.
+                if (!(short && WindowInsets.isImeVisible)) {
+                    Row(
+                        Modifier.padding(start = 24.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Heading(title)
+                            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Brand.BrownMuted)
+                        }
+                        IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+                            Icon(painterResource(R.drawable.ic_close), "Close ${title.lowercase()}")
+                        }
                     }
                 }
                 content()
@@ -227,7 +269,8 @@ fun ConfirmDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Text(message) },
+        // Large text on a phone held sideways can need more height than there is.
+        text = { Text(message, Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             TextButton(onClick = onConfirm, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(confirmLabel, color = if (danger) Brand.Exception else Brand.Brown)
