@@ -186,7 +186,7 @@ func (h *Host) Devices() (string, error) {
 // SignOut ends one tablet's sign-in. Its orders stay.
 func (h *Host) SignOut(deviceID string) error {
 	if deviceID == "all" {
-		return errors.New("name one tablet")
+		return errors.New("name one device")
 	}
 	_, err := h.service.Store.Revoke(deviceID, time.Now())
 	return err

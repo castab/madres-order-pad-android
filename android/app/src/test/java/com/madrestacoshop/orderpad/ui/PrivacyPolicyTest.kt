@@ -9,7 +9,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 import javax.xml.xpath.XPathConstants
 import javax.xml.xpath.XPathFactory
 
-/** What the app packages is what the website says, all of it and in the same order. */
+/** What the app packages is what the public page says, all of it and in the same order. */
 class PrivacyPolicyTest {
     private val page = DocumentBuilderFactory.newInstance().newDocumentBuilder()
         .parse(File(System.getProperty("orderpad.policy.page")!!))

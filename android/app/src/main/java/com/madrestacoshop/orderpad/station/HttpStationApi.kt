@@ -44,7 +44,7 @@ private const val QUICK_SECONDS = 10L
 private const val SILENCE_SECONDS = 45L
 
 private const val UNREADABLE = "The station's answer couldn't be read."
-private const val WRONG_STATION = "The station at this address isn't the one this tablet signed in to."
+private const val WRONG_STATION = "The station at this address isn't the one this device signed in to."
 
 /** The address as typed: an IP address or a hostname, with or without https:// and a port. */
 fun stationUrl(input: String): HttpUrl? {

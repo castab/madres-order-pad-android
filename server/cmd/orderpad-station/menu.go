@@ -25,8 +25,8 @@ func menu(in io.Reader, out io.Writer, do func(args []string) error) error {
 		fmt.Fprint(out, `
 Order Pad Station
 
-  1  Let a tablet join
-  2  Tablets and sign-in codes
+  1  Let a device join
+  2  Devices and sign-in codes
   3  Settings
   4  Change the printer
   5  Change the station's name
@@ -56,7 +56,7 @@ Order Pad Station
 			}
 			args = []string{"settings", "printer", printer}
 		case "5":
-			name, _ := ask("The name that tablets show, such as Kitchen (Enter to leave it): ")
+			name, _ := ask("The name that devices show, such as Kitchen (Enter to leave it): ")
 			if name == "" {
 				continue
 			}

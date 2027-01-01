@@ -49,7 +49,7 @@ fun keyPin(publicKeyInfo: ByteArray): String =
 private class KeyTrust(private val accepts: (X509Certificate) -> Boolean) : X509TrustManager {
     override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
         val leaf = chain?.firstOrNull() ?: throw CertificateException("The station sent no certificate.")
-        if (!accepts(leaf)) throw CertificateException("This is not the station this tablet signed in to.")
+        if (!accepts(leaf)) throw CertificateException("This is not the station this device signed in to.")
     }
 
     override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {

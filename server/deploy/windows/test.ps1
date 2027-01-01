@@ -64,7 +64,7 @@ try {
     Assert ($service.StartName -eq 'NT SERVICE\OrderPadStation') 'it has its own account'
     $patience = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\OrderPadStation').PreshutdownTimeout
     Assert ($patience -eq 150000) 'a print may finish before Windows shuts down'
-    Assert (@(Get-Rules).Count -eq 2) 'the firewall lets tablets in'
+    Assert (@(Get-Rules).Count -eq 2) 'the firewall lets devices in'
     Assert (@(Get-Rules | Get-NetFirewallAddressFilter | Where-Object RemoteAddress -ne 'LocalSubnet').Count -eq 0) 'and nobody from other networks'
     Assert ((Invoke-Station version).Said -eq '0.0.1') 'it is the first version'
     Assert ((Invoke-Station settings).Said -match 'Test kitchen') 'it has its name'
@@ -112,6 +112,16 @@ try {
     Assert (Test-Path "$root\data\station.db") 'the orders are still there'
     Assert ((Invoke-Setup $Second) -eq 0) 'it installs again without naming a printer'
     Assert ((Get-Check) -eq $check) 'as the same station'
+
+    Step 'A backup moves it to another computer'
+    Assert ((Invoke-Station service remove -purge).Code -eq 0) 'the station is deleted'
+    Assert ((Invoke-Setup $Second '/PRINTER=sim') -eq 0) 'a new one is installed'
+    Assert ((Get-Check) -ne $check) 'it is another station'
+    # As docs/STATION.md says to.
+    Stop-Service OrderPadStation
+    Copy-Item "$logs\copy\*" "$env:ProgramData\Order Pad Station\data" -Force
+    Start-Service OrderPadStation
+    Wait-For 'it is the station that was backed up' { (Get-Check) -eq $check }
 
     Step 'The orders can be deleted too'
     Assert ((Invoke-Station service remove -purge).Code -eq 0) 'the station removes itself with its data'

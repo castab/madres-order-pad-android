@@ -19,7 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.madrestacoshop.orderpad.ui.theme.Brand
 
-/** A heading or paragraph of the privacy policy, under the tag it has on the website. */
+/** A heading or paragraph of the privacy policy, under the tag it has on the public page. */
 data class PolicyBlock(val tag: String, val text: String)
 
 /** Built into the app from docs/privacy.html; see GeneratePrivacyPolicy in the build script. */

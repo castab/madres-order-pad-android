@@ -76,6 +76,9 @@ private const val WAIT_TICK_MS = 5_000L
 private const val TWO_COLUMNS_DP = 640
 private const val THREE_COLUMNS_DP = 1080
 
+/** Height, in dp per unit of font scale, from which the summary stays above the orders. */
+private const val PINNED_SUMMARY_DP = 400
+
 internal enum class Wait(val fill: Color, val text: Color) {
     FINE(Brand.Success, Color.White),
     LONG(Brand.Gold, Brand.Ink),
@@ -169,21 +172,28 @@ fun QueueView(queue: Queue, state: StationState, vm: OrderViewModel) {
         }
     }
     Surface(Modifier.fillMaxSize(), color = Brand.Page) {
-        Column {
-            if (!state.queueLive) Reconnecting()
-            Summary(queue, state, vm, now)
-            HorizontalDivider()
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (queue.open.isEmpty()) {
-                    NothingToMake()
-                } else {
-                    BoxWithConstraints(Modifier.fillMaxSize()) {
-                        val width = maxWidth.value / maxOf(1f, LocalDensity.current.fontScale)
-                        val columns = when {
-                            width >= THREE_COLUMNS_DP -> 3
-                            width >= TWO_COLUMNS_DP -> 2
-                            else -> 1
-                        }
+        BoxWithConstraints {
+            val fontScale = maxOf(1f, LocalDensity.current.fontScale)
+            val width = maxWidth.value / fontScale
+            val columns = when {
+                width >= THREE_COLUMNS_DP -> 3
+                width >= TWO_COLUMNS_DP -> 2
+                else -> 1
+            }
+            // A wide screen has the room even when large text leaves it one column.
+            val stacked = columns == 1 && maxWidth.value < TWO_COLUMNS_DP
+            // Where the summary would leave little room for the orders, it scrolls away with them.
+            val pinned = columns > 1 && maxHeight.value / fontScale >= PINNED_SUMMARY_DP
+            Column {
+                if (!state.queueLive) Reconnecting()
+                if (pinned || queue.open.isEmpty()) {
+                    Summary(queue, state, vm, now, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), stacked = stacked)
+                    HorizontalDivider()
+                }
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    if (queue.open.isEmpty()) {
+                        NothingToMake()
+                    } else {
                         // Each order goes where there is room soonest, so none is ever above an older one.
                         LazyVerticalStaggeredGrid(
                             StaggeredGridCells.Fixed(columns),
@@ -194,7 +204,13 @@ fun QueueView(queue: Queue, state: StationState, vm: OrderViewModel) {
                         ) {
                             // The list holds on to its first item, so an order put back above the rest would
                             // land out of sight. This one never leaves.
-                            item("top", span = StaggeredGridItemSpan.FullLine) { Spacer(Modifier.height(4.dp)) }
+                            item("top", span = StaggeredGridItemSpan.FullLine) {
+                                if (pinned) {
+                                    Spacer(Modifier.height(4.dp))
+                                } else {
+                                    Summary(queue, state, vm, now, Modifier.padding(top = 10.dp), stacked = stacked)
+                                }
+                            }
                             items(queue.open, key = { it.ticket.id }) { order ->
                                 OrderCard(
                                     order,
@@ -206,8 +222,8 @@ fun QueueView(queue: Queue, state: StationState, vm: OrderViewModel) {
                         }
                     }
                 }
+                if (queue.done.isNotEmpty()) RecentlyDone(queue.done, state.queueLive) { vm.station.reopen(listOf(it)) }
             }
-            if (queue.done.isNotEmpty()) RecentlyDone(queue.done, state.queueLive) { vm.station.reopen(listOf(it)) }
         }
     }
 }
@@ -227,17 +243,21 @@ private fun Reconnecting() {
     )
 }
 
+/** What there is to make. [stacked] puts the button under it, for a narrow screen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Summary(queue: Queue, state: StationState, vm: OrderViewModel, now: Long) {
+private fun Summary(
+    queue: Queue,
+    state: StationState,
+    vm: OrderViewModel,
+    now: Long,
+    modifier: Modifier,
+    stacked: Boolean,
+) {
     val counts = sortedByCount(tacosByProtein(queue.open.flatMap { it.ticket.plates }))
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    val totals: @Composable (Modifier) -> Unit = { size ->
         FlowRow(
-            Modifier.weight(1f).testTag("queue-summary"),
+            size.testTag("queue-summary"),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
@@ -263,11 +283,29 @@ private fun Summary(queue: Queue, state: StationState, vm: OrderViewModel, now: 
                 }
             }
         }
+    }
+    val allDone: @Composable (Modifier) -> Unit = { size ->
         SecondaryButton(
             "Mark all done",
             onClick = { vm.confirmation = Confirmation.AllDone(queue.open) },
             enabled = state.queueLive && queue.open.isNotEmpty(),
+            modifier = size,
         )
+    }
+    if (stacked) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            totals(Modifier.fillMaxWidth())
+            allDone(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(
+            modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            totals(Modifier.weight(1f))
+            allDone(Modifier)
+        }
     }
 }
 
@@ -296,7 +334,7 @@ private fun NothingToMake() {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Heading("Nothing to make")
-        Text("New orders show up here on their own, from every tablet.", color = Brand.BrownMuted, textAlign = TextAlign.Center)
+        Text("New orders show up here on their own, from every device.", color = Brand.BrownMuted, textAlign = TextAlign.Center)
     }
 }
 

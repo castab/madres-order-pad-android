@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -135,13 +137,13 @@ internal fun OtherTabletsCard(vm: OrderViewModel, host: Host) {
         if (Build.VERSION.SDK_INT >= 33) asked.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
     SectionCard {
-        Heading("Other tablets")
+        Heading("Other devices")
         val joining = state.joining
         if (joining == null) {
-            Text("Other tablets can take orders too. This one saves and prints them, so it has to stay on.")
+            Text("Other devices can take orders too. This one saves and prints them, so it has to stay on.")
             HostName(state, host)
             PrimaryButton(
-                "Let a tablet join",
+                "Let a device join",
                 onClick = {
                     askToNotify()
                     host.startJoining()
@@ -163,13 +165,12 @@ internal fun OtherTabletsCard(vm: OrderViewModel, host: Host) {
                     },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Other tablets can use this one", Modifier.weight(1f))
+                Text("Other devices can use this one", Modifier.weight(1f))
                 Switch(checked = state.sharing, onCheckedChange = null, enabled = !state.busy)
             }
         }
         state.devices.forEach { device ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(device.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            BesideOrBelow({ Text(device.name, it, style = MaterialTheme.typography.titleMedium) }) {
                 SecondaryButton(
                     "Sign out",
                     onClick = { vm.confirmation = Confirmation.SignOutTablet(device) },
@@ -181,23 +182,31 @@ internal fun OtherTabletsCard(vm: OrderViewModel, host: Host) {
     }
 }
 
+/** Width, in dp per unit of font scale, that a join code takes on one line. */
+private const val WHOLE_CODE_DP = 380
+
 @Composable
 private fun JoiningPart(state: HostState, joining: Joining, host: Host) {
-    Text("On the other tablet, tap Join another station in Order tools, pick “${state.name}” and type this code:")
-    Text(
-        joining.code,
-        Modifier.testTag("join-code"),
-        style = MaterialTheme.typography.headlineMedium,
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Bold,
-    )
+    Text("On the other device, tap Join another station in Order tools, pick “${state.name}” and type this code:")
+    BoxWithConstraints {
+        // Where it can't be one line, it breaks in its middle: XXXX-XXXX- and XXXXX-XXXXX.
+        val whole = maxWidth.value / maxOf(1f, LocalDensity.current.fontScale) >= WHOLE_CODE_DP
+        val middle = joining.code.indexOf('-', joining.code.indexOf('-') + 1) + 1
+        Text(
+            if (whole) joining.code else joining.code.take(middle) + "\n" + joining.code.drop(middle),
+            Modifier.testTag("join-code"),
+            style = MaterialTheme.typography.headlineMedium,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+        )
+    }
     joining.joined?.let {
-        Text("$it joined. The code above is for one more tablet.", fontWeight = FontWeight.Bold)
+        Text("$it joined. The code above is for one more device.", fontWeight = FontWeight.Bold)
     }
     Text("Others can join for ${joining.secondsLeft / 60}:${"%02d".format(joining.secondsLeft % 60)} more.")
     Text(
         if (state.addresses.isEmpty()) {
-            "This tablet isn't on a network. Connect both to the same Wi-Fi."
+            "This device isn't on a network. Connect both to the same Wi-Fi."
         } else {
             "Both must be on the same Wi-Fi. If it isn't listed there, type the address " +
                 state.addresses.joinToString(" or ") { "$it:$SHARED_PORT" } + "."
@@ -213,16 +222,17 @@ private fun JoiningPart(state: HostState, joining: Joining, host: Host) {
 private fun HostName(state: HostState, host: Host) {
     var name by rememberSaveable(state.name) { mutableStateOf(state.name) }
     val changed = name.isNotBlank() && name.trim() != state.name && !state.busy
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    BesideOrBelow({ modifier ->
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("This tablet's name") },
+            label = { Text("This device's name") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { if (changed) host.rename(name) }),
-            modifier = Modifier.weight(1f).testTag("host-name"),
+            modifier = modifier.testTag("host-name"),
         )
+    }) {
         if (changed) SecondaryButton("Save", onClick = { host.rename(name) })
     }
 }

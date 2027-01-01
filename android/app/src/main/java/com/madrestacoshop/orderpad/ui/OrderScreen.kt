@@ -42,6 +42,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -49,6 +50,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -103,6 +105,9 @@ import kotlinx.coroutines.launch
 /** Width, in dp per unit of font scale, from which the two-pane layout fits. */
 private const val WIDE_DP = 720
 
+/** Width, in dp, from which a low screen gets two panes anyway: in one, its fixed parts would leave no room. */
+private const val SIDEWAYS_DP = 600
+
 /** And from which the header's buttons keep their labels beside the queue's switch. */
 private const val LABELS_DP = 1100
 
@@ -111,6 +116,9 @@ private const val HEADER_ROW_DP = 640
 
 /** Below this height, such as on a phone held sideways, only what sends the order stays in place. */
 private const val SHORT_DP = 480
+
+/** The same for one pane, where the order and its builder share the height. */
+private const val SHORT_STACKED_DP = 680
 
 /** Where the name field is and whether it has focus, so a tap elsewhere can leave it. */
 private class NameFocus {
@@ -164,8 +172,10 @@ fun OrderScreen(vm: OrderViewModel) {
     // This fills the window, so its touch positions and the field's bounds share an origin.
     BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Page).leaveNameOnOutsideTap(name, focus)) {
         val room = maxWidth.value / maxOf(1f, fontScale)
-        val wide = room >= WIDE_DP
-        val short = maxHeight.value / maxOf(1f, fontScale) < SHORT_DP
+        val tall = maxHeight.value / maxOf(1f, fontScale)
+        val sideways = maxWidth.value >= SIDEWAYS_DP && tall < SHORT_DP
+        val wide = room >= WIDE_DP || sideways
+        val short = tall < if (wide) SHORT_DP else SHORT_STACKED_DP
         val cramped = imeVisible && maxHeight < 900.dp
         // The keyboard leaves room for little more than the field being typed in.
         val typing = short && imeVisible
@@ -182,7 +192,9 @@ fun OrderScreen(vm: OrderViewModel) {
                     // The queue's switch takes the room of the labels, or a row of its own.
                     labels = wide && !short && (queue == null || room >= LABELS_DP),
                     stacked = !wide,
-                    narrow = room < HEADER_ROW_DP,
+                    narrow = room < HEADER_ROW_DP && !sideways,
+                    // The queue's switch needs its room there.
+                    logo = queue == null || !sideways || room >= WIDE_DP,
                 )
             }
             Column(
@@ -272,7 +284,10 @@ fun OrderScreen(vm: OrderViewModel) {
                                     UnansweredReprint(state, vm)
                                     MainCard(state, vm)
                                     NextOrderNote(state)
-                                    OrderSummary(state, vm)
+                                    // In the color it has on the other layout's pane.
+                                    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                                        OrderSummary(state, vm)
+                                    }
                                     OrderList(state, vm, Modifier.testTag("order-list"))
                                     NameField(state, vm, name)
                                 }
@@ -327,6 +342,7 @@ private fun Header(
     labels: Boolean,
     stacked: Boolean,
     narrow: Boolean,
+    logo: Boolean,
 ) {
     Column(
         Modifier
@@ -337,7 +353,7 @@ private fun Header(
             ),
     ) {
         val queue = state.queue?.takeIf { it.enabled }
-        HeaderRow(state, printer, vm, labels, narrow) {
+        HeaderRow(state, printer, vm, labels, narrow, logo) {
             when {
                 queue == null -> Text(
                     state.lockedTicket?.let { "Order #${formatReference(it.number)}" } ?: "New order",
@@ -363,6 +379,7 @@ private fun HeaderRow(
     vm: OrderViewModel,
     labels: Boolean,
     narrow: Boolean,
+    logo: Boolean,
     middle: @Composable RowScope.() -> Unit,
 ) {
     Row(
@@ -373,7 +390,7 @@ private fun HeaderRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Image(painterResource(R.drawable.logo_white), "Madres Taco Shop", Modifier.height(40.dp))
+        if (logo) Image(painterResource(R.drawable.logo_white), "Madres Taco Shop", Modifier.height(40.dp))
         if (narrow) {
             Spacer(Modifier.weight(1f))
         } else {
@@ -709,18 +726,18 @@ private fun Confirmations(vm: OrderViewModel) {
         )
         is Confirmation.AllDone -> Triple(
             "Mark ${plural(confirmation.orders.size, "order")} done?",
-            "Every order on the queue now comes off it, on every tablet. Nothing is deleted.",
+            "Every order on the queue now comes off it, on every device. Nothing is deleted.",
             "Mark all done",
         )
         Confirmation.SignOut -> Triple(
             "Sign out of this station?",
-            "You'll need a new sign-in code to come back to it, from the station or from a tablet signed in to it.",
+            "You'll need a new sign-in code to come back to it, from the station or from a device signed in to it.",
             "Sign out",
         )
         is Confirmation.SignOutTablet -> Triple(
             "Sign out ${confirmation.device.name}?",
             "It can't take orders here until it joins again with a new code. Orders it sent are kept.",
-            "Sign out tablet",
+            "Sign out device",
         )
     }
     ConfirmDialog(

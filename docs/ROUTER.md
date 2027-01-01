@@ -1,8 +1,8 @@
 # Running the station on a GL-MT3000 router
 
-An experiment: [Order Pad Station](../README.md#what-a-station-is) directly on a GL.iNet
+An experiment: [Order Pad Station](STATION.md#order-pad-station) directly on a GL.iNet
 GL-MT3000 (Beryl AX) travel router, whose 64-bit ARM processor runs it without a container. The
-usual way is [Docker](../README.md#run-the-station), on any computer. A router can also just be the Wi-Fi between the tablet and a
+usual way is [a computer](STATION.md#choose-one). A router can also just be the Wi-Fi between the device and a
 station that runs elsewhere, and then none of this is needed.
 
 Neither the app nor the station knows which it is. Everything special to the router is in
@@ -69,17 +69,17 @@ To put the LAN port back, run `printer-network.sh undo`, then reboot.
 Test-NetConnection 192.168.192.168 -Port 9100
 ```
 
-**5. Sign the tablet in** as the [README](../README.md#sign-tablets-in) says, at the
+**5. Sign the device in** as the [station guide](STATION.md#sign-devices-in) says, at the
 router's address, usually `192.168.8.1:8443`, or by the name in its [settings](#settings). The station's commands are shorter here:
 
 | Command | Does |
 | --- | --- |
-| `orderpad access mint`, `cancel`, `status`, `revoke` | Sign-in codes and tablets |
+| `orderpad access mint`, `cancel`, `status`, `revoke` | Sign-in codes and devices |
 | `orderpad backup /tmp/backup` | Copies the database and certificate into a new folder |
 | `orderpad settings` | Shows what it runs with. To change that, see [Settings](#settings) |
 | `logread -e orderpad` | The station's log: no names, orders or codes |
 
-To update later, repeat steps 1 and 2. Orders, tablets and settings are kept.
+To update later, repeat steps 1 and 2. Orders, devices and settings are kept.
 
 **Back up** before a firmware upgrade or a factory reset, and copy the folder off
 the router (`scp -O -r root@192.168.8.1:/tmp/backup .`). It contains the station's
@@ -93,14 +93,14 @@ stop the station, put that copy in place of `station.db`, delete `station.db-wal
 
 ## Settings
 
-The station takes the same settings here as [in its container](../README.md#backend-settings).
+The station takes the same settings here as [in its container](STATION.md#settings).
 On the router they are in `/etc/config/orderpad`, which updates leave alone:
 
 | Setting | Holds | In the container |
 | --- | --- | --- |
 | `printer` | The receipt printer: an IP address or a hostname, with `:PORT` if it isn't 9100; or `sim`. As installed, `192.168.192.168` | `ORDERPAD_PRINTER` |
-| `listen` | Where tablets connect, as `ADDRESS:PORT`. Empty means the router's LAN address, port 8443 | `ORDERPAD_PUBLISH` |
-| `name` | The name tablets on the router's Wi-Fi find the station by. As installed, `Order station`. Empty, or missing as in settings from an earlier version, means it isn't announced | `ORDERPAD_NAME` |
+| `listen` | Where devices connect, as `ADDRESS:PORT`. Empty means the router's LAN address, port 8443 | `ORDERPAD_PUBLISH` |
+| `name` | The name devices on the router's Wi-Fi find the station by. As installed, `Order station`. Empty, or missing as in settings from an earlier version, means it isn't announced | `ORDERPAD_NAME` |
 
 For example, to use another printer:
 
@@ -141,7 +141,7 @@ There is no printer, so have the station simulate one:
 docker exec orderpad-openwrt-vm ssh router "uci set orderpad.main.printer=sim && uci commit orderpad && /etc/init.d/orderpad restart"
 ```
 
-The station is then at `127.0.0.1:28443` on this computer; a tablet emulator should
+The station is then at `127.0.0.1:28443` on this computer; an Android emulator should
 reach it at `10.0.2.2:28443` (not yet tried). `ssh router` runs a command on the
 virtual router, so the commands above work there too:
 

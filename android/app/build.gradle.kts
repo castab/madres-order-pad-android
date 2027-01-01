@@ -261,7 +261,7 @@ val checkReleaseSigning = tasks.register<CheckReleaseSigning>("checkReleaseSigni
 }
 
 /**
- * Takes the privacy policy out of the website's page, so that the app shows the same words offline.
+ * Takes the privacy policy out of its public page, so that the app shows the same words offline.
  * The asset holds one block on each line: its tag, a tab and its text. Only the article with the ID
  * "policy" is read, and anything in it that wouldn't be shown stops the build.
  */

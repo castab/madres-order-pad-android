@@ -2,24 +2,25 @@
 
 Two programs. The **station** owns everything that must be true once: the
 database, order numbers, the menu, Today's tally, the ticket layout and the
-printer. The **tablet** owns the order being built, and nothing else that lasts.
+printer. The **device** owns the order being built, and nothing else that lasts.
 
 A **station** is the one place that keeps the orders and runs the receipt printer. Devices only
 talk to the station. They never need to know which database it uses or which printer it has.
+[STATION.md](STATION.md) is the guide to running one.
 
 | Term | Means |
 | --- | --- |
-| **Station on a tablet** | The station [inside the app](#a-tablet-as-the-station), for that tablet and any that join it. In the code, the *host* |
+| **Station on an Android device** | The station [inside the app](#an-android-device-as-the-station), for that device and any that join it. In the code, the *host* |
 | **Order Pad Station**, or a **standalone** station | The same station as a program of its own, `orderpad-station`: a Windows or Linux service, in a container or on a router |
 
-Both are the same Go code, and tablets talk to either over the same HTTPS. They differ in this:
+Both are the same Go code, and devices talk to either over the same HTTPS. They differ in this:
 
-| | On a tablet | Standalone |
+| | On an Android device | Standalone |
 | --- | --- | --- |
 | Printers | Epson by USB or network, Star by USB | Epson by network |
 | Who chooses the printer | Staff, in **Order tools** | Whoever runs the station, in its settings |
 | SQLite, which devices never see | The C original | A translation without C code |
-| First sign-in code | Shown on the tablet's screen | `orderpad-station access mint` |
+| First sign-in code | Shown on the device's screen | `orderpad-station access mint` |
 
 ## Station (`server/`)
 
@@ -34,7 +35,7 @@ Both are the same Go code, and tablets talk to either over the same HTTPS. They 
 | `internal/store` | SQLite, where every durable rule is a transaction |
 | `internal/station` | The print protocol: one printer job at a time. Watching the printer between them |
 | `internal/notify` | Telling open streams to look again |
-| `internal/announce` | Lets tablets find a station that isn't on a tablet (mDNS) |
+| `internal/announce` | Lets devices find a station that isn't on an Android device (mDNS) |
 | `internal/auth` | Codes, the station's certificate and check, rate limits |
 | `internal/api` | The HTTPS endpoints |
 
@@ -85,27 +86,27 @@ Windows is asked for them before it shuts down, as it otherwise waits only secon
 A backup is first written inside the data directory, and the command copies it on to where it
 was asked for, as a service may not be allowed to write there.
 
-## Tablet (`android/`)
+## Android app (`android/`)
 
 | Package | Holds |
 | --- | --- |
 | `domain` | Menu, draft edits, limits, names, tally (no Android) |
-| `host` | This tablet as a station: the built-in one, its printer, and other tablets finding and joining it |
-| `station` | `Station`, the one owner of the draft and of the talk with the station; the HTTPS client, pinning, sign-in and the files on the tablet |
+| `host` | This device as a station: the built-in one, its printer, and other devices finding and joining it |
+| `station` | `Station`, the one owner of the draft and of the talk with the station; the HTTPS client, pinning, sign-in and the files on the device |
 | `printing` | Only the paper lines the station sends back for previews |
 | `ui` | Compose screens that show `StationState` and call `Station` |
 
 `Station` lives as long as the process, so rotating or recreating the screen never
 interrupts or repeats a print. Only a button press sends a print.
 
-On the tablet, in the app's private files:
+On the device, in the app's private files:
 
 | File | Holds |
 | --- | --- |
 | `draft.json` | The order being built, the print request waiting for an answer, and an order started while that one was being sent |
 | `station-cache.json` | The last menu and state, so the order can be edited while disconnected |
 | `station-link.json` | The joined station's address and pinned key, and the token, encrypted with an Android Keystore key. After signing out, only the address |
-| `mode.json` | Whether this tablet uses its own station or one it joined. Without it, a tablet that has a `station-link.json` joined one |
+| `mode.json` | Whether this device uses its own station or one it joined. Without it, an Android device that has a `station-link.json` joined one |
 | `own-link.json` | The same as `station-link.json`, for its own station |
 | `host.json` | Its own station's printer, its name for others, and whether it serves them |
 | `station/` | Its own station's database, key and certificate |
@@ -113,21 +114,21 @@ On the tablet, in the app's private files:
 Each is written beside and then renamed. A damaged draft is set aside, and the app
 says so.
 
-## A tablet as the station
+## An Android device as the station
 
 ```
-Host tablet:   screen -> Station -> HTTPS on loopback -> built-in station -> SQLite
+Host device:   screen -> Station -> HTTPS on loopback -> built-in station -> SQLite
                                                               |-> network printer (port 9100)
                                                               '-> USB printer, through Android
-Other tablets: screen -> Station -> HTTPS on the Wi-Fi -------^   (only while it serves others)
+Other devices: screen -> Station -> HTTPS on the Wi-Fi -------^   (only while it serves others)
 ```
 
-- **The host's screen is an ordinary signed-in tablet.** Recovery from lost answers, the live
+- **The host's screen is an ordinary signed-in device.** Recovery from lost answers, the live
   stream and never printing twice are the same code everywhere. It signs in with a code made
   inside the app, which never shows.
-- **One host, no takeover.** Tablets don't copy each other's records. While the host is away the
+- **One host, no takeover.** Devices don't copy each other's records. While the host is away the
   others keep their draft and wait.
-- **Nothing switches by itself.** A tablet that was signed out gets the join screen and doesn't
+- **Nothing switches by itself.** An Android device that was signed out gets the join screen and doesn't
   become a host, or orders would split in two without anyone noticing. Changing station is
   refused while a print is unanswered, unknown or saved but not printed. Only a station that
   can't be reached may be left then; the order stays on screen as a new one, with a warning to
@@ -135,7 +136,7 @@ Other tablets: screen -> Station -> HTTPS on the Wi-Fi -------^   (only while it
 - **Printer.** The conversation with the printer (`internal/printer/exchange.go`) is the same over
   USB and the network. For USB, Kotlin only moves bytes, and says whether the printer is a Star,
   which has [its own conversation](#a-star-over-usb). A new printer takes over between two
-  prints, never during one. To tablets, USB and no printer have the kind `null`, as an older app
+  prints, never during one. To devices, USB and no printer have the kind `null`, as an older app
   can't read a new name.
 - **Serving others** is off until it is asked for: the station then listens on loopback only.
   Port 8443 opens with a foreground service, whose notification says so, which keeps the app
@@ -147,21 +148,21 @@ Android's network service discovery (mDNS) stands in for Bluetooth:
 
 | Announced as | When | For |
 | --- | --- | --- |
-| `_orderpad-join._tcp` | The 5 minutes after **Let a tablet join** | The list on the join screen |
-| `_orderpad._tcp` | While it serves others | Tablets that already joined, to follow it to a new address |
+| `_orderpad-join._tcp` | The 5 minutes after **Let a device join** | The list on the join screen |
+| `_orderpad._tcp` | While it serves others | Devices that already joined, to follow it to a new address |
 
 Both carry the host's name and the first 16 characters of its key's fingerprint, and never the
 code. **Anyone on the network can claim any name**, so neither is trusted. The code on the host's
 screen is the station check and the sign-in code in one: the app checks the station's key
-against the first 8 characters before it sends the other 10. A joined tablet that lost its host
+against the first 8 characters before it sends the other 10. A joined device that lost its host
 tries the announced address the same way as **Change address**, where only the pinned key counts.
 
-A station that isn't on a tablet announces the same, if it was given a name
+A station that isn't on an Android device announces the same, if it was given a name
 (`internal/announce`). It can be joined while the last code it gave out is unused: for 5 minutes,
-or until a tablet joins, the code is cancelled or another takes its place. It only announces
+or until an Android device joins, the code is cancelled or another takes its place. It only announces
 private IPv4 addresses that it listens on, each on its own network.
 
-On a host tablet each code works once and is replaced when used. It is cancelled when the time is up or on
+On a host device each code works once and is replaced when used. It is cancelled when the time is up or on
 **Stop**. The code reaches the screen by a direct call in the app: no request can ask for one, so
 `POST /codes` still only prints.
 
@@ -171,10 +172,10 @@ Each part knows the next only by an address, so any of them can move:
 
 | Part | Runs | Is told |
 | --- | --- | --- |
-| Tablet app | On the tablet, installed by cable | The station's IP address or hostname, in the app |
-| Station | As a service on Windows or Linux (`server/deploy`), in a container (`server/Dockerfile`, `compose.yaml`), as a plain program, or in the app of one of the tablets | The printer's IP address or hostname, and where to listen, in its settings. In the app: **Order tools** |
+| Android app | On the device, installed by cable | The station's IP address or hostname, in the app |
+| Station | As a service on Windows or Linux (`server/deploy`), in a container (`server/Dockerfile`, `compose.yaml`), as a plain program, or in the app of one of the devices | The printer's IP address or hostname, and where to listen, in its settings. In the app: **Order tools** |
 | Database | Inside the station: an SQLite file in its data folder | Nothing |
-| Printer | On the network, or on the USB port of a tablet that is the station | Nothing |
+| Printer | On the network, or on the USB port of an Android device that is the station | Nothing |
 
 The database isn't a container of its own, because it isn't a service: a committed order must
 be on storage before the first byte goes to the printer, and SQLite does that without another
@@ -196,15 +197,15 @@ HTTPS under `/v1`. Every request except `health` and `pair` carries
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /health` | Alive and version |
-| `POST /pair`, `POST /unpair` | Spend a code for a token; sign this tablet out |
+| `POST /pair`, `POST /unpair` | Spend a code for a token; sign this device out |
 | `POST /codes` | Print a sign-in slip, which ends the code before |
-| `GET /state` | Menu, next number, Today, this tablet's last order and attempts, and the printer as last seen. `check=true` asks the printer now |
-| `GET /orders` | This tablet's latest 50 orders with their attempts, newest first |
+| `GET /state` | Menu, next number, Today, this device's last order and attempts, and the printer as last seen. `check=true` asks the printer now |
+| `GET /orders` | This device's latest 50 orders with their attempts, newest first |
 | `POST /orders` | Save, number and print once |
 | `POST /orders/resolve` | What became of a request that got no answer |
 | `POST /orders/{id}/reprint`, `POST /attempts/{id}/acknowledge` | Reprint; "I checked the output" |
 | `GET /events` | The queue and the printer's state as a live stream, below |
-| `PUT /queue` | Switch the queue on or off for every tablet |
+| `PUT /queue` | Switch the queue on or off for every device |
 | `POST /queue/done`, `POST /queue/reopen` | Take orders off the queue; put them back. Both take a list and are safe to repeat |
 | `POST /preview`, `GET /orders/{id}/paper` | Paper lines for the screen |
 | `POST /printer/test` | Test slip |
@@ -215,22 +216,22 @@ HTTPS under `/v1`. Every request except `health` and `pair` carries
 
 Tickets never change. An order is done when it has a row in `order_done`; putting it
 back deletes the row. `ticket.queued` records whether the queue was on when the order
-was saved. The queue is every tablet's queued tickets since 4:00 AM that aren't done,
+was saved. The queue is every device's queued tickets since 4:00 AM that aren't done,
 in the order they were saved, plus the last 8 done. Switching it off only hides them.
 Reprints and resets don't touch it, and nothing about it reaches the printer.
 
 ## The printer's state
 
-The station watches the printer, so tablets don't have to. While a tablet is listening
+The station watches the printer, so devices don't have to. While a device is listening
 it asks for the printer's status 3 seconds after the last answer, and at once when a
-tablet connects or a print ends. It opens one short connection each time, however many
-tablets there are, and never prints. With no tablet listening it leaves the printer
-alone. Changes go to every tablet over the live stream and into the station's log.
+device connects or a print ends. It opens one short connection each time, however many
+devices there are, and never prints. With no device listening it leaves the printer
+alone. Changes go to every device over the live stream and into the station's log.
 
 A print waits for a check in progress, and no check starts during a print. The printer
 is still asked right before every print, whatever was last seen.
 
-The tablet also reads `GET /state` every 30 seconds, or every 10 without a stream or
+The device also reads `GET /state` every 30 seconds, or every 10 without a stream or
 with a print to settle, and at once when the stream is lost. That brings the rest: the menu, Today and the next number. The
 station answers it from what it last saw, unless that is over 15 seconds old. **Check
 printer** asks the printer itself.
@@ -240,7 +241,7 @@ printer** asks the printer itself.
 `GET /events` sends server-sent events:
 
 - A `queue` event holds the **whole** queue: one on connecting, then one after each
-  committed change. A tablet that dropped off the Wi-Fi misses nothing, and a slow one
+  committed change. A device that dropped off the Wi-Fi misses nothing, and a slow one
   skips to the newest. Telling the streams never makes an order or a print wait.
 - A `printer` event holds the printer's state, in the same way.
 - A `ping` goes out after 15 quiet seconds. The app takes 45 seconds of silence as a
@@ -248,9 +249,9 @@ printer** asks the printer itself.
   1 second, then up to every 5.
 - The ordinary request timeouts are lifted for this one address. Each write gets 10
   seconds instead.
-- Each tablet has one stream; a new one replaces it. It ends when the tablet is signed
+- Each device has one stream; a new one replaces it. It ends when the device is signed
   out, and when the station stops.
-- The stream knows the tablet's clock from its request, so the queue starts the new
+- The stream knows the device's clock from its request, so the queue starts the new
   day at 4:00 AM by itself.
 
 The app listens while it is on screen, whichever view is showing. A 404 means the
@@ -260,7 +261,7 @@ station is older and has no queue, so the app doesn't offer it.
 
 One press of **Print order**:
 
-1. **Tablet:** writes the draft ID and attempt ID to `draft.json`. If that fails,
+1. **Device:** writes the draft ID and attempt ID to `draft.json`. If that fails,
    nothing is sent.
 2. **Station:** checks the ticket fits, then that the printer is ready. A problem
    here uses no order number.
@@ -268,7 +269,7 @@ One press of **Print order**:
    a *pending* attempt.
 4. **Transaction `claim`:** marks that attempt claimed, once. Only the winner sends.
 5. **Send**, outside any transaction. A print that has started is finished even if
-   the tablet disconnects.
+   the device disconnects.
 6. **Transaction `finish`:** records `accepted`, `failed` or `unknown`, once.
 
 The next order can be started while one is being sent. It has its own draft ID, and
@@ -280,10 +281,10 @@ second **Print order** does nothing until the first is settled.
 A repeated draft ID or attempt ID returns the stored result and sends nothing. When
 the station starts, any attempt still pending becomes `unknown`.
 
-When an answer is lost, the tablet locks the order and calls `resolve` with the
+When an answer is lost, the device locks the order and calls `resolve` with the
 attempt ID. If the station never received it, `resolve` **voids** that ID in the
 same transaction, so a copy of the request still travelling can never print later,
-and the draft is unlocked. Otherwise the tablet shows the stored result.
+and the draft is unlocked. Otherwise the device shows the stored result.
 
 ## What "Sent to printer" means
 
@@ -330,24 +331,24 @@ black-and-white pictures, `star.go` there encodes them, and `internal/printer/st
   of its own.
 - **Codes** are 10 characters, single use, good for 5 minutes by the station's
   uptime, and are forgotten on restart. A station's new slip ends the one before.
-- **Joining is seen.** The live stream names the tablets that are signed in, and each app shows a
+- **Joining is seen.** The live stream names the devices that are signed in, and each app shows a
   message about one that wasn't there before.
 - **Tokens** do not expire. The station stores only their hashes.
 - **Guessing** is limited to 5 failed sign-ins per address, and 100 in all, per 15
   minutes. Requests are limited to 64 KiB and have timeouts.
 - The station isn't meant to face the internet. Run by hand it listens on this computer only;
   the container serves whatever `ORDERPAD_PUBLISH` says.
-- Behind Docker's network the station may see every tablet as one address, and then they
+- Behind Docker's network the station may see every device as one address, and then they
   share the limit of 5 failed sign-ins.
 
-Orders and attempts are recorded under the tablet that made them. Order numbers,
-the menu and Today are shared. While the queue is on, every signed-in tablet sees all
+Orders and attempts are recorded under the device that made them. Order numbers,
+the menu and Today are shared. While the queue is on, every signed-in device sees all
 of the day's open orders and the last 8 done, with their names.
 
 ## Time
 
 The station's clock cannot be trusted: at an event with no internet nothing sets it. Order
-times and Today (which starts at 4:00 AM) come from the **tablet's** clock and time zone,
+times and Today (which starts at 4:00 AM) come from the **device's** clock and time zone,
 sent with each request.
 
 ## The kitchen ticket
@@ -380,7 +381,7 @@ commands.
 
 Orders, attempts and the menu stay in the station's database. Nothing is deleted
 automatically, sent to a cloud or written to logs. Customer names are in that
-database, on paper, and on the tablet in its draft and cached state.
+database, on paper, and on the device in its draft and cached state.
 
 ## Brand assets
 

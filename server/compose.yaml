@@ -17,5 +17,5 @@ services:
     stop_grace_period: 150s
 
 volumes:
-  # The database and the station's key. Losing it signs every tablet out.
+  # The database and the station's key. Losing it signs every device out.
   data:

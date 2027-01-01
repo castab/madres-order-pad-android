@@ -2,7 +2,7 @@
 
 An order pad for Madres Taco Shop that works with no internet connection:
 
-- an **Android tablet** app (Samsung Galaxy Tab S6 Lite) that takes the order, and
+- an **Android app** (used on a Samsung Galaxy Tab S6 Lite) that takes the order, and
 - a **station** that saves, numbers and prints it.
 
 ## What a station is
@@ -10,22 +10,29 @@ An order pad for Madres Taco Shop that works with no internet connection:
 A **station** is the one place that keeps the orders and runs the receipt printer. Devices only
 talk to the station. They never need to know which database it uses or which printer it has.
 
-Every setup has one, and there are two kinds:
+Every setup has one. There are four ways to run it:
 
-| | Runs on | For | Receipt printer |
-| --- | --- | --- | --- |
-| [**Station on a tablet**](#use-a-tablet-by-itself), built into the app | The tablet itself. Other tablets can join it | One tablet, or a few | Epson TM-T88V by USB cable or network, or a Star TSP143IIIU by USB cable, which [isn't fully checked yet](#a-star-tsp143iiiu) |
-| [**Order Pad Station**](#run-the-station), a **standalone** station | [Docker](#run-the-station), [Windows or Linux](#install-it-on-windows-or-linux), on any computer the tablets can reach. Also, as an experiment, [a GL-MT3000 router](docs/ROUTER.md) | Many tablets, or records kept off the tablets | Epson TM-T88V by network |
+| | Good for | Receipt printer |
+| --- | --- | --- |
+| [**Station on an Android device**](docs/STATION.md#station-on-an-android-device), built into the app | One device, or a few sharing one. Nothing else to install | Epson TM-T88V by USB cable or network, or a Star TSP143IIIU by USB cable, which [isn't fully checked yet](#a-star-tsp143iiiu) |
+| [**Order Pad Station for Windows**](docs/STATION.md#windows) | A shop with a PC that stays on | Epson TM-T88V by network |
+| [**Order Pad Station for Linux**](docs/STATION.md#linux) | A small computer set aside for it | The same |
+| [**Order Pad Station for Docker**](docs/STATION.md#docker) | Someone who already runs Docker | The same |
 
-A tablet that is the station is wired to the printer itself, so only there does the app ask for a
+Order Pad Station is a **standalone** station: one program, for many devices or to keep the records off
+them. It also runs on [a GL-MT3000 router](docs/ROUTER.md), as an experiment.
+[The station guide](docs/STATION.md) has how to choose one and use it. Order Pad Station isn't
+published for download yet.
+
+An Android device that is the station is wired to the printer itself, so only there does the app ask for a
 printer's model and connection.
 
 ```mermaid
 flowchart LR
-    tablet["<b>Tablet</b><br/>builds the order"]
+    device["<b>Device</b><br/>builds the order"]
     station["<b>Station</b><br/>database,<br/>order numbers, menu,<br/>tally, ticket layout"]
     printer["<b>TM-T88V printer</b>"]
-    tablet -- "HTTPS, to an IP address<br/>or hostname" --> station
+    device -- "HTTPS, to an IP address<br/>or hostname" --> station
     station -- "Ethernet, port 9100" --> printer
 ```
 
@@ -36,7 +43,7 @@ The app talks to its built-in station in the same way. No prices, no accounts, n
 
 ![The order screen with three asada tacos, one of them without onion](docs/screenshots/02-split-one-taco.png)
 
-**The kitchen ticket,** as previewed on the tablet: what to cook, then a block for
+**The kitchen ticket,** as previewed on the device: what to cook, then a block for
 each plate. In the order, white on black only ever means a topping is left off.
 
 ![Preview of a ticket for two plates, with NO ONION and PLAIN in white on black](docs/screenshots/08-ticket-preview.png)
@@ -45,7 +52,7 @@ each plate. In the order, white on black only ever means a topping is left off.
 
 ![The order queue with four open orders, their waiting times and the last orders done](docs/screenshots/13-order-queue.png)
 
-These are from a tablet emulator with a simulated printer.
+These are from an Android emulator with a simulated printer.
 
 > **This has not been through a day of service.** The station has printed on a real
 > TM-T88V from a Windows computer, and the app runs on the real tablet against a station
@@ -53,17 +60,18 @@ These are from a tablet emulator with a simulated printer.
 > [what has been verified](#what-has-been-verified) and the unchecked
 > [hardware test sheet](docs/HARDWARE_TEST_SHEET.md).
 
+- [The station: choose one, install it, look after it](docs/STATION.md)
 - [Operator checklist](docs/OPERATOR_CHECKLIST.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Running the station on a GL-MT3000 router](docs/ROUTER.md)
 - [More screenshots](docs/screenshots)
-- [Privacy policy](docs/privacy.html), also [in the app](#website-and-privacy-policy)
+- [Privacy policy](docs/privacy.html), also [in the app](#privacy-policy)
 
 | Folder | Holds |
 | --- | --- |
-| `android/` | The tablet app (Gradle project) |
+| `android/` | The Android app (Gradle project) |
 | `server/` | Order Pad Station (Go module), which is also built into the app, its container, router scripts and test fixtures |
-| `docs/` | These notes, and the [website](#website-and-privacy-policy) |
+| `docs/` | These notes, and the [privacy policy](#privacy-policy) |
 
 ## Prerequisites
 
@@ -71,7 +79,7 @@ These are from a tablet emulator with a simulated printer.
   Build Tools 36.0.0, and `android\local.properties` with `sdk.dir` (Android Studio
   writes it when you open the `android` folder).
 - JDK 17 or newer in `JAVA_HOME` (built with JDK 25.0.2).
-- Docker with Compose, such as Docker Desktop, to run the station.
+- Docker with Compose, such as Docker Desktop, only to run the station in a container or try the router scripts.
 - Go 1.27 or newer: `winget install GoLang.Go`. The app needs it too, to build the station in.
 - Android NDK 28.2.13676358, for the same reason. Android Studio's SDK Manager has it under
   **SDK Tools > NDK (Side by side)**, with **Show Package Details** ticked.
@@ -107,49 +115,9 @@ Ethernet; choose **Automatic** the same way to go back.
 > An answer from the printer that the app doesn't know means that nothing is printed, and the
 > message shows it.
 
-It works only on the USB port of a tablet that is its own station, and needs no settings. This
+It works only on the USB port of an Android device that is its own station, and needs no settings. This
 printer has no letters of its own, so the station draws each ticket. The layout and sizes are the
 same as on the Epson, but the lettering looks different, and it doesn't say when paper is low.
-
-## Use a tablet by itself
-
-A new installation opens on the order screen and is its own station. Tablets that were
-signed in to a station before an update stay with it.
-
-**Choose the printer** in **Order tools > Printer**. Until then orders can be built but not
-printed, and no order number is used.
-
-| Connected by | Needs |
-| --- | --- |
-| **USB cable** | A USB-C (OTG) adapter, and the Epson with its [USB port on](#set-up-the-printer), or a [Star TSP143IIIU](#a-star-tsp143iiiu). Android asks once whether the app may use the printer. The Tab S6 Lite has one port, so to charge it meanwhile, use a hub that also charges |
-| **Network** | The printer's IP address, on the network the tablet is on |
-| **Simulated** | Nothing. It is for practice: nothing comes out on paper |
-
-![The first start: an empty order, with a note that no printer is chosen yet](docs/screenshots/16-first-start.png)
-
-### Let other tablets join
-
-It works like pairing a Bluetooth device, but over the Wi-Fi: both tablets must be on the
-same network, or one on the other's hotspot.
-
-1. On the tablet with the printer: **Order tools > Other tablets > Let a tablet join**. For 5
-   minutes others can find it, and it shows a code.
-2. On the other tablet: **Order tools > Join another station**. Pick the first one from the
-   list and type the code.
-
-![Order tools with a code to join, and one tablet that has](docs/screenshots/17-let-a-tablet-join.png)
-
-Each code lets in one tablet, which then stays signed in. Some Wi-Fi networks keep tablets from
-finding each other; then use **Enter an address instead** with the address shown under the
-code. Leave **Station check** empty there, as this code includes it.
-
-- **The first tablet has to stay on**, in reach and preferably on power: it saves and prints for
-  all. A notification shows while it serves others. If it goes away, the others keep the order
-  being built and wait. They find it again by themselves if its address changed.
-- **Its orders are on that tablet only.** Uninstalling the app, or losing the tablet, loses them.
-- Nothing moves between stations. A tablet that joins another one leaves its own orders behind,
-  and finds them again with **Sign out of this station**, then **Use this tablet by itself**.
-- A tablet never changes station by itself, or while a print is unsettled.
 
 ## Try it on this computer
 
@@ -170,7 +138,7 @@ For the real printer, connect it to your network and use its address instead of
 go run ./cmd/orderpad-station access mint -no-print -data data
 ```
 
-**3. Start the tablet emulator** and install the app from the `android` folder. A
+**3. Start the emulator** and install the app from the `android` folder. A
 virtual device named `Madres_Tab_S6_Lite` (2000×1200, 240 dpi, API 37) exists on
 the development computer.
 
@@ -197,15 +165,15 @@ run out of paper, unplug, break mid-send or run slowly, to practice recovery.
 
 ## The order queue
 
-A list of the orders still to make, from **every tablet**, for whoever is cooking or
+A list of the orders still to make, from **every device**, for whoever is cooking or
 handing out. It is off until you switch it on in **Order tools > Order queue**, which
-switches it for every tablet. **Order | Queue** then appears at the top of the screen,
+switches it for every device. **Order | Queue** then appears at the top of the screen,
 and flipping between them leaves the order being built as it was.
 
-- An order appears on every tablet as soon as it is saved, even if its ticket failed
+- An order appears on every device as soon as it is saved, even if its ticket failed
   to print; its card says so. Oldest first, back to 4:00 AM.
 - Its wait turns yellow at 5 minutes and red at 10.
-- **Done** takes it off every tablet. **Undo** returns it to its place, from the message
+- **Done** takes it off every device. **Undo** returns it to its place, from the message
   at the top or from **Recently done**, a row along the bottom with the last 8.
 - Only orders sent while the queue is on join it. Those sent while it is off still
   print, count in **Today** and show in **Recent**.
@@ -214,189 +182,9 @@ and flipping between them leaves the order being built as it was.
 
 ## Run the station
 
-**Order Pad Station for Docker** runs on anything with Docker that stays on during service and
-can reach the printer: a small computer, a server, a laptop. Tablets only need to reach its
-address. **No version has been published for download yet**, so these commands build it from
-source. Once one is, leave `-f compose.yaml -f compose.build.yaml` and `--build` out of them, and
-`compose.yaml` from the [releases](https://github.com/castab/madres-order-pad-android/releases)
-with a `.env` beside it is all it takes. From the `server` folder:
-
-**1. Name the printer.** Copy the settings file, then set `ORDERPAD_PRINTER` in `.env` to
-the printer's IP address or hostname (its status sheet shows the address), or leave `sim`
-to print nothing:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-**2. Build and start it:**
-
-```powershell
-docker compose -f compose.yaml -f compose.build.yaml up -d --build
-```
-
-It starts again by itself with Docker. To update it, run the same command after `git pull`:
-orders, tablets and settings are kept, and an older app keeps working with a newer station.
-
-**3. Make a sign-in code** and [sign the tablet in](#sign-tablets-in):
-
-```powershell
-docker compose exec station orderpad-station access mint -no-print
-```
-
-**4. Let tablets find it by name** (optional). Without this, tablets sign in by typing the
-address. A station with a name announces itself on its network, but Docker's usual network
-keeps that inside. On Linux, set `ORDERPAD_NAME` in `.env`, then put the container straight
-on the computer's network ("host mode") by naming both files each time:
-
-```powershell
-docker compose -f compose.yaml -f compose.build.yaml -f compose.host.yaml up -d --build
-```
-
-The port is then `ORDERPAD_LISTEN`, not `ORDERPAD_PUBLISH`. The same goes for any system that can
-give a container or a virtual machine its own place on the network (Proxmox, Kubernetes), and
-nothing is needed but the name where the station runs without a container. **Docker Desktop
-is different:** even with host networking turned on in its settings, tablets reach the station by
-its address but don't find it by name, because the container has no direct access to the
-computer's network. There, type the address, or run the station
-[without a container](#backend-settings). Tablets have to be on the same network, and some Wi-Fi networks block this.
-
-### Install it on Windows or Linux
-
-Without Docker, Order Pad Station installs as a service that starts with the computer, before
-anyone signs in. **The installers aren't published for download yet**; they are built from source.
-Once they are, they will be on the [releases page](https://github.com/castab/madres-order-pad-android/releases).
-
-| | Windows 10 (1809) or 11, 64-bit | Linux with systemd, 64-bit Intel, AMD or ARM |
-| --- | --- | --- |
-| Build, from the repository folder | `.\server\deploy\windows\build.ps1 -Version 1.0.0`, with [Inno Setup](https://jrsoftware.org/isinfo.php) 6.4 or newer | `sh server/deploy/linux/build.sh 1.0.0` |
-| Install | Run `server\dist\windows\OrderPadStation-Setup-1.0.0.exe`. It isn't signed, so Windows may warn about an unknown publisher | Unpack `server/dist/linux/orderpad-station-linux-amd64.tar.gz` (or `-arm64`) and run `sudo ./install.sh` in it |
-| Without questions | `/VERYSILENT /SUPPRESSMSGBOXES /PRINTER=192.168.1.50 /NAME=Kitchen` | `--printer 192.168.1.50 --name Kitchen` |
-| Let a tablet join, change the printer, back up | **Order Pad Station** in the Start menu | `sudo orderpad-station menu` |
-| Settings, records and key | `C:\ProgramData\Order Pad Station` | `/etc/orderpad-station`, `/var/lib/orderpad-station` |
-| Log | `logs\station.log` in that folder | `journalctl -u orderpad-station` |
-| Update | Install the newer one over it. Everything is kept | The same |
-| Remove | **Settings > Apps**. It asks whether to delete the orders too | `sudo ./install.sh --uninstall`, or `--purge` to delete the orders too |
-
-Only administrators can use the commands or read the folders. The Windows installer lets devices
-on the computer's own networks through Windows Firewall, and no others. On Linux, the installer
-says what to open if it sees a firewall. Keep the computer from going to sleep during service.
-
-Anyone may use Inno Setup free of charge. Its authors [ask](https://jrsoftware.org/isorder.php), but don't require, that
-businesses earning over USD 5,000 a year buy a license, whatever the price of what they make with it.
-
-### Backend settings
-
-These belong to the station. The app knows none of them, only the station's address.
-
-| Setting | Holds |
-| --- | --- |
-| `ORDERPAD_PRINTER` | The receipt printer: an IP address or a hostname, with `:PORT` if it isn't 9100; or `sim`. Required |
-| `ORDERPAD_PUBLISH` | Where tablets connect: a port, or `ADDRESS:PORT` to serve one network only. Usually `8443` |
-| `ORDERPAD_NAME` | The name tablets find it by. Without one it isn't announced. Only with `compose.host.yaml` |
-| `ORDERPAD_LISTEN` | Where it listens with `compose.host.yaml`: `:PORT` or `ADDRESS:PORT`. Usually `:8443` |
-| `ORDERPAD_VERSION` | Which published version to run; without it, the latest. With `compose.build.yaml`, the version it reports, such as the output of `git describe --always` |
-
-On the router the same settings are in [a file there](docs/ROUTER.md#settings). Run by hand,
-the program takes `-printer`, `-listen`, `-name` and `-data`, or
-`ORDERPAD_PRINTER`, `ORDERPAD_LISTEN`, `ORDERPAD_NAME` and `ORDERPAD_DATA`.
-`orderpad-station settings` shows what a running station uses. On an installed one,
-`orderpad-station settings printer ADDRESS` (or `name`, or `listen`) changes it and restarts the station.
-
-**The database has no address to set.** It is an SQLite file that only the station opens,
-kept with the station's key in the Docker volume `orderpad_data`. `docker compose down -v`
-**deletes it**.
-
-### On a network
-
-- Give the station a fixed address, or a hostname the tablet's network can look up. With no
-  internet, that lookup has to come from the local network too.
-- The app checks the station's own key, so nothing in between may end the HTTPS connection.
-  A reverse proxy or tunnel must pass it through as plain TCP.
-- Don't open the station to the internet. The printer accepts anyone who can reach its port
-  9100, so keep it off networks that guests use.
-
-### Back up and move
-
-```powershell
-docker compose exec station orderpad-station backup /tmp/backup
-```
-
-```powershell
-docker compose cp station:/tmp/backup backup
-```
-
-The folder holds the orders and the station's private key: keep it somewhere private. Git
-ignores it here.
-
-**To move the station,** make a backup and stop the old station right away
-(`docker compose stop`), so that no order ends up in only one of them. Copy the folder into
-`server` on the new computer, set up `.env`, and fill the new, still empty volume before the
-first start:
-
-```powershell
-docker compose -f compose.yaml -f compose.build.yaml run --rm --build --user root --entrypoint sh -v "${PWD}/backup:/backup:ro" station -c "cp /backup/* /data/ && chown 10001:10001 /data/* && chmod 600 /data/*"
-```
-
-```powershell
-docker compose -f compose.yaml -f compose.build.yaml up -d
-```
-
-It is then the same station to the tablets: on each, use
-[**Change address**](#when-the-station-moves).
-
-If an update changes the database, the station first writes a copy beside it, such as
-`station-before-v2.db`. An older station refuses the upgraded database.
-
-### On a GL-MT3000 router
-
-The station can also run on the router itself, without Docker: see
-[docs/ROUTER.md](docs/ROUTER.md).
-
-## Sign tablets in
-
-A code signs in one tablet, once, within 5 minutes; the tablet then stays signed in
-until you sign it out. Making another code ends the one before. The first 8 characters are the
-**station check**, which the app compares with the station's key before it sends the rest.
-
-If the station [has a name](#run-the-station), open **Order tools > Join another
-station**. It is in the list from when a code is made until the code is used, cancelled or too
-old. Tap it and type the code.
-
-Otherwise tap **Enter an address instead** there. Type the station's **address**: an IP address or a hostname, with a
-port if it isn't 8443, such as `192.168.1.20` or `station.example.com:443`. Then the
-code; leave **Station check** empty.
-
-Every tablet signed in to the station shows a message when another one joins. If you don't know
-it, sign it out with `access revoke`.
-
-In the `server` folder, after `docker compose exec station`:
-
-| Command | Does |
-| --- | --- |
-| `orderpad-station access mint` | Prints a sign-in slip (`-no-print` shows the code instead) |
-| `orderpad-station access cancel` | Ends an unused code. Tablets stay signed in |
-| `orderpad-station access status` | Lists tablets and unused codes |
-| `orderpad-station access revoke ID` (or `all`) | Signs tablets out and cancels unused codes |
-| `orderpad-station menu` | Offers these from a numbered list |
-
-`docker compose logs` shows the station's log: no names, orders or codes.
-
-A signed-in tablet can also print slips: **Order tools > Print a sign-in code**.
-Those codes are only printed, never shown on its screen. Only a tablet that is
-[its own station](#let-other-tablets-join) shows a code, for itself.
-
-### When the station moves
-
-If the **same** station gets another address, open **Order tools > Station > Change
-address** on the tablet. It looks for the station there first, and changes nothing unless it
-finds the one it is signed in to. The sign-in, the order being built and a print still
-waiting for its answer are kept.
-
-A station that announces itself, such as a tablet that serves others, is followed to a new
-address without this.
-
-For a **different** station, sign out, then sign in to it with one of its codes.
+[docs/STATION.md](docs/STATION.md) has how to choose a station, install it, sign devices in, and
+change, update, back up, move or remove it. A new device needs none of that: it is its own station, and
+only has to be told [which printer to use](docs/STATION.md#station-on-an-android-device).
 
 ## Build, test and lint
 
@@ -433,7 +221,7 @@ The same test also runs against the station built into the app, with
 `"-Pandroid.testInstrumentationRunnerArguments.ownStation=true"` in place of the station's
 two. It uses the app's own records and resets their counters, so only run it on an emulator.
 
-The app holds the station for both `arm64-v8a` (tablets) and `x86_64` (emulators). While
+The app holds the station for both `arm64-v8a` (devices) and `x86_64` (emulators). While
 working, `-PorderpadAbis=x86_64` builds just that one, in about half the time. Release builds
 need both.
 
@@ -467,6 +255,9 @@ GitHub builds the downloads: the Windows installer, the Linux archives and `inst
 package, `compose.yaml`, and the container image `ghcr.io/castab/orderpad-station`. The app isn't
 among them: it is [signed and built by hand](#sign-a-release).
 
+**Before the first release,** take out what says that nothing is published: in this README,
+`docs/STATION.md` and `docs/ROUTER.md`. Search them for "published".
+
 **1. Tag a commit on `main`** with the next version. This starts [the release build](.github/workflows/release.yml):
 
 ```powershell
@@ -496,16 +287,15 @@ built again.
 Pushing a branch that changes the packaging runs the same build as a trial that publishes nothing. Its files
 are at the bottom of the run's page for 7 days.
 
-## Website and privacy policy
+## Privacy policy
 
-`docs/index.html` is a short public page about the app, and `docs/privacy.html` is its privacy
-policy. It is for information only: the app is distributed through Google Play internal testing,
-and the site offers no download. Both pages are plain HTML, with no scripts or outside requests.
+`docs/privacy.html` is the app's privacy policy, and the project's only public web page. All other
+documentation is in this repository. The page is one plain HTML file, with no scripts or outside requests.
 
 In the app, the same policy is under **Order tools > Privacy policy**. It needs no network,
 printer or station.
 
-![The privacy policy open in the app, on a tablet in airplane mode](docs/screenshots/18-privacy-policy.png)
+![The privacy policy open in the app, on an Android device in airplane mode](docs/screenshots/18-privacy-policy.png)
 
 **To edit the policy,** change `docs/privacy.html`, its date included, and nothing else: the
 build copies its text into the app. Then check it, from `android`:
@@ -521,14 +311,13 @@ write `&#160;`, not `&nbsp;`). The article can hold `header`, `div` and `section
 without bold or italics. For anything else, such as a list or a link, teach
 `GeneratePrivacyPolicy` in `android/app/build.gradle.kts` and the app's reader first.
 
-**How a change reaches people:** the website changes when GitHub Pages deploys the commit. An
+**How a change reaches people:** the public page changes once the commit is on `main` and published. An
 installed app keeps the copy it was built with until it is updated.
 
-**Publish the site** in the repository's **Settings > Pages**: **Deploy from a branch**, `main`,
-`/docs`, **Save**. That serves everything in `docs/`, the other notes and screenshots included.
-`docs/.nojekyll` has the files served as they are. The default addresses are
-<https://castab.github.io/madres-order-pad-android/> and
-<https://castab.github.io/madres-order-pad-android/privacy.html>.
+**The public page** is <https://castab.github.io/madres-order-pad-android/privacy.html>.
+[A workflow](.github/workflows/privacy-policy.yml) publishes that one file with GitHub Pages, for which
+**Settings > Pages > Source** has to be **GitHub Actions**. **Deploy from a branch** would put
+everything in `docs/` on the web.
 
 ## Sign a release
 
@@ -693,7 +482,7 @@ key from there, nor from `-P` or `local.properties`. Copy the four values to
 
 | File, in `android` | For |
 | --- | --- |
-| `app/build/outputs/apk/release/app-release.apk` | [Installing by USB](#install-and-update-the-tablet) |
+| `app/build/outputs/apk/release/app-release.apk` | [Installing by USB](#install-and-update-the-app) |
 | `app/build/outputs/bundle/release/app-release.aab` | Uploading by hand to Google Play Internal Testing |
 
 A failed build leaves any earlier file in place, so check that the build succeeded. That alone
@@ -866,10 +655,10 @@ keytool -printcert -jarfile "$aab"
 "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
 ```
 
-## Install and update the tablet
+## Install and update the app
 
 The app is installed and updated by USB cable. [Name the signing key](#sign-a-release). On the
-tablet, enable Developer options and **USB debugging**, connect it, and from the `android`
+device, enable Developer options and **USB debugging**, connect it, and from the `android`
 folder:
 
 ```powershell
@@ -885,23 +674,23 @@ commits, and Android refuses a lower one than it has.
 
 **Changing keys means reinstalling once.** Android only accepts an update signed with the same
 key as the app already installed. Release builds used to get the computer's debug key unless
-another was named, so a tablet set up that way refuses the first one signed with the upload key.
-The app then has to be uninstalled first, which erases the tablet's sign-in and any order in
-progress; orders already sent stay on the station, unless the tablet is its own station: then
+another was named, so an Android device set up that way refuses the first one signed with the upload key.
+The app then has to be uninstalled first, which erases the device's sign-in and any order in
+progress; orders already sent stay on the station, unless the device is its own station: then
 they are erased too. Moving between a USB install and one from
 Google Play is the same, since Google signs with its own key.
 
 ## When something goes wrong
 
-| On the tablet | What happened | What to do |
+| On the device | What happened | What to do |
 | --- | --- | --- |
-| **Can't reach station** | Nothing was sent; the order stays | Check the Wi-Fi and the station, then **Try again**. If the station moved, [change its address](#when-the-station-moves) |
+| **Can't reach station** | Nothing was sent; the order stays | Check the Wi-Fi and the station, then **Try again**. If the station moved, [change its address](docs/STATION.md#the-network) |
 | Refused before printing | Nothing saved or sent | Fix the printer and print again |
 | **Waiting to hear from the station** | Sent, but no answer came back | It asks again by itself; or tap **Ask again** |
 | **Saved but not printed** | Order numbered; certainly nothing sent | **Reprint saved order** or **New order** |
 | **Outcome unknown** | May have printed, fully or partly | Look at the paper, tick **I checked the output**, then reprint or continue |
 
-Neither the tablet nor the station ever sends a print again on its own.
+Neither the device nor the station ever sends a print again on its own.
 
 ## What has been verified
 
@@ -935,7 +724,7 @@ Ethernet (2026-12-24):
 | The privacy policy (2026-12-31): unit tests, built in WSL, and all screen and rotation tests on a phone emulator set to the tablet's screen size | 132 and 43 passed, `LiveStationTest` without a station. The policy opened on a fresh install in airplane mode. Changing the page changed the APK; a missing page or markup the app can't show failed the build |
 | Release signing with throwaway keys, by [CheckReleaseSigning.java](android/tools/CheckReleaseSigning.java) on Windows (2026-12-28) | The APK and AAB carry the key given, from the file or the environment. With two apps' keys in one keystore, changing only the alias changes the signer of both. Packaging fails with settings missing or wrong, and with a debug key, an AES key or a certificate alone |
 | The station's container on Docker Desktop, simulated printer (2026-12-26) | Won't start without a printer named; reports healthy; stops cleanly; restarts as the same station. Finds the printer by hostname |
-| Moving the station by hand, as [described](#back-up-and-move), with the emulator app (2026-12-26) | Backup restored into a second container. A wrong address was refused and the old one kept. **Change address** to the new one, by hostname, kept the sign-in and the order in progress, which then printed (simulated) |
+| Moving the station by hand, as [described](docs/STATION.md#back-up), with the emulator app (2026-12-26) | Backup restored into a second container. A wrong address was refused and the old one kept. **Change address** to the new one, by hostname, kept the sign-in and the order in progress, which then printed (simulated) |
 | Router package in an ARM64 Alpine container, with stand-ins for `uci` and `procd` | Install, reinstall, pairing, an order to the simulated printer, backup, and the printer-network script's apply and undo |
 | Router package on plain OpenWrt 21.02.7 in the [virtual router](docs/ROUTER.md#practice-on-a-virtual-router) (2026-12-25) | Install, start at power-on, restart after a crash, update, a firmware-upgrade backup restored onto a fresh router, and the printer-network script's apply and undo. Installed again on 2026-12-26 without the app package it used to carry. Its `printer` (by hostname) and `listen` settings took effect and survived an update |
 | The station under its new name, `orderpad-station`, simulated printer (2027-01-01): Go tests on Windows and, for the program itself, in a Linux container; then an update over the version before, in a container and on the virtual router | All passed. Both stayed the same station, with the same key. Status, settings, backup and sign-in codes work in both, and it restarts after a crash on the virtual router. No tablet was signed in, so sign-ins and orders across the update were not tried |
@@ -943,6 +732,9 @@ Ethernet (2026-12-24):
 | The Linux installer in a Debian container with systemd, simulated printer (2027-01-01) | The same checks, and also: installs through a pipe from a web address, with questions or options, and changes nothing after a wrong checksum, on OpenWrt, or without root |
 | Both installers on GitHub's own machines: Windows Server 2025, and Ubuntu 24.04 on x86-64 and on ARM64 (2027-01-01) | Installing, updating, removing and the checks above, by the scripts that now run on every push |
 | The parts of a release, on the development computer, simulated printer (2027-01-01) | The router package, as one archive, installs on the virtual router. The image, for both processors, went to a local registry, where `latest` was moved to it; started by `compose.yaml` alone, it answers, makes codes, and stays the same station in a new container |
+| Moving a station with its backup, as [the guide](docs/STATION.md#move-it-to-another-computer) says, simulated printer (2027-01-01) | From Linux to a new Linux installation, and from Linux to Docker: the same station each time. No tablet was signed in |
+| The app's new wording, "device" rather than "tablet" and how to join a station (2027-01-01) | 132 unit tests and lint, 41 screen tests on the emulator, and the station's Go tests. By hand on the emulator: joined a station on the computer, and was joined |
+| Every screen at a phone's size, 360 by 760 dp, on the emulator, upright and sideways, with ordinary and 1.3 times larger text (2027-01-01) | Looked through in pictures, and what didn't fit was fixed. 47 screen tests with the app as it then was, and 132 unit tests and lint |
 
 Not verified:
 
@@ -953,11 +745,13 @@ Not verified:
   over the network, joining over a hotspot, a joined tablet's order on paper, and serving with the
   screen off for longer or really on battery. In the one try with a hotspot,
   the S10e, which has no active SIM card, didn't turn it on.
-- **Phones:** the screens are made for tablets. The order screen was fitted to phones and checked
-  on the S10e, upright and sideways (2026-12-28). The other screens weren't checked for this.
+- **Phones:** on a real one, the S10e, only the order screen was checked for fit, upright and sideways
+  (2026-12-28). The other screens were checked at its size on an emulator.
+- **Chromebooks:** the app has never run on one, and nothing is known about its USB printer or joining there.
 - **The Windows and Linux installers:** a restart of the computer, a tablet reaching the station
   through the firewall, a real printer, a print in progress while Windows shuts down, Windows 10,
   other Linux distributions, and a small ARM computer such as a Raspberry Pi.
+- **Moving a station to Windows** with a backup. The install test on GitHub does it from its next run on.
 - **Releases:** no version has been released, so the draft, the image on GitHub and downloading
   from there are untried.
 - **The router:** GL.iNet's firmware and the real hardware, including whether Wi-Fi
@@ -977,10 +771,10 @@ Not verified:
   says printing recovers by itself when the cover is closed. The station reports such
   a print as unknown, so look at the paper before reprinting. A Star is told to discard the rest.
 - Every print needs the station. There is no offline queue.
-- A tablet that is its own station has no backup of its orders, and no other tablet takes over.
+- An Android device that is its own station has no backup of its orders, and no other device takes over.
 - A numbered order that was never printed still counts in **Today**.
 - There is no export of past orders. **Recent** lists the last 50 sent from the
-  tablet; signing in again starts that list over, though the station keeps them all.
+  device; signing in again starts that list over, though the station keeps them all.
 - The queue doesn't track single tacos, print or make a sound.
 
 ## License

@@ -153,6 +153,22 @@ shows "still in $data" sh "$second/install.sh" --uninstall
 "$work/orderpad-station-linux-$arch/install.sh" >/dev/null
 [ "$(check)" = "$station" ] || fail "it came back as another station"
 
+step "A backup moves it to another computer"
+sh "$second/install.sh" --purge --yes >/dev/null
+"$work/orderpad-station-linux-$arch/install.sh" --printer sim >/dev/null
+[ "$(check)" != "$station" ] || fail "the key wasn't deleted"
+# As docs/STATION.md says to.
+systemctl stop orderpad-station
+install -o orderpad-station -g orderpad-station -m 600 "$work"/copy/* "$data/"
+systemctl start orderpad-station
+tries=0
+until [ "$(check 2>/dev/null)" = "$station" ]; do
+	tries=$((tries + 1))
+	[ "$tries" -lt 60 ] || fail "it isn't the station that was backed up"
+	sleep 0.5
+done
+echo "it is the same station"
+
 step "Deleting the orders has to be asked for"
 refuses "Add --yes" alone sh "$second/install.sh" --purge
 [ "$(check)" = "$station" ] || fail "something was deleted"

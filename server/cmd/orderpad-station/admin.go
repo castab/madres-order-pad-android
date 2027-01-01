@@ -239,13 +239,13 @@ func access(action string, args []string) error {
 			return err
 		}
 		fmt.Println("Code:", reply.Code)
-		fmt.Println("It signs in one tablet, once, within 5 minutes. Any code before it no longer works.")
+		fmt.Println("It signs in one device, once, within 5 minutes. Any code before it no longer works.")
 	case action == "cancel" && set.NArg() == 0:
 		var reply cancelReply
 		if err := call(data, "POST", "/cancel", struct{}{}, &reply); err != nil {
 			return err
 		}
-		fmt.Printf("Cancelled %d unused code(s). Tablets stay signed in.\n", reply.Voided)
+		fmt.Printf("Cancelled %d unused code(s). Devices stay signed in.\n", reply.Voided)
 	case action == "status" && set.NArg() == 0:
 		var reply statusReply
 		if err := call(data, "GET", "/status", nil, &reply); err != nil {
@@ -256,7 +256,7 @@ func access(action string, args []string) error {
 		for _, seconds := range reply.SecondsLeft {
 			fmt.Printf("  expires in %d min\n", (seconds+59)/60)
 		}
-		fmt.Println("Paired tablets:", len(reply.Devices))
+		fmt.Println("Paired devices:", len(reply.Devices))
 		for _, d := range reply.Devices {
 			fmt.Printf("  %s  %q  paired %s, last seen %s\n", d.ID, d.Name,
 				time.UnixMilli(d.CreatedAt).Format("2006-01-02 15:04"),
@@ -267,7 +267,7 @@ func access(action string, args []string) error {
 		if err := call(data, "POST", "/revoke", revokeRequest{ID: set.Arg(0)}, &reply); err != nil {
 			return err
 		}
-		fmt.Printf("Signed out %d tablet(s), cancelled %d unused code(s).\n", reply.SignedOut, reply.Voided)
+		fmt.Printf("Signed out %d device(s), cancelled %d unused code(s).\n", reply.SignedOut, reply.Voided)
 	default:
 		return errUsage
 	}

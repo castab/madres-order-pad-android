@@ -108,7 +108,7 @@ class StationTest {
         assertEquals(Queue(), station.now.queue)
 
         station.setQueueEnabled(true)
-        assertEquals("The order queue is on for every tablet.", station.now.notice?.message)
+        assertEquals("The order queue is on for every device.", station.now.notice?.message)
         // The one sent while it was off stays off it.
         assertEquals(emptyList<Long>(), station.openNumbers())
         station.order()

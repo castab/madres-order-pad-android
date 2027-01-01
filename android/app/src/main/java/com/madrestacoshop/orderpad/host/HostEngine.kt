@@ -128,5 +128,5 @@ class GoEngine(directory: File, private val usb: UsbLink) : HostEngine {
 private fun <T> refusing(work: () -> T): T = try {
     work()
 } catch (e: Exception) {
-    throw StationError.Refused(e.message ?: "This tablet's own station had a problem.")
+    throw StationError.Refused(e.message ?: "This device's own station had a problem.")
 }

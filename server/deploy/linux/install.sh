@@ -9,7 +9,7 @@ set -eu
 
 usage='Usage: install.sh [OPTIONS]
   --printer ADDRESS  the receipt printer, an IP address or a hostname, or sim to print nothing
-  --name NAME        the name that tablets on the same network find the station by
+  --name NAME        the name that devices on the same network find the station by
   --version X.Y.Z    the version to download, rather than the latest
   --uninstall        remove the station, and keep its orders, settings and key
   --purge            remove the station with its orders, settings and key
@@ -110,7 +110,7 @@ install_station() {
 			printer="$answer"
 			[ -z "$printer" ] || ! "$new" service check -printer "$printer" || break
 		done
-		if [ -z "$name_given" ] && ask "The station's name, which tablets show when they join [Order Pad Station]: "; then
+		if [ -z "$name_given" ] && ask "The station's name, which devices show when they join [Order Pad Station]: "; then
 			name="${answer:-Order Pad Station}"
 			name_given=yes
 		fi
@@ -147,7 +147,7 @@ install_station() {
 	say "Order Pad Station $("$program" version) is running, and starts with this computer."
 	"$program" settings
 	say
-	say "To let a tablet join:   sudo orderpad-station access mint -no-print"
+	say "To let a device join:   sudo orderpad-station access mint -no-print"
 	say "For everything else:    sudo orderpad-station menu"
 	firewall_hint
 }
@@ -156,12 +156,12 @@ install_station() {
 firewall_hint() {
 	if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: active'; then
 		say
-		say "A firewall is on. To let tablets through, and find the station by name:"
+		say "A firewall is on. To let devices through, and find the station by name:"
 		say "  sudo ufw allow 8443/tcp"
 		say "  sudo ufw allow 5353/udp"
 	elif command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
 		say
-		say "A firewall is on. To let tablets through, and find the station by name:"
+		say "A firewall is on. To let devices through, and find the station by name:"
 		say "  sudo firewall-cmd --permanent --add-port=8443/tcp --add-service=mdns"
 		say "  sudo firewall-cmd --reload"
 	fi

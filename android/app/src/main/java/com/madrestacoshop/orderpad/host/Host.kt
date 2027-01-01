@@ -238,7 +238,7 @@ class Host(
             try {
                 withContext(io) { running.share(SHARED_PORT) }
             } catch (e: StationError) {
-                throw StationError.Refused("Other tablets can't reach this one: another app is using port $SHARED_PORT.")
+                throw StationError.Refused("Other devices can't reach this one: another app is using port $SHARED_PORT.")
             }
             serving.start()
         } else {
@@ -350,7 +350,7 @@ class Host(
             try {
                 file.write(HostSettings(now.name, now.sharing, now.printer))
             } catch (e: IOException) {
-                throw StationError.Refused("The setting works now, but this tablet couldn't save it.")
+                throw StationError.Refused("The setting works now, but this device couldn't save it.")
             }
         }
     }

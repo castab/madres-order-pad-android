@@ -720,14 +720,14 @@ class ScreenTest {
         inPanel("Sign out of this station").performScrollTo().performClick()
         compose.onNodeWithText("Sign out").performClick()
         waitFor { !station.state.value.paired && !station.state.value.busy }
-        compose.onNodeWithText("Use this tablet by itself").performScrollTo().performClick()
+        compose.onNodeWithText("Use this device by itself").performScrollTo().performClick()
         waitFor { station.state.value.own && !station.state.value.busy }
         protein("Asada")
 
         compose.onNodeWithContentDescription("Order tools").performClick()
         compose.onNodeWithText("Join another station").performScrollTo().performClick()
         compose.onNodeWithText("Join a station").assertExists()
-        compose.onNodeWithText("Keep using this tablet by itself").performScrollTo().performClick()
+        compose.onNodeWithText("Keep using this device by itself").performScrollTo().performClick()
 
         compose.waitForIdle()
         assertTrue(station.state.value.own)

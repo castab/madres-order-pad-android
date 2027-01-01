@@ -11,7 +11,7 @@ sealed class StationError(message: String) : Exception(message) {
     class Refused(message: String) : StationError(message)
 
     /** This tablet is no longer signed in. Nothing changed. */
-    class SignedOut : StationError("This tablet isn't signed in to the station.")
+    class SignedOut : StationError("This device isn't signed in to the station.")
 
     /**
      * No usable answer. When [sent] is true the station may have acted on the

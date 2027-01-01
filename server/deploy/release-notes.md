@@ -8,6 +8,6 @@
 | Docker | `compose.yaml` | Put `ORDERPAD_PRINTER=` and the printer's address in a file named `.env` beside it, then `docker compose up -d` |
 | GL.iNet GL-MT3000, **an experiment** not yet tried on a real one | `orderpad-station-gl-mt3000.tar.gz` | [The router guide](https://github.com/castab/madres-order-pad-android/blob/station-vVERSION/docs/ROUTER.md) |
 
-Installing it over an earlier version keeps the orders, settings and signed-in tablets. Update the station before the app. `SHA256SUMS` holds the files' checksums.
+Installing it over an earlier version keeps the orders, settings and signed-in devices. Update the station before the app. `SHA256SUMS` holds the files' checksums.
 
-[How to use it](https://github.com/castab/madres-order-pad-android/blob/station-vVERSION/README.md#run-the-station) · [What has been tested](https://github.com/castab/madres-order-pad-android/blob/station-vVERSION/README.md#what-has-been-verified)
+[How to use it](https://github.com/castab/madres-order-pad-android/blob/station-vVERSION/docs/STATION.md) · [What has been tested](https://github.com/castab/madres-order-pad-android/blob/station-vVERSION/README.md#what-has-been-verified)
