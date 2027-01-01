@@ -451,6 +451,9 @@ go test ./...
 go vet ./...
 ```
 
+On every push, [GitHub](.github/workflows/test.yml) runs these on Linux and Windows. It also installs,
+updates and removes the station there for real, with the simulated printer. The app's tests only run by hand.
+
 `server/testdata/golden` holds the exact lines and printer bytes the Go tests require
 of the station. The text rules and slips are as the earlier Kotlin formatter produced
 them; the kitchen tickets are the station's own layout.

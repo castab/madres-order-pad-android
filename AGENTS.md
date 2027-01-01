@@ -80,8 +80,9 @@ go run ./cmd/orderpad-station serve -printer sim -listen 127.0.0.1:8443 -data da
   with `& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices`.
 - Use `-printer sim` unless the task needs the real printer. Name a data folder with `-data` too: without
   one, the program uses the settings of a station installed on this computer.
-- The installers add a service to the computer they run on. Don't run them on the development machine
-  unless asked; try the Linux one in a container with systemd.
+- The installers add a service to the computer they run on, and the `test` script beside each also
+  **deletes the station's data**. Don't run them on the development machine unless asked: GitHub runs
+  both on every push (`.github/workflows/test.yml`), and a container with systemd does for the Linux one.
 - Never change `AppId` in `setup.iss`, the service's name or its folders: updates find the station by them.
 - Change the router or the real station, or delete station data, only when asked.
 - Release APKs and bundles need the owner's upload key, named in `android/keystore.properties`
