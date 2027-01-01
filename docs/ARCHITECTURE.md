@@ -10,7 +10,7 @@ talk to the station. They never need to know which database it uses or which pri
 | Term | Means |
 | --- | --- |
 | **Station on a tablet** | The station [inside the app](#a-tablet-as-the-station), for that tablet and any that join it. In the code, the *host* |
-| **Order Pad Station**, or a **standalone** station | The same station as a program of its own, `orderpad-station`, in a container or on a router |
+| **Order Pad Station**, or a **standalone** station | The same station as a program of its own, `orderpad-station`: a Windows or Linux service, in a container or on a router |
 
 Both are the same Go code, and tablets talk to either over the same HTTPS. They differ in this:
 
@@ -75,6 +75,12 @@ by hand, never picks up an installed one's settings.
 The commands reach the running service through a Unix socket
 in its data directory, so only someone with a shell on the station can use them.
 The socket also stops a second station from using the same data.
+
+As a service, the station runs under an account of its own with few rights, `NT SERVICE\OrderPadStation`
+on Windows and `orderpad-station` on Linux. On Windows, where file modes mean nothing,
+`service install` closes the folder to everyone but administrators and that account, and refuses a
+folder that someone else made there first. Both systems give a print that has started 150 seconds to finish;
+Windows is asked for them before it shuts down, as it otherwise waits only seconds.
 
 A backup is first written inside the data directory, and the command copies it on to where it
 was asked for, as a service may not be allowed to write there.
@@ -166,7 +172,7 @@ Each part knows the next only by an address, so any of them can move:
 | Part | Runs | Is told |
 | --- | --- | --- |
 | Tablet app | On the tablet, installed by cable | The station's IP address or hostname, in the app |
-| Station | In a container (`server/Dockerfile`, `compose.yaml`), as a plain program, or in the app of one of the tablets | The printer's IP address or hostname, and where to listen, in its settings. In the app: **Order tools** |
+| Station | As a service on Windows or Linux (`server/deploy`), in a container (`server/Dockerfile`, `compose.yaml`), as a plain program, or in the app of one of the tablets | The printer's IP address or hostname, and where to listen, in its settings. In the app: **Order tools** |
 | Database | Inside the station: an SQLite file in its data folder | Nothing |
 | Printer | On the network, or on the USB port of a tablet that is the station | Nothing |
 

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"orderpad/internal/printer"
@@ -32,8 +33,9 @@ var settingFlags = map[string]struct{ flag, usage string }{
 	keyData:    {"data", "`directory` holding the database and certificate"},
 }
 
-// installation is where an installer puts a station. Without one, both are empty.
-type installation struct{ settings, data string }
+// installation is where an installer puts a station. Without one, all are empty.
+// log says where the log is, to people.
+type installation struct{ settings, data, log string }
 
 // installed is where this system's installer puts a station. Tests change it.
 var installed = func() installation {
@@ -41,10 +43,12 @@ var installed = func() installation {
 	case "windows":
 		if root := os.Getenv("ProgramData"); root != "" {
 			root = filepath.Join(root, "Order Pad Station")
-			return installation{filepath.Join(root, "station.conf"), filepath.Join(root, "data")}
+			return installation{
+				filepath.Join(root, "station.conf"), filepath.Join(root, "data"), filepath.Join(root, "logs", "station.log"),
+			}
 		}
 	case "linux":
-		return installation{"/etc/orderpad-station/station.conf", "/var/lib/orderpad-station"}
+		return installation{"/etc/orderpad-station/station.conf", "/var/lib/orderpad-station", "journalctl -u orderpad-station"}
 	}
 	return installation{}
 }()
@@ -185,6 +189,7 @@ func checkSetting(key, value string) (string, error) {
 // settings shows the settings, or changes one of an installed station.
 func settings(args []string) error {
 	c := newCommand("settings")
+	noRestart := c.Bool("no-restart", false, "leave the running station as it is for now")
 	if err := c.parse(args); err != nil {
 		return err
 	}
@@ -194,7 +199,7 @@ func settings(args []string) error {
 	case 2:
 		for _, key := range []string{keyPrinter, keyName, keyListen} {
 			if settingFlags[key].flag == c.Arg(0) {
-				return changeSetting(c, key, c.Arg(1))
+				return changeSetting(c, key, c.Arg(1), !*noRestart)
 			}
 		}
 	}
@@ -227,13 +232,14 @@ func showSettings(c *command) error {
 	fmt.Println("Data in   ", c.value(keyData))
 	if c.file != nil {
 		fmt.Println("Settings: ", installed.settings)
+		fmt.Println("Log:      ", installed.log)
 	} else {
 		fmt.Println(elsewhere)
 	}
 	return nil
 }
 
-func changeSetting(c *command, key, value string) error {
+func changeSetting(c *command, key, value string, restart bool) error {
 	if c.file == nil {
 		return errors.New(elsewhere)
 	}
@@ -248,7 +254,21 @@ func changeSetting(c *command, key, value string) error {
 	if err := replaceFile(installed.settings, withSetting(string(content), key, value)); err != nil {
 		return explain(err)
 	}
-	fmt.Println("Saved. Restart the station to use it.")
+	if !restart {
+		fmt.Println("Saved. The station uses it from its next start.")
+		return nil
+	}
+	fmt.Println("Saved. Restarting the station...")
+	if err := restartService(); errors.Is(err, errNotInstalled) {
+		fmt.Println("It doesn't run as a service here, so restart it yourself.")
+		return nil
+	} else if err != nil {
+		return fmt.Errorf("the setting is saved, but the station couldn't be restarted: %w", explain(err))
+	}
+	if err := waitReady(c.value(keyData), time.Minute); err != nil {
+		return err
+	}
+	fmt.Println("The station is running with it.")
 	return nil
 }
 

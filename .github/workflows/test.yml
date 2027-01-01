@@ -1,0 +1,114 @@
+# Tests the station. The install jobs install it for real, on machines that GitHub throws
+# away afterwards. The Android app isn't built here.
+name: Station tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: server
+
+env:
+  GOTOOLCHAIN: local
+
+jobs:
+  go:
+    # A branch of this repository was already tested when it was pushed.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    name: Go tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Format
+        shell: bash
+        run: |
+          unformatted="$(gofmt -l .)"
+          echo "$unformatted"
+          test -z "$unformatted"
+      - run: go vet ./...
+      - run: go test ./...
+      # The SQLite that the app uses.
+      - if: runner.os == 'Linux'
+        run: go test -tags cgosqlite ./internal/store
+
+  linux:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    name: Install on Linux (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Check the scripts
+        run: shellcheck -s sh deploy/linux/*.sh
+      - name: Build two versions
+        run: |
+          sh deploy/linux/build.sh 0.0.1
+          mv dist/linux "$RUNNER_TEMP/first"
+          sh deploy/linux/build.sh 0.0.2
+          mv dist/linux "$RUNNER_TEMP/second"
+      - name: Install, update and remove
+        run: sudo env CI=true sh deploy/linux/test.sh "$RUNNER_TEMP/first" "$RUNNER_TEMP/second"
+
+  windows:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    name: Install on Windows
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Get Inno Setup
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $file = Join-Path $env:RUNNER_TEMP 'innosetup.exe'
+          Invoke-WebRequest -UseBasicParsing https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe -OutFile $file
+          if ((Get-FileHash $file).Hash -ne '9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732') { throw 'This is not the expected file.' }
+          $setup = Start-Process $file -ArgumentList '/ALLUSERS', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Inno Setup was not installed ($($setup.ExitCode))." }
+      - name: Build two versions
+        shell: powershell
+        run: |
+          foreach ($version in '0.0.1', '0.0.2') {
+              .\deploy\windows\build.ps1 -Version $version
+              Copy-Item "dist\windows\OrderPadStation-Setup-$version.exe" $env:RUNNER_TEMP
+          }
+      - name: Install, update and remove
+        shell: powershell
+        run: .\deploy\windows\test.ps1 "$env:RUNNER_TEMP\OrderPadStation-Setup-0.0.1.exe" "$env:RUNNER_TEMP\OrderPadStation-Setup-0.0.2.exe"

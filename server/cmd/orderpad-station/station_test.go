@@ -24,7 +24,7 @@ func install(t *testing.T, content string) string {
 	before := installed
 	t.Cleanup(func() { installed = before })
 	dir := t.TempDir()
-	installed = installation{filepath.Join(dir, "station.conf"), filepath.Join(dir, "data")}
+	installed = installation{filepath.Join(dir, "station.conf"), filepath.Join(dir, "data"), filepath.Join(dir, "station.log")}
 	if err := os.WriteFile(installed.settings, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestMisspelledSettingIsRefused(t *testing.T) {
 func TestChangeSetting(t *testing.T) {
 	path := install(t, "# The printer\nORDERPAD_PRINTER=sim\n#ORDERPAD_NAME=\n")
 	for _, args := range [][]string{{"printer", "printer.lan:9101"}, {"name", "Café 1"}, {"listen", "192.168.1.20:8443"}} {
-		if err := settings(args); err != nil {
+		if err := settings(append([]string{"-no-restart"}, args...)); err != nil {
 			t.Fatalf("%q: %v", args, err)
 		}
 	}
@@ -85,7 +85,7 @@ func TestChangeSetting(t *testing.T) {
 		{"printer", "two words"}, {"printer", ""}, {"listen", "8443"}, {"listen", ":0"}, {"listen", "host:1"},
 		{"name", "a\nORDERPAD_PRINTER=sim"}, {"name", strings.Repeat("x", 31)}, {"data", "/tmp"}, {"printer"},
 	} {
-		if err := settings(args); err == nil {
+		if err := settings(append([]string{"-no-restart"}, args...)); err == nil {
 			t.Errorf("%q was accepted", args)
 		}
 	}
@@ -233,5 +233,53 @@ func TestMenu(t *testing.T) {
 	}
 	if err := menu(strings.NewReader("1\n"), &out, func([]string) error { return nil }); err != nil {
 		t.Errorf("at the end of the input: %v", err)
+	}
+}
+
+func TestLogFile(t *testing.T) {
+	dir := t.TempDir()
+	path, previous := filepath.Join(dir, "station.log"), filepath.Join(dir, "station-previous.log")
+	if err := os.WriteFile(path, []byte("before\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	log, err := openLog(path, previous, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{"one\n", "two\n", "three\n", "four\n", strings.Repeat("x", 30) + "\n", "five\n"} {
+		if n, err := log.Write([]byte(line)); err != nil || n != len(line) {
+			t.Fatalf("%q: %d %v", line, n, err)
+		}
+	}
+	if err := log.Close(); err != nil {
+		t.Fatal(err)
+	}
+	now, _ := os.ReadFile(path)
+	old, _ := os.ReadFile(previous)
+	if string(now) != "five\n" || string(old) != strings.Repeat("x", 30)+"\n" {
+		t.Errorf("now %q, previous %q", now, old)
+	}
+}
+
+func TestNewSettingsFileIsReadable(t *testing.T) {
+	content, err := os.ReadFile("station.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := parseSettings(string(content))
+	if err != nil || got[keyPrinter] != "" || got[keyListen] != ":8443" {
+		t.Errorf("got %v %v", got, err)
+	}
+}
+
+func TestServiceCheck(t *testing.T) {
+	for args, good := range map[string]bool{
+		"-printer 192.168.1.50 -name Kitchen": true, "-printer sim": true, "-printer a/b": false,
+		"-printer sim -data x": false, "-printer sim more": false,
+	} {
+		err := serviceCommand(append([]string{"check"}, strings.Fields(args)...))
+		if (err == nil) != good {
+			t.Errorf("%q: %v", args, err)
+		}
 	}
 }

@@ -16,3 +16,7 @@ server/deploy/vm/** text eol=lf
 *.ttf binary
 # The container is built from these on any system.
 server/Dockerfile text eol=lf
+
+# These go into the Linux archive, which may be built on Windows.
+server/cmd/orderpad-station/station.conf text eol=lf
+server/deploy/linux/** text eol=lf
