@@ -30,7 +30,7 @@ start_service() {
 	fi
 
 	procd_open_instance
-	procd_set_param command /usr/lib/orderpad/orderpadd serve \
+	procd_set_param command /usr/lib/orderpad/orderpad-station serve \
 		-data /etc/orderpad -printer "$printer" -listen "$listen" -name "$name"
 	# Keep trying: at boot the LAN address may not be there yet.
 	procd_set_param respawn 3600 5 0

@@ -8,9 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/signal"
 	"path/filepath"
-	"syscall"
 	"time"
 
 	"orderpad/internal/announce"
@@ -21,8 +19,16 @@ import (
 
 const socketName = "admin.sock"
 
-func serve(data, listen, device, name string) error {
-	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+// simulated stands for the pretend printer, in place of an address.
+const simulated = "sim"
+
+// options are the settings that a station runs with.
+type options struct{ data, listen, printer, name string }
+
+// serve runs the station until stop ends or something fails. Whatever runs it, a
+// console or a service manager, a print that has started may finish first.
+func serve(stop context.Context, with options, logger *slog.Logger) error {
+	data, device := with.data, with.printer
 	if err := os.MkdirAll(data, 0o700); err != nil {
 		return err
 	}
@@ -34,13 +40,15 @@ func serve(data, listen, device, name string) error {
 	}
 	defer admin.Close()
 
+	clearStaged(data, logger)
+
 	var out printer.Printer
-	if device == "sim" {
+	if device == simulated {
 		out = printer.NewSimulated()
 		logger.Warn("SIMULATED PRINTER: nothing will be printed")
 	} else {
-		if _, _, err := net.SplitHostPort(device); err != nil {
-			device = net.JoinHostPort(device, "9100")
+		if device, err = printer.Address(device); err != nil {
+			return fmt.Errorf("the printer's address %q can't be used: %w", with.printer, err)
 		}
 		out = printer.NewNetwork(device)
 	}
@@ -51,12 +59,15 @@ func serve(data, listen, device, name string) error {
 	}
 	defer owner.Close()
 
-	listener, err := net.Listen("tcp", listen)
+	listener, err := net.Listen("tcp", with.listen)
 	if err != nil {
 		return err
 	}
 	local := &http.Server{
-		Handler:           adminHandler(&adminService{station: owner.Station, store: owner.Store, codes: owner.Codes, data: data, log: logger}),
+		Handler: adminHandler(&adminService{
+			station: owner.Station, store: owner.Store, codes: owner.Codes, log: logger,
+			with: options{data: data, listen: listener.Addr().String(), printer: device, name: with.name},
+		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -64,8 +75,8 @@ func serve(data, listen, device, name string) error {
 	public := owner.Serve(listener)
 	go func() { failed <- local.Serve(admin) }()
 
-	if name != "" {
-		about := announce.Station{Name: name, ID: owner.Identity.ID, Address: listener.Addr().(*net.TCPAddr)}
+	if with.name != "" {
+		about := announce.Station{Name: with.name, ID: owner.Identity.ID, Address: listener.Addr().(*net.TCPAddr)}
 		defer announce.Start(about, owner.Station.Joinable, logger)()
 	}
 
@@ -76,11 +87,9 @@ func serve(data, listen, device, name string) error {
 	logger.Info("station ready", "version", version, "listen", listener.Addr().String(), "printer", device,
 		"stationCheck", auth.Group(owner.Identity.Check), "pairedDevices", len(devices))
 	if len(devices) == 0 {
-		fmt.Fprintln(os.Stderr, "No tablet is paired yet. Run: orderpadd access mint")
+		logger.Info("no tablet is paired yet; to pair one, run: orderpad-station access mint")
 	}
 
-	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
 	select {
 	case err := <-failed:
 		return err

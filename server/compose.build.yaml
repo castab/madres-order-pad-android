@@ -1,0 +1,11 @@
+# Builds the station from this folder rather than downloading it. Name both files:
+#
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+services:
+  station:
+    build:
+      context: .
+      args:
+        VERSION: ${ORDERPAD_VERSION:-dev}
+    # Its own name, so it never passes for a downloaded version.
+    image: orderpad-station:local

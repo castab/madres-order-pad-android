@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"orderpad/internal/auth"
@@ -27,7 +28,7 @@ type adminService struct {
 	station *station.Station
 	store   *store.Store
 	codes   *auth.Codes
-	data    string
+	with    options
 	log     *slog.Logger
 }
 
@@ -39,6 +40,8 @@ type cancelReply struct{ Voided int }
 
 type statusReply struct {
 	Check string
+	// What the station runs with.
+	Printer, Name, Listen string
 	// SecondsLeft has one entry for each unused code. Codes are never shown.
 	SecondsLeft []int
 	Devices     []store.Device
@@ -48,7 +51,12 @@ type revokeRequest struct{ ID string }
 
 type revokeReply struct{ SignedOut, Voided int }
 
-type backupRequest struct{ Directory string }
+// backupReply names a folder in the data directory. Whoever asked moves it on: the
+// service may not be allowed to write where they want it.
+type backupReply struct{ Staged string }
+
+// stagedPrefix starts the name of such a folder.
+const stagedPrefix = ".staged-backup-"
 
 func adminHandler(a *adminService) http.Handler {
 	mux := http.NewServeMux()
@@ -101,7 +109,10 @@ func (a *adminService) status(*http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	reply := statusReply{Check: auth.Group(a.station.Check), Devices: devices}
+	reply := statusReply{
+		Check: auth.Group(a.station.Check), Devices: devices,
+		Printer: a.with.printer, Name: a.with.name, Listen: a.with.listen,
+	}
 	for _, left := range a.codes.Outstanding() {
 		reply.SecondsLeft = append(reply.SecondsLeft, int(left.Seconds()))
 	}
@@ -129,28 +140,55 @@ func (a *adminService) revoke(r *http.Request) (any, error) {
 
 // backup writes the database and the certificate, which is everything needed to
 // rebuild the station without pairing the tablets again.
-func (a *adminService) backup(r *http.Request) (any, error) {
-	var in backupRequest
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+func (a *adminService) backup(*http.Request) (any, error) {
+	staged, err := os.MkdirTemp(a.with.data, stagedPrefix)
+	if err != nil {
 		return nil, err
 	}
-	// Mkdir, not MkdirAll: never write into an existing backup.
-	if err := os.Mkdir(in.Directory, 0o700); err != nil {
-		return nil, err
+	if err := a.backupTo(staged); err != nil {
+		return nil, errors.Join(err, os.RemoveAll(staged))
 	}
-	if err := a.store.Backup(filepath.Join(in.Directory, service.DatabaseName)); err != nil {
-		return nil, err
+	return backupReply{Staged: filepath.Base(staged)}, nil
+}
+
+func (a *adminService) backupTo(directory string) error {
+	if err := a.store.Backup(filepath.Join(directory, service.DatabaseName)); err != nil {
+		return err
 	}
 	for _, name := range []string{"cert.pem", "key.pem"} {
-		content, err := os.ReadFile(filepath.Join(a.data, name))
-		if err != nil {
-			return nil, err
-		}
-		if err := os.WriteFile(filepath.Join(in.Directory, name), content, 0o600); err != nil {
-			return nil, err
+		if err := copyNew(filepath.Join(a.with.data, name), filepath.Join(directory, name)); err != nil {
+			return err
 		}
 	}
-	return struct{}{}, nil
+	return nil
+}
+
+// clearStaged removes backups that nobody came for, such as after a crash.
+func clearStaged(data string, log *slog.Logger) {
+	entries, _ := os.ReadDir(data)
+	for _, entry := range entries {
+		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), stagedPrefix) {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(data, entry.Name())); err != nil {
+			log.Warn("an unfinished backup can't be removed", "error", err)
+		}
+	}
+}
+
+// copyNew copies a file to one that doesn't exist yet, for its owner only.
+func copyNew(from, to string) error {
+	in, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
+	return errors.Join(err, out.Sync(), out.Close())
 }
 
 // call sends one request to the running station.
@@ -168,11 +206,14 @@ func call(data, method, path string, in, out any) error {
 	if err != nil {
 		return err
 	}
-	request, err := http.NewRequest(method, "http://orderpadd"+path, bytes.NewReader(body))
+	request, err := http.NewRequest(method, "http://station"+path, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
 	response, err := client.Do(request)
+	if explained := explain(err); explained != err {
+		return explained
+	}
 	if err != nil {
 		return fmt.Errorf("can't reach a running station in %q (is it started, with the same -data?): %w", data, err)
 	}
@@ -185,28 +226,29 @@ func call(data, method, path string, in, out any) error {
 }
 
 func access(action string, args []string) error {
-	set, data := flags("access " + action)
+	set := newCommand("access " + action)
 	noPrint := set.Bool("no-print", false, "show the code here instead of printing a slip")
-	if err := set.Parse(args); err != nil {
+	if err := set.parse(args); err != nil {
 		return err
 	}
+	data := set.value(keyData)
 	switch {
 	case action == "mint" && set.NArg() == 0:
 		var reply mintReply
-		if err := call(*data, "POST", "/mint", mintRequest{Print: !*noPrint}, &reply); err != nil {
+		if err := call(data, "POST", "/mint", mintRequest{Print: !*noPrint}, &reply); err != nil {
 			return err
 		}
 		fmt.Println("Code:", reply.Code)
 		fmt.Println("It signs in one tablet, once, within 5 minutes. Any code before it no longer works.")
 	case action == "cancel" && set.NArg() == 0:
 		var reply cancelReply
-		if err := call(*data, "POST", "/cancel", struct{}{}, &reply); err != nil {
+		if err := call(data, "POST", "/cancel", struct{}{}, &reply); err != nil {
 			return err
 		}
 		fmt.Printf("Cancelled %d unused code(s). Tablets stay signed in.\n", reply.Voided)
 	case action == "status" && set.NArg() == 0:
 		var reply statusReply
-		if err := call(*data, "GET", "/status", nil, &reply); err != nil {
+		if err := call(data, "GET", "/status", nil, &reply); err != nil {
 			return err
 		}
 		fmt.Println("Station check:", reply.Check)
@@ -222,7 +264,7 @@ func access(action string, args []string) error {
 		}
 	case action == "revoke" && set.NArg() == 1:
 		var reply revokeReply
-		if err := call(*data, "POST", "/revoke", revokeRequest{ID: set.Arg(0)}, &reply); err != nil {
+		if err := call(data, "POST", "/revoke", revokeRequest{ID: set.Arg(0)}, &reply); err != nil {
 			return err
 		}
 		fmt.Printf("Signed out %d tablet(s), cancelled %d unused code(s).\n", reply.SignedOut, reply.Voided)
@@ -232,13 +274,35 @@ func access(action string, args []string) error {
 	return nil
 }
 
-func backup(data, directory string) error {
+func backup(data, directory string) (err error) {
 	absolute, err := filepath.Abs(directory)
 	if err != nil {
 		return err
 	}
-	if err := call(data, "POST", "/backup", backupRequest{Directory: absolute}, &struct{}{}); err != nil {
+	// Mkdir, not MkdirAll: never write into an existing backup.
+	if err := os.Mkdir(absolute, 0o700); err != nil {
 		return err
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, os.RemoveAll(absolute))
+		}
+	}()
+	var reply backupReply
+	if err := call(data, "POST", "/backup", struct{}{}, &reply); err != nil {
+		return err
+	}
+	staged := filepath.Join(data, reply.Staged)
+	defer os.RemoveAll(staged)
+	files, err := os.ReadDir(staged)
+	if err != nil {
+		return err
+	}
+	// Copied rather than moved, so that the files belong to whoever asked for them.
+	for _, file := range files {
+		if err := copyNew(filepath.Join(staged, file.Name()), filepath.Join(absolute, file.Name())); err != nil {
+			return err
+		}
 	}
 	fmt.Println("Backed up to", absolute)
 	fmt.Println("It contains the station's private key: keep it somewhere private.")

@@ -1,11 +1,16 @@
 # AGENTS.md
 
 An order pad for Madres Taco Shop that works with no internet. An Android tablet app
-(`android/`, Kotlin and Compose) takes orders. A Go "station" (`server/`) keeps the
-database, numbers orders and prints them on an Epson TM-T88V, or over USB on a Star
-TSP143IIIU that has printed but isn't fully checked yet. It runs inside the app, where a
-tablet is its own station and may serve others (the default), or in a container on any computer;
-a GL.iNet GL-MT3000 router is one special case. They talk HTTPS, also within one tablet.
+(`android/`, Kotlin and Compose) takes orders. A **station** (`server/`, Go) is the one place
+that keeps the orders and runs the receipt printer; devices only talk to it, over HTTPS, and never
+need to know its database or printer. There are two kinds, from the same code:
+
+- **Station on a tablet**, inside the app (the default). That tablet may serve others. It prints
+  on an Epson TM-T88V, or over USB on a Star TSP143IIIU that has printed but isn't fully checked yet.
+- **Order Pad Station**, the **standalone** one: the program `orderpad-station`, in a container
+  on any computer, or as an experiment on a GL.iNet GL-MT3000 router. It prints on the Epson over the network.
+
+Use these names in text that people read.
 
 Read [README.md](README.md) for setup, running and what has been verified,
 [docs/ROUTER.md](docs/ROUTER.md) for the router, and
@@ -22,11 +27,11 @@ print protocol. Behavior was modeled on the web app
 | `.../host` | This tablet as a station: `Host`, the built-in Go station, USB, and finding other tablets |
 | `.../ui` | Compose screens that show `StationState` and call `Station` |
 | `android/app/src/sharedTest` | `FakeStation`, used by unit and screen tests |
-| `server/cmd/orderpadd` | The service and its `access` and `backup` commands |
+| `server/cmd/orderpad-station` | Order Pad Station: the service, its settings and its commands |
 | `server/mobile` | The station as a library for the app, built by Gradle's `buildStationLibrary` |
 | `server/internal` | Station packages, listed in the architecture note |
 | `docs/index.html`, `docs/privacy.html` | The public website. The app's privacy policy is built from the second |
-| `server/Dockerfile`, `compose.yaml`, `compose.host.yaml` | The station's container; settings in `.env` (see `.env.example`) |
+| `server/Dockerfile`, `compose*.yaml` | Order Pad Station for Docker; settings in `.env` (see `.env.example`). `compose.build.yaml` builds it from source |
 | `server/deploy` | Only for the GL-MT3000: its build, OpenWrt scripts, and a virtual router to try them on (`vm`) |
 
 ## Check your work
@@ -63,7 +68,7 @@ station without a printer, run this in `server/`, then follow "Try it on this
 computer" in the README:
 
 ```powershell
-go run ./cmd/orderpadd serve -printer sim -listen 127.0.0.1:8443 -data data
+go run ./cmd/orderpad-station serve -printer sim -listen 127.0.0.1:8443 -data data
 ```
 
 ## Take care
@@ -72,7 +77,8 @@ go run ./cmd/orderpadd serve -printer sim -listen 127.0.0.1:8443 -data data
   any order in progress. It and `installDebug` act on every connected device, so
   keep the real tablet out of reach unless asked. `adb` isn't on `PATH`; list devices
   with `& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices`.
-- Use `-printer sim` unless the task needs the real printer.
+- Use `-printer sim` unless the task needs the real printer. Name a data folder with `-data` too: without
+  one, the program uses the settings of a station installed on this computer.
 - Change the router or the real station, or delete station data, only when asked.
 - Release APKs and bundles need the owner's upload key, named in `android/keystore.properties`
   or the environment (see the README), and fail without it. Never read or write that file, or

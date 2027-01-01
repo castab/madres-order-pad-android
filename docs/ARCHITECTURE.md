@@ -4,15 +4,28 @@ Two programs. The **station** owns everything that must be true once: the
 database, order numbers, the menu, Today's tally, the ticket layout and the
 printer. The **tablet** owns the order being built, and nothing else that lasts.
 
-The station is a program of its own, in a container or on a router, or it runs
-[inside the app](#a-tablet-as-the-station). Either way it is the same Go code, and tablets talk
-to it over the same HTTPS.
+A **station** is the one place that keeps the orders and runs the receipt printer. Devices only
+talk to the station. They never need to know which database it uses or which printer it has.
+
+| Term | Means |
+| --- | --- |
+| **Station on a tablet** | The station [inside the app](#a-tablet-as-the-station), for that tablet and any that join it. In the code, the *host* |
+| **Order Pad Station**, or a **standalone** station | The same station as a program of its own, `orderpad-station`, in a container or on a router |
+
+Both are the same Go code, and tablets talk to either over the same HTTPS. They differ in this:
+
+| | On a tablet | Standalone |
+| --- | --- | --- |
+| Printers | Epson by USB or network, Star by USB | Epson by network |
+| Who chooses the printer | Staff, in **Order tools** | Whoever runs the station, in its settings |
+| SQLite, which devices never see | The C original | A translation without C code |
+| First sign-in code | Shown on the tablet's screen | `orderpad-station access mint` |
 
 ## Station (`server/`)
 
 | Package | Holds |
 | --- | --- |
-| `cmd/orderpadd` | The service, and the `access` and `backup` commands |
+| `cmd/orderpad-station` | Order Pad Station: the service, its settings, and the `access`, `settings`, `backup` and `menu` commands |
 | `mobile` | The service as a library for the app, with the calls only its host may make |
 | `internal/service` | Puts the parts together, for both |
 | `internal/order` | Menu rules, limits, names, validation, tally, the 04:00 business day |
@@ -52,9 +65,19 @@ To change the schema, add the next file, such as `V4__what_it_does.sql`, and nev
 edit one that has been released. SQLite can't switch foreign keys off inside a
 transaction, so rebuild a table that others refer to with care.
 
-The `access` and `backup` commands reach the running service through a Unix socket
+### Settings and commands
+
+A setting comes from a flag, or else from the environment, or else from the `station.conf` of an
+installed station (`/etc/orderpad-station`, or `ProgramData\Order Pad Station` on Windows). That file counts only
+when neither a flag nor the environment names a data directory, so a container, or a station run
+by hand, never picks up an installed one's settings.
+
+The commands reach the running service through a Unix socket
 in its data directory, so only someone with a shell on the station can use them.
 The socket also stops a second station from using the same data.
+
+A backup is first written inside the data directory, and the command copies it on to where it
+was asked for, as a service may not be allowed to write there.
 
 ## Tablet (`android/`)
 

@@ -19,7 +19,7 @@ try {
     $env:GOOS = 'linux'
     $env:GOARCH = 'arm64'
     $env:CGO_ENABLED = '0'
-    & $go build -trimpath -ldflags "-s -w -X main.version=$version" -o (Join-Path $out 'orderpadd') ./cmd/orderpadd
+    & $go build -trimpath -ldflags "-s -w -X main.version=$version" -o (Join-Path $out 'orderpad-station') ./cmd/orderpad-station
     if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
 }
 finally {
