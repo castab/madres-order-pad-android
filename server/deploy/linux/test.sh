@@ -90,7 +90,8 @@ done
 step "It refuses, and changes nothing"
 refuses "Name the printer with --printer" alone sh "$first/install.sh"
 refuses "isn't an IP address or a hostname" sh "$first/install.sh" --printer a/b
-refuses "as root" setpriv --reuid=65534 --regid=65534 --clear-groups sh "$first/install.sh" --printer sim
+# Through a pipe, as that user may not be able to open the file.
+refuses "as root" setpriv --reuid=65534 --regid=65534 --clear-groups sh -s -- --printer sim <"$first/install.sh"
 mkdir "$work/bad"
 cp "$first"/*.tar.gz "$work/bad/"
 sed 's/^................/0000000000000000/' "$first/SHA256SUMS" >"$work/bad/SHA256SUMS"

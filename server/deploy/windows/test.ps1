@@ -21,18 +21,18 @@ function Assert($truth, $text) {
     Write-Host "ok: $text"
 }
 function Invoke-Setup($path, [string[]]$more) {
-    $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$logs\setup.log`"") + $more
+    $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$logs\setup.log`"") + @($more | Where-Object { $_ })
     (Start-Process $path -ArgumentList $arguments -Wait -PassThru).ExitCode
 }
 # Returns the exit code and what was said. Errors on the program's side mustn't stop this script.
-function Invoke-Station([Parameter(ValueFromRemainingArguments)][string[]]$Words) {
+function Invoke-Station {
     $ErrorActionPreference = 'Continue'
-    $said = (& $program @Words 2>&1 | ForEach-Object { "$_" }) -join "`n"
+    $said = (& $program @args 2>&1 | ForEach-Object { "$_" }) -join "`n"
     [pscustomobject]@{ Code = $LASTEXITCODE; Said = $said }
 }
 function Get-Check { if ((Invoke-Station access status).Said -match 'Station check: (\S+)') { $Matches[1] } }
 function Get-StationService { Get-CimInstance Win32_Service -Filter "Name='OrderPadStation'" }
-function Get-Rules { @(Get-NetFirewallRule -DisplayName 'Order Pad Station' -ErrorAction SilentlyContinue) }
+function Get-Rules { Get-NetFirewallRule -DisplayName 'Order Pad Station' -ErrorAction SilentlyContinue }
 function Wait-For($text, [scriptblock]$Condition) {
     $deadline = (Get-Date).AddSeconds(60)
     while (-not (& $Condition)) {
@@ -45,7 +45,7 @@ function Uninstall-Station {
     $code = (Start-Process (Join-Path $folder 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru).ExitCode
     Assert ($code -eq 0) 'the uninstaller succeeds'
     Wait-For 'the program, service and firewall rules are gone' {
-        -not (Test-Path $folder) -and -not (Get-StationService) -and (Get-Rules).Count -eq 0
+        -not (Test-Path $folder) -and -not (Get-StationService) -and @(Get-Rules).Count -eq 0
     }
 }
 
@@ -62,7 +62,7 @@ try {
     Assert ($service.StartName -eq 'NT SERVICE\OrderPadStation') 'it has its own account'
     $patience = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\OrderPadStation').PreshutdownTimeout
     Assert ($patience -eq 150000) 'a print may finish before Windows shuts down'
-    Assert ((Get-Rules).Count -eq 2) 'the firewall lets tablets in'
+    Assert (@(Get-Rules).Count -eq 2) 'the firewall lets tablets in'
     Assert (@(Get-Rules | Get-NetFirewallAddressFilter | Where-Object RemoteAddress -ne 'LocalSubnet').Count -eq 0) 'and nobody from other networks'
     Assert ((Invoke-Station version).Said -eq '0.0.1') 'it is the first version'
     Assert ((Invoke-Station settings).Said -match 'Test kitchen') 'it has its name'
