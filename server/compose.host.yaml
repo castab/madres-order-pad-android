@@ -8,5 +8,5 @@ services:
     network_mode: host
     ports: !reset []
     environment:
-      ORDERPAD_NAME: ${ORDERPAD_NAME:?set it in server/.env, to the name that tablets show}
+      ORDERPAD_NAME: ${ORDERPAD_NAME:?set it in .env beside this file, to the name that tablets show}
       ORDERPAD_LISTEN: ${ORDERPAD_LISTEN:-:8443}

@@ -1,0 +1,218 @@
+# Builds a release of Order Pad Station. See "Publish a station release" in the README.
+#
+# A tag such as station-v1.0.0 tests everything, pushes the container image under that
+# version, and leaves a draft release. Nothing is offered to anyone until the draft is
+# published; release-latest.yml takes over then.
+#
+# A push to a branch that changes how the station is packaged does the same as a trial,
+# and publishes nothing: its files are at the bottom of the run's page.
+name: Station release
+
+on:
+  push:
+    tags: ['station-v*']
+    branches: ['**']
+    # These don't apply to tags.
+    paths:
+      - .github/workflows/release.yml
+      - .github/workflows/test.yml
+      - server/Dockerfile
+      - server/.dockerignore
+      - server/compose.yaml
+      - server/deploy/**
+      - '!server/deploy/vm/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: station-release-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  IMAGE: ghcr.io/castab/orderpad-station
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+              echo "A trial: nothing is published."
+              printf 'version=0.0.2-trial.%s\npublish=false\n' "$GITHUB_RUN_NUMBER" >>"$GITHUB_OUTPUT"
+              exit 0
+          fi
+          version="${GITHUB_REF_NAME#station-v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
+              echo "::error::The tag has to look like station-v1.0.0, or station-v1.0.0-beta.1."
+              exit 1
+          fi
+          # Reads "ahead" when main has gone on since.
+          position="$(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...main" --jq .status)"
+          if [ "$position" != ahead ] && [ "$position" != identical ]; then
+              echo "::error::The tag isn't on main ($position)."
+              exit 1
+          fi
+          if [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
+              echo "::error::$GITHUB_REF_NAME is already published. Use a new version."
+              exit 1
+          fi
+          printf 'version=%s\npublish=true\n' "$version" >>"$GITHUB_OUTPUT"
+
+  # Also builds the Windows and Linux downloads, and installs those very files.
+  test:
+    name: Test
+    needs: version
+    uses: ./.github/workflows/test.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  router:
+    name: Router package
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Build
+        shell: pwsh
+        run: ./deploy/build.ps1 -Version $env:VERSION
+      # It only runs on a router, so this is all that can be checked here.
+      - name: Check what is inside
+        run: |
+          mkdir "$RUNNER_TEMP/router"
+          tar -xzf dist/openwrt/orderpad-station-gl-mt3000.tar.gz -C "$RUNNER_TEMP/router"
+          cd "$RUNNER_TEMP/router/orderpad-station-gl-mt3000"
+          go version -m orderpad-station | grep -F 'GOARCH=arm64'
+          for script in install.sh orderpad.sh orderpad.init printer-network.sh; do sh -n "$script"; done
+          test -s orderpad.config
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: router
+          path: server/dist/openwrt/orderpad-station-gl-mt3000.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  image:
+    name: Container image
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build for both processors
+        run: |
+          docker buildx create --use
+          docker buildx build --platform linux/amd64,linux/arm64 --build-arg "VERSION=$VERSION" .
+      - name: Start it with compose.yaml
+        run: |
+          docker buildx build --load --build-arg "VERSION=$VERSION" -t "$IMAGE:$VERSION" .
+          sh deploy/docker/test.sh "$VERSION"
+
+  package:
+    name: Gather the downloads
+    needs: [version, test, router, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: gathered
+      - name: Put them together
+        run: |
+          mkdir release
+          cp "gathered/windows/OrderPadStation-Setup-$VERSION.exe" \
+              gathered/linux/orderpad-station-linux-amd64.tar.gz \
+              gathered/linux/orderpad-station-linux-arm64.tar.gz \
+              gathered/linux/install.sh \
+              gathered/router/orderpad-station-gl-mt3000.tar.gz \
+              server/compose.yaml release/
+          cd release
+          sha256sum -- * >"$RUNNER_TEMP/SHA256SUMS"
+          mv "$RUNNER_TEMP/SHA256SUMS" .
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Push the image and draft the release
+    needs: [version, package]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      # Under its version only. "latest" moves when the release is published.
+      - name: Push the image
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use
+          docker buildx build --push --platform linux/amd64,linux/arm64 \
+              --build-arg "VERSION=$VERSION" -t "$IMAGE:$VERSION" server
+          docker logout ghcr.io
+          docker buildx imagetools inspect "$IMAGE:$VERSION" >/dev/null 2>&1 ||
+              echo "::warning::The image isn't public, so nobody can download it. On GitHub: your profile > Packages > orderpad-station > Package settings > Change visibility."
+      - name: Draft the release
+        run: |
+          # A run that is repeated refreshes the files of its own draft.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+              [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true ]
+              gh release upload "$GITHUB_REF_NAME" release/* --clobber
+              exit 0
+          fi
+          sed "s/VERSION/$VERSION/g" server/deploy/release-notes.md >"$RUNNER_TEMP/notes.md"
+          options=()
+          [[ "$VERSION" != *-* ]] || options+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag "${options[@]}" \
+              --title "Order Pad Station $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes

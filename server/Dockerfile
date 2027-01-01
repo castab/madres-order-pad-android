@@ -13,6 +13,10 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 
 # Nothing runs in this stage, so any computer can build it for any other.
 FROM alpine:3.25
+LABEL org.opencontainers.image.title="Order Pad Station" \
+	org.opencontainers.image.description="Keeps the orders and runs the receipt printer for Madres Order Pad" \
+	org.opencontainers.image.source="https://github.com/castab/madres-order-pad-android" \
+	org.opencontainers.image.licenses="MIT"
 # A new volume on /data takes over this folder's owner.
 COPY --from=build --chown=10001:10001 /data /data
 COPY --from=build /orderpad-station /usr/local/bin/orderpad-station

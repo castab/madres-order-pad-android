@@ -1,13 +1,15 @@
 # Tries the installer for real, with the simulated printer: installs, updates and removes the
 # station, AND DELETES ITS DATA. Only for a computer that is thrown away afterwards, such as
 # GitHub's. As administrator, with the environment variable CI set to true. First and Second
-# are installers that build.ps1 made, of versions 0.0.1 and 0.0.2.
+# are installers that build.ps1 made, still with their own names: First of version 0.0.1.
 param([Parameter(Mandatory)][string]$First, [Parameter(Mandatory)][string]$Second)
 $ErrorActionPreference = 'Stop'
 if ($env:CI -ne 'true') { throw 'This installs a station and deletes its data. Set CI to true on a computer that may lose it.' }
 
 $First = (Resolve-Path $First).Path
 $Second = (Resolve-Path $Second).Path
+if ((Split-Path -Leaf $Second) -notmatch '^OrderPadStation-Setup-(.+)\.exe$') { throw 'Second has lost its name.' }
+$version = $Matches[1]
 $folder = Join-Path $env:ProgramFiles 'Order Pad Station'
 $program = Join-Path $folder 'orderpad-station.exe'
 $root = Join-Path $env:ProgramData 'Order Pad Station'
@@ -101,7 +103,7 @@ try {
 
     Step 'An update keeps the station and its settings'
     Assert ((Invoke-Setup $Second) -eq 0) 'the installer succeeds'
-    Assert ((Invoke-Station version).Said -eq '0.0.2') 'it is the second version'
+    Assert ((Invoke-Station version).Said -eq $version) 'it is the second version'
     Assert ((Get-Check) -eq $check) 'it is the same station'
     Assert ((Invoke-Station settings).Said -match 'printer\.example:9100') 'it has the same printer'
 

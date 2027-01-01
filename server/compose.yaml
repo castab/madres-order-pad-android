@@ -7,7 +7,7 @@ services:
     image: ghcr.io/castab/orderpad-station:${ORDERPAD_VERSION:-latest}
     environment:
       # No default: a station must never fall back to a pretend printer.
-      ORDERPAD_PRINTER: ${ORDERPAD_PRINTER:?set it in server/.env, to the printer's address or sim}
+      ORDERPAD_PRINTER: ${ORDERPAD_PRINTER:?set it in .env beside this file, to the printer's address or sim}
     ports:
       - "${ORDERPAD_PUBLISH:-8443}:8443"
     volumes:
