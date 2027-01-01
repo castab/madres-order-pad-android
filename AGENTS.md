@@ -7,8 +7,8 @@ need to know its database or printer. There are two kinds, from the same code:
 
 - **Station on a tablet**, inside the app (the default). That tablet may serve others. It prints
   on an Epson TM-T88V, or over USB on a Star TSP143IIIU that has printed but isn't fully checked yet.
-- **Order Pad Station**, the **standalone** one: the program `orderpad-station`, in a container
-  on any computer, or as an experiment on a GL.iNet GL-MT3000 router. It prints on the Epson over the network.
+- **Order Pad Station**, the **standalone** one: the program `orderpad-station`, as a Windows or Linux
+  service, in a container, or as an experiment on a GL.iNet GL-MT3000 router. It prints on the Epson over the network.
 
 Use these names in text that people read.
 
@@ -32,7 +32,8 @@ print protocol. Behavior was modeled on the web app
 | `server/internal` | Station packages, listed in the architecture note |
 | `docs/index.html`, `docs/privacy.html` | The public website. The app's privacy policy is built from the second |
 | `server/Dockerfile`, `compose*.yaml` | Order Pad Station for Docker; settings in `.env` (see `.env.example`). `compose.build.yaml` builds it from source |
-| `server/deploy` | Only for the GL-MT3000: its build, OpenWrt scripts, and a virtual router to try them on (`vm`) |
+| `server/deploy/windows`, `server/deploy/linux` | The installers and their builds. On Windows the program sets itself up: `service_windows.go` |
+| `server/deploy/build.ps1`, `openwrt`, `vm` | Only for the GL-MT3000: its build, OpenWrt scripts, and a virtual router to try them on |
 
 ## Check your work
 
@@ -79,6 +80,9 @@ go run ./cmd/orderpad-station serve -printer sim -listen 127.0.0.1:8443 -data da
   with `& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices`.
 - Use `-printer sim` unless the task needs the real printer. Name a data folder with `-data` too: without
   one, the program uses the settings of a station installed on this computer.
+- The installers add a service to the computer they run on. Don't run them on the development machine
+  unless asked; try the Linux one in a container with systemd.
+- Never change `AppId` in `setup.iss`, the service's name or its folders: updates find the station by them.
 - Change the router or the real station, or delete station data, only when asked.
 - Release APKs and bundles need the owner's upload key, named in `android/keystore.properties`
   or the environment (see the README), and fail without it. Never read or write that file, or
@@ -140,7 +144,7 @@ go run ./cmd/orderpad-station serve -printer sim -listen 127.0.0.1:8443 -data da
 - Dependency versions are pinned in `android/gradle/libs.versions.toml`; upgrade only
   on purpose.
 - UI text is written inline in Kotlin, in English; `strings.xml` holds only the name.
-- Router scripts are POSIX `sh` with LF line endings (see `.gitattributes`).
+- Router scripts and the Linux installer are POSIX `sh` with LF line endings (see `.gitattributes`).
 - Commit subjects are imperative sentences; the body explains the change in behavior.
 - When behavior changes, update the README, `docs/` and affected screenshots.
 - Report only what was actually run. Mark `docs/HARDWARE_TEST_SHEET.md` only from

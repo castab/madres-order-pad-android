@@ -15,11 +15,10 @@ Every setup has one, and there are two kinds:
 | | Runs on | For | Receipt printer |
 | --- | --- | --- | --- |
 | [**Station on a tablet**](#use-a-tablet-by-itself), built into the app | The tablet itself. Other tablets can join it | One tablet, or a few | Epson TM-T88V by USB cable or network, or a Star TSP143IIIU by USB cable, which [isn't fully checked yet](#a-star-tsp143iiiu) |
-| [**Order Pad Station**](#run-the-station), a **standalone** station | [Docker](#run-the-station) on any computer the tablets can reach. Also, as an experiment, [a GL-MT3000 router](docs/ROUTER.md) | Many tablets, or records kept off the tablets | Epson TM-T88V by network |
+| [**Order Pad Station**](#run-the-station), a **standalone** station | [Docker](#run-the-station), [Windows or Linux](#install-it-on-windows-or-linux), on any computer the tablets can reach. Also, as an experiment, [a GL-MT3000 router](docs/ROUTER.md) | Many tablets, or records kept off the tablets | Epson TM-T88V by network |
 
 A tablet that is the station is wired to the printer itself, so only there does the app ask for a
-printer's model and connection. Installers of Order Pad Station for Windows and Linux are planned.
-Until then it also runs there [by hand](#try-it-on-this-computer).
+printer's model and connection.
 
 ```mermaid
 flowchart LR
@@ -260,6 +259,29 @@ its address but don't find it by name, because the container has no direct acces
 computer's network. There, type the address, or run the station
 [without a container](#backend-settings). Tablets have to be on the same network, and some Wi-Fi networks block this.
 
+### Install it on Windows or Linux
+
+Without Docker, Order Pad Station installs as a service that starts with the computer, before
+anyone signs in. **The installers aren't published for download yet**; they are built from source.
+
+| | Windows 10 (1809) or 11, 64-bit | Linux with systemd, 64-bit Intel, AMD or ARM |
+| --- | --- | --- |
+| Build, from the repository folder | `.\server\deploy\windows\build.ps1 -Version 1.0.0`, with [Inno Setup](https://jrsoftware.org/isinfo.php) 6.4 or newer | `sh server/deploy/linux/build.sh 1.0.0` |
+| Install | Run `server\dist\windows\OrderPadStation-Setup-1.0.0.exe`. It isn't signed, so Windows may warn about an unknown publisher | Unpack `server/dist/linux/orderpad-station-linux-amd64.tar.gz` (or `-arm64`) and run `sudo ./install.sh` in it |
+| Without questions | `/VERYSILENT /SUPPRESSMSGBOXES /PRINTER=192.168.1.50 /NAME=Kitchen` | `--printer 192.168.1.50 --name Kitchen` |
+| Let a tablet join, change the printer, back up | **Order Pad Station** in the Start menu | `sudo orderpad-station menu` |
+| Settings, records and key | `C:\ProgramData\Order Pad Station` | `/etc/orderpad-station`, `/var/lib/orderpad-station` |
+| Log | `logs\station.log` in that folder | `journalctl -u orderpad-station` |
+| Update | Install the newer one over it. Everything is kept | The same |
+| Remove | **Settings > Apps**. It asks whether to delete the orders too | `sudo ./install.sh --uninstall`, or `--purge` to delete the orders too |
+
+Only administrators can use the commands or read the folders. The Windows installer lets devices
+on the computer's own networks through Windows Firewall, and no others. On Linux, the installer
+says what to open if it sees a firewall. Keep the computer from going to sleep during service.
+
+Anyone may use Inno Setup free of charge. Its authors [ask](https://jrsoftware.org/isorder.php), but don't require, that
+businesses earning over USD 5,000 a year buy a license, whatever the price of what they make with it.
+
 ### Backend settings
 
 These belong to the station. The app knows none of them, only the station's address.
@@ -275,7 +297,8 @@ These belong to the station. The app knows none of them, only the station's addr
 On the router the same settings are in [a file there](docs/ROUTER.md#settings). Run by hand,
 the program takes `-printer`, `-listen`, `-name` and `-data`, or
 `ORDERPAD_PRINTER`, `ORDERPAD_LISTEN`, `ORDERPAD_NAME` and `ORDERPAD_DATA`.
-`orderpad-station settings` shows what a running station uses.
+`orderpad-station settings` shows what a running station uses. On an installed one,
+`orderpad-station settings printer ADDRESS` (or `name`, or `listen`) changes it and restarts the station.
 
 **The database has no address to set.** It is an SQLite file that only the station opens,
 kept with the station's key in the Docker volume `orderpad_data`. `docker compose down -v`
@@ -875,6 +898,8 @@ Ethernet (2026-12-24):
 | Router package in an ARM64 Alpine container, with stand-ins for `uci` and `procd` | Install, reinstall, pairing, an order to the simulated printer, backup, and the printer-network script's apply and undo |
 | Router package on plain OpenWrt 21.02.7 in the [virtual router](docs/ROUTER.md#practice-on-a-virtual-router) (2026-12-25) | Install, start at power-on, restart after a crash, update, a firmware-upgrade backup restored onto a fresh router, and the printer-network script's apply and undo. Installed again on 2026-12-26 without the app package it used to carry. Its `printer` (by hostname) and `listen` settings took effect and survived an update |
 | The station under its new name, `orderpad-station`, simulated printer (2027-01-01): Go tests on Windows and, for the program itself, in a Linux container; then an update over the version before, in a container and on the virtual router | All passed. Both stayed the same station, with the same key. Status, settings, backup and sign-in codes work in both, and it restarts after a crash on the virtual router. No tablet was signed in, so sign-ins and orders across the update were not tried |
+| The Windows installer on Windows 11, simulated printer (2027-01-01) | Installs without questions, and refuses without a usable printer address. The service runs under its own account and restarts after a crash. An ordinary user can't read its folder or use its commands. Settings, backup, an update, and removal with and without the orders work, and the same station comes back after installing again. Its questions page was only looked at |
+| The Linux installer in a Debian container with systemd, simulated printer (2027-01-01) | The same checks, and also: installs through a pipe from a web address, with questions or options, and changes nothing after a wrong checksum, on OpenWrt, or without root. The ARM64 build started under emulation |
 
 Not verified:
 
@@ -887,6 +912,9 @@ Not verified:
   the S10e, which has no active SIM card, didn't turn it on.
 - **Phones:** the screens are made for tablets. The order screen was fitted to phones and checked
   on the S10e, upright and sideways (2026-12-28). The other screens weren't checked for this.
+- **The Windows and Linux installers:** a restart of the computer, a tablet reaching the station
+  through the firewall, a real printer, a print in progress while Windows shuts down, Windows 10,
+  other Linux distributions, and a real ARM computer.
 - **The router:** GL.iNet's firmware and the real hardware, including whether Wi-Fi
   devices really can't reach the printer, and whether the printer gets its address
   if it powers up before the router is ready.

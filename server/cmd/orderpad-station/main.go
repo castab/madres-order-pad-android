@@ -49,13 +49,32 @@ An installed station keeps the same settings in its station.conf.`
 var errUsage = errors.New(usage)
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
+	handled, err := asService()
+	if !handled && err == nil {
+		err = run(os.Args[1:])
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		if errors.Is(err, errUsage) {
 			os.Exit(2)
 		}
 		os.Exit(1)
 	}
+}
+
+// serveOptions are the settings to serve with, for the flags in args.
+func serveOptions(args []string) (options, error) {
+	c := newCommand("serve", keyPrinter, keyListen, keyName)
+	if err := c.parse(args); err != nil {
+		return options{}, err
+	}
+	if c.value(keyPrinter) == "" || c.NArg() > 0 {
+		// No default: a station must never fall back to a pretend printer.
+		return options{}, errUsage
+	}
+	return options{
+		data: c.value(keyData), listen: c.value(keyListen), printer: c.value(keyPrinter), name: c.value(keyName),
+	}, nil
 }
 
 func run(args []string) error {
@@ -65,19 +84,13 @@ func run(args []string) error {
 	}
 	switch name {
 	case "serve":
-		c := newCommand("serve", keyPrinter, keyListen, keyName)
-		if err := c.parse(args); err != nil {
+		with, err := serveOptions(args)
+		if err != nil {
 			return err
-		}
-		if c.value(keyPrinter) == "" || c.NArg() > 0 {
-			// No default: a station must never fall back to a pretend printer.
-			return errUsage
 		}
 		stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer cancel()
-		return serve(stop, options{
-			data: c.value(keyData), listen: c.value(keyListen), printer: c.value(keyPrinter), name: c.value(keyName),
-		}, slog.New(slog.NewTextHandler(os.Stderr, nil)))
+		return serve(stop, with, slog.New(slog.NewTextHandler(os.Stderr, nil)))
 	case "access":
 		if len(args) == 0 {
 			return errUsage
@@ -98,7 +111,12 @@ func run(args []string) error {
 		if len(args) > 0 {
 			return errUsage
 		}
+		if handled, err := elevateMenu(); handled || err != nil {
+			return err
+		}
 		return menu(os.Stdin, os.Stdout, run)
+	case "service":
+		return serviceCommand(args)
 	case "version":
 		fmt.Println(version)
 		return nil
