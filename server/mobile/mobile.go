@@ -10,13 +10,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net"
-	"net/url"
 	"os"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 	_ "time/tzdata" // the station can't read Android's zone files
@@ -207,33 +204,12 @@ func (h *Host) UseUSBPrinter(link USBPrinter) { h.service.Station.SetPrinter(pri
 // UseNetworkPrinter prints on the printer at an IP address or hostname, with a
 // port if it isn't 9100.
 func (h *Host) UseNetworkPrinter(address string) error {
-	address, err := PrinterAddress(address)
+	address, err := printer.Address(address)
 	if err != nil {
 		return err
 	}
 	h.service.Station.SetPrinter(printer.NewNetwork(address))
 	return nil
-}
-
-// PrinterAddress completes an address that someone typed, or says that it can't
-// be one.
-func PrinterAddress(typed string) (string, error) {
-	bad := errors.New("That isn't an IP address or a hostname, such as 192.168.1.50.")
-	typed = strings.TrimSpace(typed)
-	host, port, err := net.SplitHostPort(typed)
-	if err != nil {
-		host, port = strings.Trim(typed, "[]"), "9100"
-	}
-	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
-		return "", bad
-	}
-	if net.ParseIP(host) == nil {
-		u, err := url.Parse(fmt.Sprintf("http://%s/", host))
-		if err != nil || host == "" || u.Host != host || strings.ContainsAny(host, ":@ ") {
-			return "", bad
-		}
-	}
-	return net.JoinHostPort(host, port), nil
 }
 
 // PrinterChanged looks at the printer now, after its cable was plugged in or

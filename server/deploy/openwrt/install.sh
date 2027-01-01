@@ -26,10 +26,12 @@ put() {
 	chmod 755 "$2.new"
 	mv "$2.new" "$2"
 }
-put orderpadd /usr/lib/orderpad/orderpadd
+put orderpad-station /usr/lib/orderpad/orderpad-station
 put printer-network.sh /usr/lib/orderpad/printer-network.sh
 put orderpad.sh /usr/bin/orderpad
 put orderpad.init /etc/init.d/orderpad
+# The program's name in earlier versions.
+rm -f /usr/lib/orderpad/orderpadd
 # Settings already on the router are kept.
 [ -f /etc/config/orderpad ] || cp orderpad.config /etc/config/orderpad
 

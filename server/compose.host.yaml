@@ -1,7 +1,8 @@
 # Puts the station straight on this computer's network, so tablets can find it by
-# name. For Linux: Docker Desktop keeps the announcements inside. Set ORDERPAD_NAME in .env and name both files:
+# name. For Linux: Docker Desktop keeps the announcements inside. Set ORDERPAD_NAME in .env and
+# name both files, and compose.build.yaml between them when building from source:
 #
-#   docker compose -f compose.yaml -f compose.host.yaml up -d --build
+#   docker compose -f compose.yaml -f compose.host.yaml up -d
 services:
   station:
     network_mode: host

@@ -1,4 +1,4 @@
-# The order station as a container. compose.yaml builds and runs it.
+# Order Pad Station for Docker. compose.yaml runs it; compose.build.yaml builds it from here.
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -8,19 +8,19 @@ COPY internal internal
 ARG TARGETOS TARGETARCH
 ARG VERSION=dev
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-	go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o /orderpadd ./cmd/orderpadd && \
+	go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o /orderpad-station ./cmd/orderpad-station && \
 	install -d -m 700 /data
 
 # Nothing runs in this stage, so any computer can build it for any other.
 FROM alpine:3.25
 # A new volume on /data takes over this folder's owner.
 COPY --from=build --chown=10001:10001 /data /data
-COPY --from=build /orderpadd /usr/local/bin/orderpadd
+COPY --from=build /orderpad-station /usr/local/bin/orderpad-station
 USER 10001:10001
 ENV ORDERPAD_DATA=/data ORDERPAD_LISTEN=:8443
 VOLUME /data
 EXPOSE 8443
 # Asks the running station through its own socket.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD ["orderpadd", "access", "status"]
-ENTRYPOINT ["orderpadd"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD ["orderpad-station", "access", "status"]
+ENTRYPOINT ["orderpad-station"]
 CMD ["serve"]

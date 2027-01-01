@@ -1,8 +1,8 @@
 # Running the station on a GL-MT3000 router
 
-One place the station can run: directly on a GL.iNet GL-MT3000 (Beryl AX) travel router,
-without a container. The usual way is [the container](../README.md#run-the-station), on
-any computer with Docker. A router can also just be the Wi-Fi between the tablet and a
+An experiment: [Order Pad Station](../README.md#what-a-station-is) directly on a GL.iNet
+GL-MT3000 (Beryl AX) travel router, whose 64-bit ARM processor runs it without a container. The
+usual way is [Docker](../README.md#run-the-station), on any computer. A router can also just be the Wi-Fi between the tablet and a
 station that runs elsewhere, and then none of this is needed.
 
 Neither the app nor the station knows which it is. Everything special to the router is in
@@ -74,6 +74,7 @@ router's address, usually `192.168.8.1:8443`, or by the name in its [settings](#
 | --- | --- |
 | `orderpad access mint`, `cancel`, `status`, `revoke` | Sign-in codes and tablets |
 | `orderpad backup /tmp/backup` | Copies the database and certificate into a new folder |
+| `orderpad settings` | Shows what it runs with. To change that, see [Settings](#settings) |
 | `logread -e orderpad` | The station's log: no names, orders or codes |
 
 To update later, repeat steps 1 and 2. Orders, tablets and settings are kept.

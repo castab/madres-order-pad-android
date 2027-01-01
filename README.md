@@ -3,21 +3,28 @@
 An order pad for Madres Taco Shop that works with no internet connection:
 
 - an **Android tablet** app (Samsung Galaxy Tab S6 Lite) that takes the order, and
-- an **order station**, a small Go service that keeps the database, numbers the
-  orders and drives an Epson TM-T88V. In the app it can also drive a Star TSP143IIIU over USB,
-  which [has printed on a real one but isn't fully checked yet](#a-star-tsp143iiiu).
+- a **station** that saves, numbers and prints it.
 
-The station is also built into the app, so there are two ways to run it:
+## What a station is
 
-| | Runs the station | For |
-| --- | --- | --- |
-| [**A tablet by itself**](#use-a-tablet-by-itself), as the app starts | The tablet, with the printer on its USB port or on the network. Other tablets can join it | One tablet, or a few |
-| [**A station of its own**](#run-the-station) | [A container](#run-the-station) on any computer the tablets can reach, or [a router](docs/ROUTER.md) | Many tablets, or records kept off the tablets |
+A **station** is the one place that keeps the orders and runs the receipt printer. Devices only
+talk to the station. They never need to know which database it uses or which printer it has.
+
+Every setup has one, and there are two kinds:
+
+| | Runs on | For | Receipt printer |
+| --- | --- | --- | --- |
+| [**Station on a tablet**](#use-a-tablet-by-itself), built into the app | The tablet itself. Other tablets can join it | One tablet, or a few | Epson TM-T88V by USB cable or network, or a Star TSP143IIIU by USB cable, which [isn't fully checked yet](#a-star-tsp143iiiu) |
+| [**Order Pad Station**](#run-the-station), a **standalone** station | [Docker](#run-the-station) on any computer the tablets can reach. Also, as an experiment, [a GL-MT3000 router](docs/ROUTER.md) | Many tablets, or records kept off the tablets | Epson TM-T88V by network |
+
+A tablet that is the station is wired to the printer itself, so only there does the app ask for a
+printer's model and connection. Installers of Order Pad Station for Windows and Linux are planned.
+Until then it also runs there [by hand](#try-it-on-this-computer).
 
 ```mermaid
 flowchart LR
     tablet["<b>Tablet</b><br/>builds the order"]
-    station["<b>Station</b><br/>orderpadd: database,<br/>order numbers, menu,<br/>tally, ticket layout"]
+    station["<b>Station</b><br/>database,<br/>order numbers, menu,<br/>tally, ticket layout"]
     printer["<b>TM-T88V printer</b>"]
     tablet -- "HTTPS, to an IP address<br/>or hostname" --> station
     station -- "Ethernet, port 9100" --> printer
@@ -56,7 +63,7 @@ These are from a tablet emulator with a simulated printer.
 | Folder | Holds |
 | --- | --- |
 | `android/` | The tablet app (Gradle project) |
-| `server/` | The station (Go module), its container, router scripts and test fixtures |
+| `server/` | Order Pad Station (Go module), which is also built into the app, its container, router scripts and test fixtures |
 | `docs/` | These notes, and the [website](#website-and-privacy-policy) |
 
 ## Prerequisites
@@ -152,7 +159,7 @@ For development, the station also runs straight from its source, on Windows too.
 **1. Start the station** from the `server` folder. This one prints nothing:
 
 ```powershell
-go run ./cmd/orderpadd serve -printer sim -listen 127.0.0.1:8443 -data data
+go run ./cmd/orderpad-station serve -printer sim -listen 127.0.0.1:8443 -data data
 ```
 
 For the real printer, connect it to your network and use its address instead of
@@ -161,7 +168,7 @@ For the real printer, connect it to your network and use its address instead of
 **2. Make a sign-in code**, in a second terminal in the `server` folder:
 
 ```powershell
-go run ./cmd/orderpadd access mint -no-print -data data
+go run ./cmd/orderpad-station access mint -no-print -data data
 ```
 
 **3. Start the tablet emulator** and install the app from the `android` folder. A
@@ -208,9 +215,10 @@ and flipping between them leaves the order being built as it was.
 
 ## Run the station
 
-The station runs in a container on anything with Docker that stays on during service and
+**Order Pad Station for Docker** runs on anything with Docker that stays on during service and
 can reach the printer: a small computer, a server, a laptop. Tablets only need to reach its
-address. From the `server` folder:
+address. No version has been published for download yet, so these commands build it from
+source. From the `server` folder:
 
 **1. Name the printer.** Copy the settings file, then set `ORDERPAD_PRINTER` in `.env` to
 the printer's IP address or hostname (its status sheet shows the address), or leave `sim`
@@ -223,7 +231,7 @@ Copy-Item .env.example .env
 **2. Build and start it:**
 
 ```powershell
-docker compose up -d --build
+docker compose -f compose.yaml -f compose.build.yaml up -d --build
 ```
 
 It starts again by itself with Docker. To update it, run the same command after `git pull`:
@@ -232,7 +240,7 @@ orders, tablets and settings are kept, and an older app keeps working with a new
 **3. Make a sign-in code** and [sign the tablet in](#sign-tablets-in):
 
 ```powershell
-docker compose exec station orderpadd access mint -no-print
+docker compose exec station orderpad-station access mint -no-print
 ```
 
 **4. Let tablets find it by name** (optional). Without this, tablets sign in by typing the
@@ -241,7 +249,7 @@ keeps that inside. On Linux, set `ORDERPAD_NAME` in `.env`, then put the contain
 on the computer's network ("host mode") by naming both files each time:
 
 ```powershell
-docker compose -f compose.yaml -f compose.host.yaml up -d --build
+docker compose -f compose.yaml -f compose.build.yaml -f compose.host.yaml up -d --build
 ```
 
 The port is then `ORDERPAD_LISTEN`, not `ORDERPAD_PUBLISH`. The same goes for any system that can
@@ -262,11 +270,12 @@ These belong to the station. The app knows none of them, only the station's addr
 | `ORDERPAD_PUBLISH` | Where tablets connect: a port, or `ADDRESS:PORT` to serve one network only. Usually `8443` |
 | `ORDERPAD_NAME` | The name tablets find it by. Without one it isn't announced. Only with `compose.host.yaml` |
 | `ORDERPAD_LISTEN` | Where it listens with `compose.host.yaml`: `:PORT` or `ADDRESS:PORT`. Usually `:8443` |
-| `ORDERPAD_VERSION` | The version it reports, read when building. Optional, such as the output of `git describe --always` |
+| `ORDERPAD_VERSION` | Which published version to run; without it, the latest. With `compose.build.yaml`, the version it reports, such as the output of `git describe --always` |
 
 On the router the same settings are in [a file there](docs/ROUTER.md#settings). Run by hand,
 the program takes `-printer`, `-listen`, `-name` and `-data`, or
 `ORDERPAD_PRINTER`, `ORDERPAD_LISTEN`, `ORDERPAD_NAME` and `ORDERPAD_DATA`.
+`orderpad-station settings` shows what a running station uses.
 
 **The database has no address to set.** It is an SQLite file that only the station opens,
 kept with the station's key in the Docker volume `orderpad_data`. `docker compose down -v`
@@ -284,7 +293,7 @@ kept with the station's key in the Docker volume `orderpad_data`. `docker compos
 ### Back up and move
 
 ```powershell
-docker compose exec station orderpadd backup /tmp/backup
+docker compose exec station orderpad-station backup /tmp/backup
 ```
 
 ```powershell
@@ -300,11 +309,11 @@ ignores it here.
 first start:
 
 ```powershell
-docker compose run --rm --build --user root --entrypoint sh -v "${PWD}/backup:/backup:ro" station -c "cp /backup/* /data/ && chown 10001:10001 /data/* && chmod 600 /data/*"
+docker compose -f compose.yaml -f compose.build.yaml run --rm --build --user root --entrypoint sh -v "${PWD}/backup:/backup:ro" station -c "cp /backup/* /data/ && chown 10001:10001 /data/* && chmod 600 /data/*"
 ```
 
 ```powershell
-docker compose up -d
+docker compose -f compose.yaml -f compose.build.yaml up -d
 ```
 
 It is then the same station to the tablets: on each, use
@@ -339,10 +348,11 @@ In the `server` folder, after `docker compose exec station`:
 
 | Command | Does |
 | --- | --- |
-| `orderpadd access mint` | Prints a sign-in slip (`-no-print` shows the code instead) |
-| `orderpadd access cancel` | Ends an unused code. Tablets stay signed in |
-| `orderpadd access status` | Lists tablets and unused codes |
-| `orderpadd access revoke ID` (or `all`) | Signs tablets out and cancels unused codes |
+| `orderpad-station access mint` | Prints a sign-in slip (`-no-print` shows the code instead) |
+| `orderpad-station access cancel` | Ends an unused code. Tablets stay signed in |
+| `orderpad-station access status` | Lists tablets and unused codes |
+| `orderpad-station access revoke ID` (or `all`) | Signs tablets out and cancels unused codes |
+| `orderpad-station menu` | Offers these from a numbered list |
 
 `docker compose logs` shows the station's log: no names, orders or codes.
 
@@ -864,6 +874,7 @@ Ethernet (2026-12-24):
 | Moving the station by hand, as [described](#back-up-and-move), with the emulator app (2026-12-26) | Backup restored into a second container. A wrong address was refused and the old one kept. **Change address** to the new one, by hostname, kept the sign-in and the order in progress, which then printed (simulated) |
 | Router package in an ARM64 Alpine container, with stand-ins for `uci` and `procd` | Install, reinstall, pairing, an order to the simulated printer, backup, and the printer-network script's apply and undo |
 | Router package on plain OpenWrt 21.02.7 in the [virtual router](docs/ROUTER.md#practice-on-a-virtual-router) (2026-12-25) | Install, start at power-on, restart after a crash, update, a firmware-upgrade backup restored onto a fresh router, and the printer-network script's apply and undo. Installed again on 2026-12-26 without the app package it used to carry. Its `printer` (by hostname) and `listen` settings took effect and survived an update |
+| The station under its new name, `orderpad-station`, simulated printer (2027-01-01): Go tests on Windows and, for the program itself, in a Linux container; then an update over the version before, in a container and on the virtual router | All passed. Both stayed the same station, with the same key. Status, settings, backup and sign-in codes work in both, and it restarts after a crash on the virtual router. No tablet was signed in, so sign-ins and orders across the update were not tried |
 
 Not verified:
 
