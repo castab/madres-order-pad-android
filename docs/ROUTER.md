@@ -18,24 +18,26 @@ The router needs its stock firmware (OpenWrt based), SSH as `root` with your adm
 password, and its normal router mode. Set a strong admin password: the router's
 settings page is open to anyone on its Wi-Fi.
 
-**1. Build the package** (writes `server\dist\openwrt`), from the repository folder:
+**1. Get the package,** `orderpad-station-gl-mt3000.tar.gz`. None has been published yet; once one
+is, it will be on the [releases page](https://github.com/castab/madres-order-pad-android/releases).
+Until then build it, which needs Go, from the repository folder:
 
 ```powershell
 .\server\deploy\build.ps1
 ```
 
-**2. Copy it over and install.** `-O` is needed because the router has no SFTP:
+```powershell
+cd server\dist\openwrt
+```
+
+**2. Copy it over and install,** from the folder it is in. `-O` is needed because the router has no SFTP:
 
 ```powershell
-ssh root@192.168.8.1 "rm -rf /tmp/orderpad"
+scp -O orderpad-station-gl-mt3000.tar.gz root@192.168.8.1:/tmp/
 ```
 
 ```powershell
-scp -O -r server\dist\openwrt root@192.168.8.1:/tmp/orderpad
-```
-
-```powershell
-ssh root@192.168.8.1 "sh /tmp/orderpad/install.sh"
+ssh root@192.168.8.1 "tar -xzf /tmp/orderpad-station-gl-mt3000.tar.gz -C /tmp && sh /tmp/orderpad-station-gl-mt3000/install.sh"
 ```
 
 **3. Give the printer its own network.** Connect to the router **over Wi-Fi** for

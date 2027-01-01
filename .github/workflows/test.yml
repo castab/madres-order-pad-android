@@ -1,10 +1,19 @@
 # Tests the station. The install jobs install it for real, on machines that GitHub throws
-# away afterwards. The Android app isn't built here.
+# away afterwards. The Android app isn't built here. release.yml runs this too, to build and
+# test the files that it releases.
 name: Station tests
 
 on:
   push:
+    # Not tags: release.yml tests those.
+    branches: ['**']
   pull_request:
+  workflow_call:
+    inputs:
+      version:
+        description: The version to build, whose files are kept for the release
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -19,6 +28,8 @@ defaults:
 
 env:
   GOTOOLCHAIN: local
+  # The install jobs update to this one from 0.0.1.
+  VERSION: ${{ inputs.version || '0.0.2' }}
 
 jobs:
   go:
@@ -51,8 +62,41 @@ jobs:
       - if: runner.os == 'Linux'
         run: go test -tags cgosqlite ./internal/store
 
-  linux:
+  linux-build:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    name: Build for Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Check the scripts
+        run: shellcheck -s sh deploy/linux/*.sh deploy/docker/*.sh
+      - name: Build two versions
+        run: |
+          sh deploy/linux/build.sh 0.0.1
+          mv dist/linux dist/linux-first
+          sh deploy/linux/build.sh "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-first
+          path: server/dist/linux-first
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux
+          path: server/dist/linux
+          if-no-files-found: error
+          retention-days: 7
+
+  linux:
+    needs: linux-build
     name: Install on Linux (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -64,20 +108,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
-      - name: Check the scripts
-        run: shellcheck -s sh deploy/linux/*.sh
-      - name: Build two versions
-        run: |
-          sh deploy/linux/build.sh 0.0.1
-          mv dist/linux "$RUNNER_TEMP/first"
-          sh deploy/linux/build.sh 0.0.2
-          mv dist/linux "$RUNNER_TEMP/second"
+          name: linux-first
+          path: server/dist/linux-first
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux
+          path: server/dist/linux
       - name: Install, update and remove
-        run: sudo env CI=true sh deploy/linux/test.sh "$RUNNER_TEMP/first" "$RUNNER_TEMP/second"
+        run: sudo env CI=true sh deploy/linux/test.sh dist/linux-first dist/linux "$VERSION"
 
   windows:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
@@ -105,10 +145,17 @@ jobs:
       - name: Build two versions
         shell: powershell
         run: |
-          foreach ($version in '0.0.1', '0.0.2') {
+          foreach ($version in '0.0.1', $env:VERSION) {
               .\deploy\windows\build.ps1 -Version $version
               Copy-Item "dist\windows\OrderPadStation-Setup-$version.exe" $env:RUNNER_TEMP
           }
       - name: Install, update and remove
         shell: powershell
-        run: .\deploy\windows\test.ps1 "$env:RUNNER_TEMP\OrderPadStation-Setup-0.0.1.exe" "$env:RUNNER_TEMP\OrderPadStation-Setup-0.0.2.exe"
+        run: .\deploy\windows\test.ps1 "$env:RUNNER_TEMP\OrderPadStation-Setup-0.0.1.exe" "$env:RUNNER_TEMP\OrderPadStation-Setup-$env:VERSION.exe"
+      - if: inputs.version
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: ${{ runner.temp }}/OrderPadStation-Setup-${{ inputs.version }}.exe
+          if-no-files-found: error
+          retention-days: 7

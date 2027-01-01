@@ -20,3 +20,6 @@ server/Dockerfile text eol=lf
 # These go into the Linux archive, which may be built on Windows.
 server/cmd/orderpad-station/station.conf text eol=lf
 server/deploy/linux/** text eol=lf
+
+# These run on Linux, and may be edited on Windows.
+server/deploy/docker/** text eol=lf

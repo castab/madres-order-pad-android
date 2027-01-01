@@ -3,9 +3,9 @@
 # station, AND DELETES ITS DATA. Only for a computer that is thrown away afterwards, such as
 # GitHub's. As root, with CI=true, curl and python3:
 #
-#   test.sh FIRST SECOND
+#   test.sh FIRST SECOND VERSION
 #
-# Both are folders that build.sh made, of two versions: 0.0.1 and 0.0.2.
+# Both are folders that build.sh made: FIRST of version 0.0.1, and SECOND of VERSION.
 set -eu
 [ "${CI:-}" = true ] || {
 	echo "This installs a station and deletes its data. Set CI=true on a computer that may lose it." >&2
@@ -13,6 +13,7 @@ set -eu
 }
 first="$(cd "$1" && pwd)"
 second="$(cd "$2" && pwd)"
+version="$3"
 data=/var/lib/orderpad-station
 settings=/etc/orderpad-station
 for path in "$data" "$settings" /usr/local/bin/orderpad-station; do
@@ -141,7 +142,7 @@ x86_64) arch=amd64 ;;
 esac
 tar -xzf "$second/orderpad-station-linux-$arch.tar.gz" -C "$work"
 "$work/orderpad-station-linux-$arch/install.sh" >/dev/null
-shows 0.0.2 orderpad-station version
+shows "$version" orderpad-station version
 shows "printer.example:9100" orderpad-station settings
 [ "$(check)" = "$station" ] || fail "it became another station"
 

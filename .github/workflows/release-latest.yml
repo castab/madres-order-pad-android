@@ -1,0 +1,40 @@
+# When a station release is published, the container image "latest" moves to it, as
+# GitHub's own "latest" does for the other downloads. Previews never become the latest.
+name: Station latest image
+
+on:
+  release:
+    types: [released]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: station-latest
+
+jobs:
+  latest:
+    name: Move latest
+    if: startsWith(github.event.release.tag_name, 'station-v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      IMAGE: ghcr.io/castab/orderpad-station
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - shell: bash
+        run: |
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          if [ "$latest" != "$TAG" ]; then
+              echo "::notice::$latest is still the latest release, so the image stays there too."
+              exit 0
+          fi
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:${TAG#station-v}"
+          docker logout ghcr.io
+          if ! docker buildx imagetools inspect "$IMAGE:latest"; then
+              echo "::error::The image isn't public, so nobody can download it. On GitHub: your profile > Packages > orderpad-station > Package settings > Change visibility."
+              exit 1
+          fi

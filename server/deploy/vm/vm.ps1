@@ -2,7 +2,7 @@
 # ARM machine, in a Docker container. See docs\ROUTER.md.
 #
 #   vm.ps1           makes it the first time, and starts it
-#   vm.ps1 install   installs server\dist\openwrt on it, as on a real router
+#   vm.ps1 install   installs the package in server\dist\openwrt on it, as on a real router
 param([ValidateSet('start', 'install')][string]$Action = 'start')
 $ErrorActionPreference = 'Stop'
 
@@ -17,15 +17,14 @@ function Invoke-Docker {
 }
 
 if ($Action -eq 'install') {
-    $package = Join-Path $server 'dist\openwrt'
-    if (-not (Test-Path (Join-Path $package 'install.sh'))) {
+    $package = Join-Path $server 'dist\openwrt\orderpad-station-gl-mt3000.tar.gz'
+    if (-not (Test-Path $package)) {
         throw 'There is no package to install: run server\deploy\build.ps1 first.'
     }
-    Invoke-Docker exec $name rm -rf /tmp/package
-    Invoke-Docker cp $package "${name}:/tmp/package"
-    Invoke-Docker exec $name ssh router 'rm -rf /tmp/orderpad'
-    Invoke-Docker exec $name scp -O -r /tmp/package router:/tmp/orderpad
-    Invoke-Docker exec $name ssh router 'sh /tmp/orderpad/install.sh'
+    Invoke-Docker cp $package "${name}:/tmp/package.tar.gz"
+    Invoke-Docker exec $name ssh router 'rm -rf /tmp/orderpad-station-gl-mt3000'
+    Invoke-Docker exec $name scp -O /tmp/package.tar.gz router:/tmp/orderpad-station-gl-mt3000.tar.gz
+    Invoke-Docker exec $name ssh router 'tar -xzf /tmp/orderpad-station-gl-mt3000.tar.gz -C /tmp && sh /tmp/orderpad-station-gl-mt3000/install.sh'
     return
 }
 

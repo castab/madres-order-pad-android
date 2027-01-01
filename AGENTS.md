@@ -33,6 +33,7 @@ print protocol. Behavior was modeled on the web app
 | `docs/index.html`, `docs/privacy.html` | The public website. The app's privacy policy is built from the second |
 | `server/Dockerfile`, `compose*.yaml` | Order Pad Station for Docker; settings in `.env` (see `.env.example`). `compose.build.yaml` builds it from source |
 | `server/deploy/windows`, `server/deploy/linux` | The installers and their builds. On Windows the program sets itself up: `service_windows.go` |
+| `.github/workflows` | The station's tests, and its releases from `station-v*` tags. `server/deploy/release-notes.md` is what a release says |
 | `server/deploy/build.ps1`, `openwrt`, `vm` | Only for the GL-MT3000: its build, OpenWrt scripts, and a virtual router to try them on |
 
 ## Check your work
@@ -84,6 +85,10 @@ go run ./cmd/orderpad-station serve -printer sim -listen 127.0.0.1:8443 -data da
   **deletes the station's data**. Don't run them on the development machine unless asked: GitHub runs
   both on every push (`.github/workflows/test.yml`), and a container with systemd does for the Linux one.
 - Never change `AppId` in `setup.iss`, the service's name or its folders: updates find the station by them.
+- A `station-v*` tag starts a public release. Push one, or publish a draft, only when asked.
+- `releases/latest` on GitHub has to stay a station release: `install.sh` and the image's `latest` follow
+  it. Don't publish the app there as the latest.
+- Keep the names of the release's files: the installer and the docs download them by name.
 - Change the router or the real station, or delete station data, only when asked.
 - Release APKs and bundles need the owner's upload key, named in `android/keystore.properties`
   or the environment (see the README), and fail without it. Never read or write that file, or

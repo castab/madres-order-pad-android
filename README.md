@@ -216,8 +216,10 @@ and flipping between them leaves the order being built as it was.
 
 **Order Pad Station for Docker** runs on anything with Docker that stays on during service and
 can reach the printer: a small computer, a server, a laptop. Tablets only need to reach its
-address. No version has been published for download yet, so these commands build it from
-source. From the `server` folder:
+address. **No version has been published for download yet**, so these commands build it from
+source. Once one is, leave `-f compose.yaml -f compose.build.yaml` and `--build` out of them, and
+`compose.yaml` from the [releases](https://github.com/castab/madres-order-pad-android/releases)
+with a `.env` beside it is all it takes. From the `server` folder:
 
 **1. Name the printer.** Copy the settings file, then set `ORDERPAD_PRINTER` in `.env` to
 the printer's IP address or hostname (its status sheet shows the address), or leave `sim`
@@ -263,6 +265,7 @@ computer's network. There, type the address, or run the station
 
 Without Docker, Order Pad Station installs as a service that starts with the computer, before
 anyone signs in. **The installers aren't published for download yet**; they are built from source.
+Once they are, they will be on the [releases page](https://github.com/castab/madres-order-pad-android/releases).
 
 | | Windows 10 (1809) or 11, 64-bit | Linux with systemd, 64-bit Intel, AMD or ARM |
 | --- | --- | --- |
@@ -457,6 +460,41 @@ updates and removes the station there for real, with the simulated printer. The 
 `server/testdata/golden` holds the exact lines and printer bytes the Go tests require
 of the station. The text rules and slips are as the earlier Kotlin formatter produced
 them; the kitchen tickets are the station's own layout.
+
+## Publish a station release
+
+GitHub builds the downloads: the Windows installer, the Linux archives and `install.sh`, the router
+package, `compose.yaml`, and the container image `ghcr.io/castab/orderpad-station`. The app isn't
+among them: it is [signed and built by hand](#sign-a-release).
+
+**1. Tag a commit on `main`** with the next version. This starts [the release build](.github/workflows/release.yml):
+
+```powershell
+git tag station-v1.0.0 origin/main
+```
+
+```powershell
+git push origin station-v1.0.0
+```
+
+It runs the tests, installs, updates and removes the station from the very files it will offer,
+pushes the image under its version number, and leaves a **draft** release that only you can see. A
+version with a suffix, such as `station-v1.0.0-beta.1`, becomes a preview, which nobody gets
+without asking for it by name.
+
+**2. Make the image public,** the first time only, if the build warns that it isn't: on GitHub, your
+profile > **Packages** > **orderpad-station** > **Package settings** > **Change visibility**.
+
+**3. Read the draft and publish it,** on the releases page. From then on it is the latest version
+for everyone: `install.sh` downloads it, and [a second build](.github/workflows/release-latest.yml)
+moves the image's `latest` to it. Nothing updates a station by itself.
+
+If a build fails, nothing was offered to anyone. Run it again from its page if the cause was
+passing; otherwise fix it on `main` and use the next version. A version that is published can't be
+built again.
+
+Pushing a branch that changes the packaging runs the same build as a trial that publishes nothing. Its files
+are at the bottom of the run's page for 7 days.
 
 ## Website and privacy policy
 
@@ -904,6 +942,7 @@ Ethernet (2026-12-24):
 | The Windows installer on Windows 11, simulated printer (2027-01-01) | Installs without questions, and refuses without a usable printer address. The service runs under its own account and restarts after a crash. An ordinary user can't read its folder or use its commands. Settings, backup, an update, and removal with and without the orders work, and the same station comes back after installing again. Its questions page was only looked at |
 | The Linux installer in a Debian container with systemd, simulated printer (2027-01-01) | The same checks, and also: installs through a pipe from a web address, with questions or options, and changes nothing after a wrong checksum, on OpenWrt, or without root |
 | Both installers on GitHub's own machines: Windows Server 2025, and Ubuntu 24.04 on x86-64 and on ARM64 (2027-01-01) | Installing, updating, removing and the checks above, by the scripts that now run on every push |
+| The parts of a release, on the development computer, simulated printer (2027-01-01) | The router package, as one archive, installs on the virtual router. The image, for both processors, went to a local registry, where `latest` was moved to it; started by `compose.yaml` alone, it answers, makes codes, and stays the same station in a new container |
 
 Not verified:
 
@@ -919,6 +958,8 @@ Not verified:
 - **The Windows and Linux installers:** a restart of the computer, a tablet reaching the station
   through the firewall, a real printer, a print in progress while Windows shuts down, Windows 10,
   other Linux distributions, and a small ARM computer such as a Raspberry Pi.
+- **Releases:** no version has been released, so the draft, the image on GitHub and downloading
+  from there are untried.
 - **The router:** GL.iNet's firmware and the real hardware, including whether Wi-Fi
   devices really can't reach the printer, and whether the printer gets its address
   if it powers up before the router is ready.
