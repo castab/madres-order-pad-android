@@ -65,13 +65,13 @@ These are from an Android emulator with a simulated printer.
 - [Architecture](docs/ARCHITECTURE.md)
 - [Running the station on a GL-MT3000 router](docs/ROUTER.md)
 - [More screenshots](docs/screenshots)
-- [Privacy policy](docs/privacy.html), also [in the app](#website-and-privacy-policy)
+- [Privacy policy](docs/privacy.html), also [in the app](#privacy-policy)
 
 | Folder | Holds |
 | --- | --- |
 | `android/` | The Android app (Gradle project) |
 | `server/` | Order Pad Station (Go module), which is also built into the app, its container, router scripts and test fixtures |
-| `docs/` | These notes, and the [website](#website-and-privacy-policy) |
+| `docs/` | These notes, and the [privacy policy](#privacy-policy) |
 
 ## Prerequisites
 
@@ -256,7 +256,7 @@ package, `compose.yaml`, and the container image `ghcr.io/castab/orderpad-statio
 among them: it is [signed and built by hand](#sign-a-release).
 
 **Before the first release,** take out what says that nothing is published: in this README,
-`docs/STATION.md`, `docs/ROUTER.md` and `docs/station.html`. Search them for "published".
+`docs/STATION.md` and `docs/ROUTER.md`. Search them for "published".
 
 **1. Tag a commit on `main`** with the next version. This starts [the release build](.github/workflows/release.yml):
 
@@ -287,13 +287,10 @@ built again.
 Pushing a branch that changes the packaging runs the same build as a trial that publishes nothing. Its files
 are at the bottom of the run's page for 7 days.
 
-## Website and privacy policy
+## Privacy policy
 
-`docs/index.html` is a short public page about the app, `docs/station.html` presents the ways to run
-a station, and `docs/privacy.html` is the app's privacy policy. The site is for information only: the app is
-distributed through Google Play internal testing, and Order Pad Station through this repository's
-releases page, which the site links to. The pages are plain HTML, with no scripts or outside requests.
-They claim only what [has been verified](#what-has-been-verified).
+`docs/privacy.html` is the app's privacy policy, and the project's only public web page. All other
+documentation is in this repository. The page is one plain HTML file, with no scripts or outside requests.
 
 In the app, the same policy is under **Order tools > Privacy policy**. It needs no network,
 printer or station.
@@ -314,14 +311,13 @@ write `&#160;`, not `&nbsp;`). The article can hold `header`, `div` and `section
 without bold or italics. For anything else, such as a list or a link, teach
 `GeneratePrivacyPolicy` in `android/app/build.gradle.kts` and the app's reader first.
 
-**How a change reaches people:** the website changes when GitHub Pages deploys the commit. An
+**How a change reaches people:** the public page changes once the commit is on `main` and published. An
 installed app keeps the copy it was built with until it is updated.
 
-**Publish the site** in the repository's **Settings > Pages**: **Deploy from a branch**, `main`,
-`/docs`, **Save**. That serves everything in `docs/`, the other notes and screenshots included.
-`docs/.nojekyll` has the files served as they are. The default addresses are
-<https://castab.github.io/madres-order-pad-android/> and
-<https://castab.github.io/madres-order-pad-android/privacy.html>.
+**The public page** is <https://castab.github.io/madres-order-pad-android/privacy.html>.
+[A workflow](.github/workflows/privacy-policy.yml) publishes that one file with GitHub Pages, for which
+**Settings > Pages > Source** has to be **GitHub Actions**. **Deploy from a branch** would put
+everything in `docs/` on the web.
 
 ## Sign a release
 

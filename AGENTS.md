@@ -32,7 +32,7 @@ print protocol. Behavior was modeled on the web app
 | `server/cmd/orderpad-station` | Order Pad Station: the service, its settings and its commands |
 | `server/mobile` | The station as a library for the app, built by Gradle's `buildStationLibrary` |
 | `server/internal` | Station packages, listed in the architecture note |
-| `docs/index.html`, `docs/station.html`, `docs/privacy.html` | The public website. The app's privacy policy is built from the last |
+| `docs/privacy.html` | The privacy policy, the only public web page. The app's copy is built from it |
 | `server/Dockerfile`, `compose*.yaml` | Order Pad Station for Docker; settings in `.env` (see `.env.example`). `compose.build.yaml` builds it from source |
 | `server/deploy/windows`, `server/deploy/linux` | The installers and their builds. On Windows the program sets itself up: `service_windows.go` |
 | `.github/workflows` | The station's tests, and its releases from `station-v*` tags. `server/deploy/release-notes.md` is what a release says |
@@ -115,7 +115,8 @@ go run ./cmd/orderpad-station serve -printer sim -listen 127.0.0.1:8443 -data da
 - An Android device never changes station by itself: signed out, it asks. It doesn't leave a station that
   answers while a print is unsettled.
 - A sign-in code shows only on the host device's own screen, by a direct call. No request returns one.
-- No prices, accounts or web pages in the app. The website in `docs/` only informs.
+- No prices, accounts or web pages in the app. There is no website: the documentation is this repository, and
+  `.github/workflows/privacy-policy.yml` publishes the privacy policy alone.
 - Customer names and request bodies are never logged.
 - The **Customer copy** switch stays as the user left it.
 - In the order on a kitchen ticket, white on black means only that a topping is left off.
