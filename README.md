@@ -902,7 +902,8 @@ Ethernet (2026-12-24):
 | Router package on plain OpenWrt 21.02.7 in the [virtual router](docs/ROUTER.md#practice-on-a-virtual-router) (2026-12-25) | Install, start at power-on, restart after a crash, update, a firmware-upgrade backup restored onto a fresh router, and the printer-network script's apply and undo. Installed again on 2026-12-26 without the app package it used to carry. Its `printer` (by hostname) and `listen` settings took effect and survived an update |
 | The station under its new name, `orderpad-station`, simulated printer (2027-01-01): Go tests on Windows and, for the program itself, in a Linux container; then an update over the version before, in a container and on the virtual router | All passed. Both stayed the same station, with the same key. Status, settings, backup and sign-in codes work in both, and it restarts after a crash on the virtual router. No tablet was signed in, so sign-ins and orders across the update were not tried |
 | The Windows installer on Windows 11, simulated printer (2027-01-01) | Installs without questions, and refuses without a usable printer address. The service runs under its own account and restarts after a crash. An ordinary user can't read its folder or use its commands. Settings, backup, an update, and removal with and without the orders work, and the same station comes back after installing again. Its questions page was only looked at |
-| The Linux installer in a Debian container with systemd, simulated printer (2027-01-01) | The same checks, and also: installs through a pipe from a web address, with questions or options, and changes nothing after a wrong checksum, on OpenWrt, or without root. The ARM64 build started under emulation |
+| The Linux installer in a Debian container with systemd, simulated printer (2027-01-01) | The same checks, and also: installs through a pipe from a web address, with questions or options, and changes nothing after a wrong checksum, on OpenWrt, or without root |
+| Both installers on GitHub's own machines: Windows Server 2025, and Ubuntu 24.04 on x86-64 and on ARM64 (2027-01-01) | Installing, updating, removing and the checks above, by the scripts that now run on every push |
 
 Not verified:
 
@@ -917,7 +918,7 @@ Not verified:
   on the S10e, upright and sideways (2026-12-28). The other screens weren't checked for this.
 - **The Windows and Linux installers:** a restart of the computer, a tablet reaching the station
   through the firewall, a real printer, a print in progress while Windows shuts down, Windows 10,
-  other Linux distributions, and a real ARM computer.
+  other Linux distributions, and a small ARM computer such as a Raspberry Pi.
 - **The router:** GL.iNet's firmware and the real hardware, including whether Wi-Fi
   devices really can't reach the printer, and whether the printer gets its address
   if it powers up before the router is ready.
