@@ -27,6 +27,14 @@ val commitCount = runCatching {
     }.standardOutput.asText.get().trim().toInt()
 }.getOrDefault(1)
 
+// Local builds use this version. A release tag names its own, with -PorderpadVersionName=X.Y.Z (see
+// docs/ANDROID_RELEASES.md). The station inside the app takes the same one.
+val appVersionName = providers.gradleProperty("orderpadVersionName").orElse("2.0.0").get().also {
+    require(Regex("""(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}""").matches(it)) {
+        "orderpadVersionName has to look like 2.0.1."
+    }
+}
+
 // The release key stays outside the repository. Its four values come together from the
 // environment if any is defined there, and otherwise from android/keystore.properties (see
 // the README). Problems found here only stop release packaging, in checkReleaseSigning.
@@ -69,7 +77,7 @@ android {
         minSdk = 29
         targetSdk = 36
         versionCode = providers.gradleProperty("orderpadVersionCode").orNull?.toInt() ?: commitCount
-        versionName = "2.0.0"
+        versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The processors the station's library is built for.
         ndk { abiFilters += stationAbis }

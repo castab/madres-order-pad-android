@@ -1,0 +1,219 @@
+# Releases the Android app to Google Play's internal testing track, and to nowhere else. The setup
+# and the steps of a release are in docs/ANDROID_RELEASES.md.
+#
+# A new tag such as android-v2.0.1 on main is tested, built, signed, verified and published. "Run
+# workflow" on main is a rehearsal: the same build with a throwaway key, and nothing to publish with.
+name: Android internal release
+
+on:
+  push:
+    tags: ['android-v*']
+  workflow_dispatch:
+
+permissions: {}
+
+# One release at a time, and never stopped by a newer one. GitHub keeps only the newest of those
+# that wait. Rehearsals have a group of their own, so that they can't push out a waiting release.
+concurrency:
+  group: android-internal-${{ github.event_name == 'push' && 'release' || 'rehearsal' }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GOTOOLCHAIN: local
+  PYTHONDONTWRITEBYTECODE: '1'
+  # Checks the finished bundle. It is made by Google, and is pinned here with its SHA-256.
+  BUNDLETOOL_URL: https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+  BUNDLETOOL_SHA256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
+
+jobs:
+  check:
+    name: Check the source
+    if: github.repository == 'castab/madres-order-pad-android'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      kind: ${{ steps.check.outputs.kind }}
+      version_name: ${{ steps.check.outputs.version_name }}
+      version_code: ${{ steps.check.outputs.version_code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: check
+        run: python3 android/tools/release/release.py check
+
+  test:
+    name: Test
+    needs: check
+    if: needs.check.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/android-tools
+      - name: Release tools
+        run: python3 android/tools/release/test_release.py
+      - name: Station
+        working-directory: server
+        run: |
+          go vet ./...
+          go test ./...
+          # The SQLite that the app uses.
+          go test -tags cgosqlite ./internal/store
+      - name: App tests and lint
+        working-directory: android
+        run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:lintDebug :app:lintRelease
+
+  rehearse:
+    name: Rehearse without publishing
+    needs: [check, test]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      VERSION_NAME: ${{ needs.check.outputs.version_name }}
+      VERSION_CODE: ${{ needs.check.outputs.version_code }}
+      BUNDLE: ${{ github.workspace }}/out/orderpad.aab
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/android-tools
+      - name: Compile
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon --no-configuration-cache --console=plain \
+              "-PorderpadVersionName=$VERSION_NAME" :app:buildReleasePreBundle :app:lintVitalRelease
+      - name: Sign with a throwaway key
+        id: sign
+        run: python3 android/tools/release/release.py rehearse --version-name "$VERSION_NAME" --bundle "$BUNDLE"
+      - name: Verify the bundle
+        env:
+          CERTIFICATE: ${{ steps.sign.outputs.certificate }}
+        run: |
+          curl --fail --silent --show-error --location --max-time 120 --output "$RUNNER_TEMP/bundletool.jar" "$BUNDLETOOL_URL"
+          echo "$BUNDLETOOL_SHA256  $RUNNER_TEMP/bundletool.jar" | sha256sum --check
+          python3 android/tools/release/release.py verify --bundle "$BUNDLE" --bundletool "$RUNNER_TEMP/bundletool.jar" \
+              --version-name "$VERSION_NAME" --version-code "$VERSION_CODE" --certificate "$CERTIFICATE"
+          echo "This was a **rehearsal**, signed with a throwaway key. Nothing was or can be published from it." >>"$GITHUB_STEP_SUMMARY"
+
+  sign:
+    name: Build and sign
+    needs: [check, test]
+    if: github.event_name == 'push' && github.ref_type == 'tag' && needs.check.outputs.kind == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: android-signing
+    permissions:
+      contents: read
+    outputs:
+      sha256: ${{ steps.verify.outputs.sha256 }}
+    env:
+      VERSION_NAME: ${{ needs.check.outputs.version_name }}
+      VERSION_CODE: ${{ needs.check.outputs.version_code }}
+      BUNDLE: ${{ github.workspace }}/out/orderpad.aab
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/android-tools
+      # Everything that can be built without the key is, so that little runs beside the key.
+      - name: Compile
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon --no-configuration-cache --console=plain \
+              "-PorderpadVersionName=$VERSION_NAME" :app:buildReleasePreBundle :app:lintVitalRelease
+      - name: Sign with the upload key
+        env:
+          ORDERPAD_KEYSTORE_BASE64: ${{ secrets.ORDERPAD_KEYSTORE_BASE64 }}
+          ORDERPAD_KEYSTORE_PASSWORD: ${{ secrets.ORDERPAD_KEYSTORE_PASSWORD }}
+          ORDERPAD_UPLOAD_CERT_SHA256: ${{ vars.ORDERPAD_UPLOAD_CERT_SHA256 }}
+        run: python3 android/tools/release/release.py sign --version-name "$VERSION_NAME" --bundle "$BUNDLE"
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/orderpad-signing"
+      - name: Verify the bundle
+        id: verify
+        env:
+          CERTIFICATE: ${{ vars.ORDERPAD_UPLOAD_CERT_SHA256 }}
+        run: |
+          curl --fail --silent --show-error --location --max-time 120 --output "$RUNNER_TEMP/bundletool.jar" "$BUNDLETOOL_URL"
+          echo "$BUNDLETOOL_SHA256  $RUNNER_TEMP/bundletool.jar" | sha256sum --check
+          python3 android/tools/release/release.py verify --bundle "$BUNDLE" --bundletool "$RUNNER_TEMP/bundletool.jar" \
+              --version-name "$VERSION_NAME" --version-code "$VERSION_CODE" --certificate "$CERTIFICATE"
+      # Anyone signed in to GitHub can download this from a public repository, for one day.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-bundle
+          path: ${{ env.BUNDLE }}
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  # Gets a Google login that lasts minutes, and never sees the signing key.
+  publish:
+    name: Publish to internal testing
+    needs: [check, test, sign]
+    if: github.event_name == 'push' && github.ref_type == 'tag' && needs.check.outputs.kind == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # Google's sign-in requires this name and this file's path: see step 4 of the setup.
+    environment: play-internal
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION_NAME: ${{ needs.check.outputs.version_name }}
+      VERSION_CODE: ${{ needs.check.outputs.version_code }}
+      BUNDLE_SHA256: ${{ needs.sign.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-bundle
+          path: ${{ runner.temp }}/bundle
+      - name: Check the bundle and the tag again
+        run: |
+          echo "$BUNDLE_SHA256  $RUNNER_TEMP/bundle/orderpad.aab" | sha256sum --check
+          python3 android/tools/release/release.py check
+      - id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 1800s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Publish
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+          PLAY_INTERNAL_TRACK: ${{ vars.PLAY_INTERNAL_TRACK }}
+        run: |
+          python3 android/tools/release/release.py publish --bundle "$RUNNER_TEMP/bundle/orderpad.aab" --sha256 "$BUNDLE_SHA256" \
+              --version-name "$VERSION_NAME" --version-code "$VERSION_CODE"
