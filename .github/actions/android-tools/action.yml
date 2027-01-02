@@ -1,0 +1,33 @@
+# Installs what builds the app: the JDK, the Go that server/go.mod asks for, and the Android
+# packages that android/app/build.gradle.kts names. Nothing comes from a cache of another run.
+name: Android tools
+description: Installs the tools that build the app
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: '25'
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: server/go.mod
+        cache: false
+    - name: Install the Android packages
+      shell: bash
+      run: |
+        build=android/app/build.gradle.kts
+        platform="$(sed -n 's/^ *compileSdk = \([0-9]*\)$/\1/p' "$build")"
+        tools="$(sed -n 's/^ *buildToolsVersion = "\([0-9.]*\)"$/\1/p' "$build")"
+        ndk="$(sed -n 's/^ *ndkVersion = "\([0-9.]*\)"$/\1/p' "$build")"
+        if [ -z "$platform" ] || [ -z "$tools" ] || [ -z "$ndk" ]; then
+            echo "::error::$build doesn't name its Android packages as expected."
+            exit 1
+        fi
+        # Since Android 16 a platform's package has a minor version too.
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-$platform.0" "build-tools;$tools" "ndk;$ndk" < <(yes) >/dev/null
+        test -f "$ANDROID_HOME/platforms/android-$platform.0/android.jar"
+        test -x "$ANDROID_HOME/build-tools/$tools/aapt2"
+        test -f "$ANDROID_HOME/ndk/$ndk/source.properties"

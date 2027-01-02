@@ -35,7 +35,8 @@ print protocol. Behavior was modeled on the web app
 | `docs/privacy.html` | The privacy policy, the only public web page. The app's copy is built from it |
 | `server/Dockerfile`, `compose*.yaml` | Order Pad Station for Docker; settings in `.env` (see `.env.example`). `compose.build.yaml` builds it from source |
 | `server/deploy/windows`, `server/deploy/linux` | The installers and their builds. On Windows the program sets itself up: `service_windows.go` |
-| `.github/workflows` | The station's tests, and its releases from `station-v*` tags. `server/deploy/release-notes.md` is what a release says |
+| `.github/workflows` | The station's tests, and its releases from `station-v*` tags. `server/deploy/release-notes.md` is what a release says. `android-internal.yml` releases the app to Google Play from `android-v*` tags |
+| `android/tools/release` | What that workflow runs: checks, signing and Google Play. Setup and use: [docs/ANDROID_RELEASES.md](docs/ANDROID_RELEASES.md) |
 | `server/deploy/build.ps1`, `openwrt`, `vm` | Only for the GL-MT3000: its build, OpenWrt scripts, and a virtual router to try them on |
 
 ## Check your work
@@ -88,6 +89,9 @@ go run ./cmd/orderpad-station serve -printer sim -listen 127.0.0.1:8443 -data da
   both on every push (`.github/workflows/test.yml`), and a container with systemd does for the Linux one.
 - Never change `AppId` in `setup.iss`, the service's name or its folders: updates find the station by them.
 - A `station-v*` tag starts a public release. Push one, or publish a draft, only when asked.
+- An `android-v*` tag sends the app to real testers' devices through Google Play. Never push one unless asked, and
+  never let that workflow write to a track other than internal testing. After changing `android/tools/release` or the
+  workflow, run `python tools\release\test_release.py` in `android/` (Python 3.11+, JDK). It contacts nobody.
 - `releases/latest` on GitHub has to stay a station release: `install.sh` and the image's `latest` follow
   it. Don't publish the app there as the latest.
 - Keep the names of the release's files: the installer and the docs download them by name.
@@ -109,7 +113,7 @@ go run ./cmd/orderpad-station serve -printer sim -listen 127.0.0.1:8443 -data da
   a lost answer is settled by asking the station what happened.
 - No internet at run time, so no cloud services. The station's clock is not trusted:
   order times come from the device, and the business day starts at 4:00 AM.
-- The app is installed and updated by USB cable. It knows a station that it joined only by its
+- The app is installed and updated by USB cable, or from Google Play's internal testing track. It knows a station that it joined only by its
   address and key, never what it runs on. The printer is that station's setting; only an Android device
   that is its own station chooses one.
 - An Android device never changes station by itself: signed out, it asks. It doesn't leave a station that

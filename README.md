@@ -243,7 +243,8 @@ go vet ./...
 ```
 
 On every push, [GitHub](.github/workflows/test.yml) runs these on Linux and Windows. It also installs,
-updates and removes the station there for real, with the simulated printer. The app's tests only run by hand.
+updates and removes the station there for real, with the simulated printer. The app's unit tests and lint run there
+only for [a release of the app](#release-the-app-to-google-play), or its rehearsal. Its screen tests only run by hand.
 
 `server/testdata/golden` holds the exact lines and printer bytes the Go tests require
 of the station. The text rules and slips are as the earlier Kotlin formatter produced
@@ -253,7 +254,7 @@ them; the kitchen tickets are the station's own layout.
 
 GitHub builds the downloads: the Windows installer, the Linux archives and `install.sh`, the router
 package, `compose.yaml`, and the container image `ghcr.io/castab/orderpad-station`. The app isn't
-among them: it is [signed and built by hand](#sign-a-release).
+among them: it goes [to Google Play](#release-the-app-to-google-play), or is [built by hand](#sign-a-release).
 
 **Before the first release,** take out what says that nothing is published: in this README,
 `docs/STATION.md` and `docs/ROUTER.md`. Search them for "published".
@@ -286,6 +287,18 @@ built again.
 
 Pushing a branch that changes the packaging runs the same build as a trial that publishes nothing. Its files
 are at the bottom of the run's page for 7 days.
+
+## Release the app to Google Play
+
+A tag such as `android-v2.0.1` on `main` releases the app to Google Play's **internal testing track**, and
+nowhere else. [GitHub](.github/workflows/android-internal.yml) tests, builds and signs that commit, checks the
+bundle, and publishes it. Testers who have opted in get the update from Google Play. Each release needs a newer commit than
+the last, since the version code is the number of commits.
+
+**Run workflow**, on the same workflow's page, rehearses all of it with a throwaway key and publishes nothing.
+
+[The release guide](docs/ANDROID_RELEASES.md) has the one-time setup of GitHub, Google Cloud and Play
+Console, the steps of a release, and what to do when one fails.
 
 ## Privacy policy
 
@@ -330,7 +343,7 @@ PowerShell; for macOS and Linux, see [the end of this section](#on-macos-and-lin
 | --- | --- |
 | **Debug key**, made by the Android tools on each computer | Debug builds only |
 | **Upload key**, which you make once and keep | The release APK and AAB built here. It shows Google Play that an upload is yours |
-| **App signing key**, which Google makes and keeps | The APKs that Google Play delivers. The first Play release is planned with Google's generated key |
+| **App signing key**, which Google makes and keeps | The APKs that Google Play delivers |
 
 Keep the older keys, this computer's `%USERPROFILE%\.android\debug.keystore` included: they
 identify apps already installed by USB, and may be needed to move those over.
@@ -483,7 +496,7 @@ key from there, nor from `-P` or `local.properties`. Copy the four values to
 | File, in `android` | For |
 | --- | --- |
 | `app/build/outputs/apk/release/app-release.apk` | [Installing by USB](#install-and-update-the-app) |
-| `app/build/outputs/bundle/release/app-release.aab` | Uploading by hand to Google Play Internal Testing |
+| `app/build/outputs/bundle/release/app-release.aab` | Uploading to Google Play by hand, if [the release from a tag](#release-the-app-to-google-play) can't be used |
 
 A failed build leaves any earlier file in place, so check that the build succeeded. That alone
 doesn't show whose key signed it, so check that too:
@@ -542,7 +555,7 @@ if (Test-Path -LiteralPath $exported) { throw 'That file already exists. Inspect
 The list, opened with the new password, must show this one alias, with the same SHA-256 as in
 the master keystore.
 
-**Building on a server (CI/CD) is planned, not set up.** When it is:
+**GitHub builds the app's releases** with a key exported like this. [The release guide](docs/ANDROID_RELEASES.md#3-give-github-the-upload-key) has how to store it:
 
 - The master keystore stays on this computer and in its backups. Neither it nor its password
   ever goes to a build server or a GitHub Actions workflow.
@@ -657,7 +670,8 @@ keytool -printcert -jarfile "$aab"
 
 ## Install and update the app
 
-The app is installed and updated by USB cable. [Name the signing key](#sign-a-release). On the
+The app is installed and updated by USB cable, as here, or [from Google Play](#release-the-app-to-google-play) for
+testers who have opted in. The two can't update each other. For USB, [name the signing key](#sign-a-release). On the
 device, enable Developer options and **USB debugging**, connect it, and from the `android`
 folder:
 
@@ -735,9 +749,12 @@ Ethernet (2026-12-24):
 | Moving a station with its backup, as [the guide](docs/STATION.md#move-it-to-another-computer) says, simulated printer (2027-01-01) | From Linux to a new Linux installation, and from Linux to Docker: the same station each time. No tablet was signed in |
 | The app's new wording, "device" rather than "tablet" and how to join a station (2027-01-01) | 132 unit tests and lint, 41 screen tests on the emulator, and the station's Go tests. By hand on the emulator: joined a station on the computer, and was joined |
 | Every screen at a phone's size, 360 by 760 dp, on the emulator, upright and sideways, with ordinary and 1.3 times larger text (2027-01-01) | Looked through in pictures, and what didn't fit was fixed. 47 screen tests with the app as it then was, and 132 unit tests and lint |
+| The tools that release the app to Google Play, on Windows (2027-01-01) | Their tests passed with throwaway keys and a pretend Google Play. A whole rehearsal by hand built, signed and verified a bundle, with the version it was given in the app and in the station for both processors. A wrong version, signer or added file was refused. 132 unit tests, debug and release lint, and `CheckReleaseSigning.java` passed |
 
 Not verified:
 
+- **Releasing the app to Google Play:** the workflow hasn't run on GitHub, and nothing has been sent to Google: the
+  sign-in, the permissions, the track's name and a real release are untried.
 - **The Star TSP143IIIU:** on a real one, only what the table above says. The rest of its
   [test sheet](docs/HARDWARE_TEST_SHEET.md#a-star-tsp143iiiu-over-usb) is open. The Go tests check
   its commands and answers against a pretend printer, written from Star's specification.
