@@ -1,26 +1,23 @@
 # Running the station on a GL-MT3000 router
 
-An experiment: [Order Pad Station](STATION.md#order-pad-station) directly on a GL.iNet
-GL-MT3000 (Beryl AX) travel router, whose 64-bit ARM processor runs it without a container. The
-usual way is [a computer](STATION.md#choose-one). A router can also just be the Wi-Fi between the device and a
-station that runs elsewhere, and then none of this is needed.
+Use this guide only to run [Order Pad Station](STATION.md#order-pad-station)
+on a GL.iNet GL-MT3000 (Beryl AX). If the router only provides Wi-Fi for an
+Android or computer station, skip this setup.
 
-Neither the app nor the station knows which it is. Everything special to the router is in
-`server/deploy`: `build.ps1` and `openwrt/`, and `vm/` to try them on.
+**Experimental.** The scripts have run on plain OpenWrt in a [virtual router](#practice-on-a-virtual-router).
+The physical router, GL.iNet firmware and printer isolation still need [hardware checks](HARDWARE_TEST_SHEET.md#router-install).
+
+The 64-bit ARM router runs the station directly. The build, OpenWrt scripts
+and virtual test environment live in `server/deploy`.
 
 ## Install
 
-**Not yet done on a real router.** The scripts have run on plain OpenWrt 21.02 in a
-[virtual router](#practice-on-a-virtual-router), not on GL.iNet's firmware, so treat
-the first install as a test.
+The procedure assumes stock firmware in router mode and SSH access as `root`.
+Choose a strong admin password. Anyone on the router's Wi-Fi can reach its settings page.
 
-The router needs its stock firmware (OpenWrt based), SSH as `root` with your admin
-password, and its normal router mode. Set a strong admin password: the router's
-settings page is open to anyone on its Wi-Fi.
-
-**1. Get the package,** `orderpad-station-gl-mt3000.tar.gz`. None has been published yet; once one
-is, it will be on the [releases page](https://github.com/castab/madres-order-pad-android/releases).
-Until then build it, which needs Go, from the repository folder:
+**1. Get the package.** Look for `orderpad-station-gl-mt3000.tar.gz` on the
+[station releases page](https://github.com/castab/madres-order-pad-android/releases).
+If unavailable, [install Go](DEVELOPMENT.md#prerequisites) and build it from the repository root.
 
 ```powershell
 .\server\deploy\build.ps1
@@ -63,7 +60,9 @@ it there. For a printer somewhere else, see [Settings](#settings).
 
 To put the LAN port back, run `printer-network.sh undo`, then reboot.
 
-**4. Check the fence** from a computer on the router's Wi-Fi. This must fail:
+**4. Verify printer isolation.** Run this on a computer connected to the router's
+Wi-Fi. Expect `TcpTestSucceeded` to be `False`. If it succeeds, clients can reach
+the printer directly. Resolve that before relying on isolation.
 
 ```powershell
 Test-NetConnection 192.168.192.168 -Port 9100
@@ -108,7 +107,7 @@ For example, to use another printer:
 ssh root@192.168.8.1 "uci set orderpad.main.printer=PRINTER && uci commit orderpad && /etc/init.d/orderpad restart"
 ```
 
-The data folder is always `/etc/orderpad`, so that firmware upgrades keep it.
+The data folder is `/etc/orderpad`. Keep a separate backup before firmware changes.
 
 ## Practice on a virtual router
 
