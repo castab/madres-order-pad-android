@@ -1,108 +1,116 @@
-# Operator checklist
+# Event checklist
 
-For an event. The station keeps the orders and prints them; the device takes them. Here the
-station runs on the [travel router](ROUTER.md). If yours is
-[Order Pad Station on a computer](STATION.md#order-pad-station), bring that too, on the same network as
-the device and the printer. Keep it on and awake, and where this page says to check the router, check
-that computer.
+Use one station for the whole event. It keeps the orders, assigns numbers and sends
+tickets to the kitchen. Other devices join that station over the local network.
 
-**With an Android device as the station,** you need no router: plug the printer into that device, or put
-both on one Wi-Fi. Keep it switched on and charged, as the other devices depend on it. See
-[Station on an Android device](STATION.md#station-on-an-android-device). Where this page says to check the
-router, check that device.
+[Before leaving](#before-leaving) · [Setup](#at-the-table) · [Orders](#each-order) · [Queue](#the-order-queue) · [Troubleshooting](#when-something-goes-wrong) · [Closeout](#after-the-event)
 
 ## Before leaving
 
-- [ ] Router and its power supply or power bank, printer and its power supply, and
-      an Ethernet cable packed.
-- [ ] Spare 80 mm paper rolls packed.
-- [ ] Device charged, and set to the correct date, time and time zone (tickets and
-      **Today** follow the device's clock).
-- [ ] If the device has never signed in, or was signed out: a sign-in code.
+- [ ] While online, check for [app updates](../README.md#install-and-update-the-app)
+      on every device. If you use a standalone station, update it first.
+- [ ] Charge each device. Check the date, time and time zone. The device clock
+      determines ticket times and the business day.
+- [ ] Pack the printer, power supply, spare 80 mm paper rolls, chargers and
+      the cables for your setup.
+- [ ] Decide which device or computer runs the station. Bring a backup way
+      to record orders if the printer or station fails.
+
+| Setup | Bring and check |
+| --- | --- |
+| Android station with USB | USB cable and OTG adapter. To charge while printing, use a compatible powered hub. |
+| Android station with a network printer | Local network, Ethernet cable for the Epson and the printer's address. |
+| Order Pad Station | Station computer, power, local network and Epson Ethernet connection. Keep the computer awake. |
+| Several ordering devices | A shared Wi-Fi network or hotspot that allows the devices to reach the station. |
+
+Using the experimental [GL-MT3000 station](ROUTER.md)? Bring its power supply and
+connect the Epson to the configured LAN port. Start the router before the printer.
 
 ## At the table
 
-1. Cable the printer to the router's **LAN** port. Load paper.
-2. Power the router, wait about a minute, then power the printer.
-3. Join the device to the router's Wi-Fi and stay on it, even though it says there
-   is no internet.
-4. Open **Madres Order Pad**. The chip in the top bar should say **Printer ready**.
-5. Tap the gear at the top right to open **Order tools**, then **Print test slip**.
-   It says **TEST — DO NOT PREPARE**. Check that it printed and cut.
-6. If this is a new event, also in **Order tools**: **Reset Today's tally** and, if
-   you want to start at #0001 again, **Reset order numbers**. The two are separate.
-
-A yellow **SIMULATED PRINTER** bar means the station is running without a real
-printer: nothing will print.
+1. Load paper and connect the printer to the station or network. Power everything on.
+   Keep the station running and connected to power throughout service.
+2. For a shared setup, join the local Wi-Fi. Stay connected even if Android reports
+   no internet. [Pair new devices](STATION.md#sign-devices-in) at the table.
+   Each sign-in code works once and expires after five minutes.
+3. On a new Android station, choose **Order tools → Printer**. Allow USB access
+   if prompted. Check that all ordering devices use the intended station.
+4. Look for **Printer ready**. A yellow **SIMULATED PRINTER** bar means no paper
+   ticket will print. Switch to the real printer before taking orders.
+5. Open **Order tools → Print test slip**. Confirm the printer prints and cuts
+   a slip marked **TEST — DO NOT PREPARE**.
+6. For a new event, record any totals you still need before using **Reset Today's tally**.
+   Use **Reset order numbers** separately if you want the next order to start at #0001.
+7. Choose whether to use **Customer copy** and the [order queue](#the-order-queue)
+   before the first order.
 
 ## Each order
 
-1. Tap a protein once per taco.
-2. To change toppings, tap the line. Choose **All** or **Just 1** when asked.
-3. Add sides. Use **+ New plate** for another plate.
-4. Add a name to call out, or leave it blank and call the number.
-5. **Print order**. The ticket goes to the cook. You can start tapping the next
-   order right away.
+1. Tap a protein once per taco. Tap a line to change toppings for **All** or **Just 1**.
+2. Add sides. Tap **+ New plate** for another person. New tacos go on the highlighted
+   plate. Editing a different plate selects it.
+3. Add a pickup name or leave it blank and call the order number. **Customer copy**
+   prints a numbered slip for the guest and stays set between orders.
+4. Tap **Print order** once. You can begin the next order while the station responds.
+   If the previous order returns, resolve it first. The new draft waits for you.
 
-New tacos go on the highlighted plate. Changing anything on another plate makes that
-one the highlighted plate.
-
-**Customer copy** is a switch that stays as you leave it. Turn it on when it gets
-busy and you stop asking for names: every order then also prints a numbered slip
-for the customer. Turn it off when things slow down.
-
-Removed the wrong line, or changed the toppings of too many tacos? Tap **Undo** in the
-message at the top. To start the whole
-order over, tap **Clear** beside **This order**; it asks first, and nothing prints.
-
-The screen stays on while the app is showing, so keep the device charged. Press the
-power button when you're done.
+Use **Undo** at the top to reverse a mistaken edit. **Clear** beside **This order**
+asks for confirmation and clears the draft without printing.
 
 ## The order queue
 
-For whoever is cooking or handing out. Switch it on in **Order tools > Order queue**;
-it comes on for every device. Then use **Order | Queue** at the top of the screen.
+Turn on **Order tools → Order queue** for the entire station. Switch between **Order**
+and **Queue** without losing your draft. An **!** beside **Order** means the last order
+on this device needs attention.
 
-- New orders appear on their own, oldest first. The time waiting turns yellow at 5
-  minutes and red at 10.
-- Tap **Done** when an order goes out. Tapped the wrong one? Tap **Undo** in the message
-  at the top, or beside the order in **Recently done** along the bottom. Swipe that row
-  sideways for older ones; it keeps the last 8.
-- "Not printed" on a card means the cook has no ticket for it.
-- Only orders sent while it is on join it, so you can start partway through the day.
-- Switched it off by mistake? Switch it on again: unfinished orders come back. Any sent
-  in between don't; find those in **Recent**.
-- **!** beside **Order** means that device's last order needs attention: flip back to it.
+- Work from the oldest order down. Wait times turn yellow at 5 minutes and red at 10.
+- A saved order can appear before the kitchen gets its ticket. Check the print status
+  on the card. A **Not printed** order still counts in **Today**.
+- Tap **Done** when handing out an order. To restore it for everyone, tap **Undo**
+  at the top or in **Recently done**. Swipe through the last eight completed orders.
+- Turning the queue off preserves unfinished orders for the same business day.
+  **Mark all done** clears them. Orders sent while the queue is off still print and
+  count toward the tally. Look for them in **Recent** on the device that sent them.
 
 ## When something goes wrong
 
-| On screen | Do this |
-| --- | --- |
-| **Can't reach station** | Check the device is on the router's Wi-Fi and the router has power. **Try again**. The order stays on the device. If the station has a new address: **Order tools > Station > Change address**. |
-| "Reconnecting to the station…" on the queue | The list may be out of date, and **Done** waits until it is back. Check the Wi-Fi and the router. |
-| **Cover open** or **Out of paper** | Fix it. The warning clears by itself in a few seconds, then **Print order** again. |
-| "The printer didn't answer…", or the printer isn't ready | Check the printer's power, cable, cover and paper. Then **Check printer**, then **Print order** again. |
-| **"This order was not sent"** | It came back in place of the order you had started, which is kept. Tap **Print order** to try again, or **Change this order**. Your next order returns after it. |
-| **Waiting to hear from the station** | The order may have printed. Look at the paper. Leave the order; the device asks again, or tap **Ask again**. |
-| **"#NNNN is saved but was not printed"** | Fix the printer, then **Reprint saved order**. **New order** drops it from the screen; the tacos stay in Today. |
-| **"Outcome unknown"** | **Look at the printer first.** Tick **I checked the output**. If the ticket is missing or cut off, **Reprint**; if it is complete, choose **New order** or **Continue without reprinting**. |
-| Customer or cook lost a ticket | **Reprint #NNNN** at the top right prints the last order again, marked **REPRINT**, with a customer slip if it had one the first time. For an older one, tap **Recent**, find it by number or name, and tap **Reprint** beside it. |
-| Someone asks what was on an order | **Recent**, then tap the order to see its plates and sides. It lists the last 50 sent from this device since it was signed in. |
-| "Plate N has sides but no tacos" | Nothing was printed. Add tacos to that plate or remove it, then **Print order** again. |
-| "Saving needs attention" / **Retry saving** | The device couldn't save the order being built. Tap **Retry saving**. |
-| **No printer yet** | This device is its own station. **Choose printer**, then pick how it is connected. |
-| **Allow the USB printer** | Tap **Allow USB access**, then **OK** in Android's question. |
-| An Android device that joined another can't reach it | Check that the other device is on, has the app open and is on the same Wi-Fi. |
-| The **Join a station** screen | The station signed this device out. Sign in with a new code; the order is still there. Don't choose **Use this device by itself** unless you mean to: its orders are then apart from the others'. |
+**Check the paper before reprinting a ticket that may have started.** The app never
+automatically sends a second print. The printer itself can finish a partial ticket
+after you close the cover or replace the roll.
 
-The device and station never send a print again by themselves. The printer can
-still finish one it was already given: if the cover is opened or the paper runs out
-**during** a print, the rest may come out once you fix it. Look before reprinting.
+### Did the order print?
+
+| Message | Next step |
+| --- | --- |
+| **Waiting to hear from the station** | Leave the order open. The device checks its status automatically. **Ask again** checks the same request. |
+| **Outcome unknown** | Check the output and tick **I checked the output**. For a missing or incomplete ticket, choose **Reprint**. For a complete ticket, select **New order** or **Continue without reprinting**. |
+| **#NNNN is saved but was not printed** | Fix the printer and choose **Reprint saved order**. **New order** leaves the saved order in the tally. |
+| **This order was not sent** | Choose **Change this order** or **Print order** after fixing the problem. The next draft returns afterward. |
+| Lost ticket | **Reprint #NNNN** prints the last order again, marked **REPRINT**, including any original customer copy. For an older order, use **Recent → Reprint**. |
+
+### Printer and connection problems
+
+| Message or symptom | Next step |
+| --- | --- |
+| **No printer yet** | This device hosts its own station. Tap **Choose printer** or join the station already in use. |
+| **Allow the USB printer** | Tap **Allow USB access**, then **OK** in the Android prompt. |
+| **Cover open**, **Out of paper** or no printer response | Check power, cable, cover and roll. Wait for the warning to clear or use **Check printer**. If the order was refused before printing, retry once ready. Otherwise use the table above. |
+| **Can't reach station** | Check the station's power and network. For an Android host, check that the app is open and the devices share Wi-Fi. Tap **Try again**. If the same station moved, use [Change address](STATION.md#the-network). |
+| **Reconnecting to the station…** | The queue may be out of date. Check connectivity and wait for it to reconnect before marking orders done. |
+| **Join a station** | Get a fresh code from the host. The draft is still on the device. **Use this device by itself** starts a separate order sequence. |
+| **Plate N has sides but no tacos** | Add a taco to that plate or remove the plate. Nothing printed. |
+| **Saving needs attention** | Tap **Retry saving** to save the current draft. |
+
+To check an order, open **Recent** on the device that sent it and tap its number or
+name. It shows up to 50 orders since this device signed in. Signing in again starts
+a new list. The station retains the saved orders.
 
 ## After the event
 
-- Note the **Today** totals if you want them; they restart at 4:00 AM.
-- Orders are on the router, or on the device that is the station: uninstalling the app there
-  erases them. For the router: A factory reset erases them; back it up first if you
-  want to keep them (see [the router guide](ROUTER.md)).
-- Unplug the printer before the router, or leave both off.
+- [ ] Resolve any pending prints and review unfinished orders with the kitchen.
+- [ ] Record **Today** totals before the business day changes at 4:00 AM.
+- [ ] Keep the Android host's app and data intact. Uninstalling it erases its
+      orders. For a standalone station, follow the [backup guide](STATION.md#back-up).
+      For a router, [save a copy off the router](ROUTER.md) before any reset.
+- [ ] Once printing is complete, turn off the printer before disconnecting the
+      network. Lock and recharge the devices.

@@ -1,50 +1,35 @@
-# The station
+# Set up and maintain a station
 
-A **station** is the one place that keeps the orders and runs the receipt printer. Devices only
-talk to the station. They never need to know which database it uses or which printer it has.
+One station saves all the orders for an event, assigns numbers and runs the printer.
+Choose where to keep those orders before taking the first one.
 
-Every setup has exactly one. This guide is for choosing it, installing it and looking after it.
-
-- [Choose one](#choose-one)
-- [Station on an Android device](#station-on-an-android-device)
-- [Order Pad Station](#order-pad-station): [Windows](#windows), [Linux](#linux), [Docker](#docker), [the GL-MT3000 router](#the-gl-mt3000-router)
-- [Sign devices in](#sign-devices-in)
-- [Look after it](#look-after-it): [settings](#settings), [the network](#the-network), [update](#update), [back up](#back-up), [move](#move-it-to-another-computer), [remove](#remove)
-- [Build it from source](#build-it-from-source)
-
-> **Order Pad Station isn't published for download yet.** Until its first release,
-> [build it from source](#build-it-from-source). It has not been through a day of service either:
-> see [what has been verified](../README.md#what-has-been-verified).
+[Choose one](#choose-one) · [Pair devices](#sign-devices-in) · [Network](#the-network) · [Update](#update) · [Back up](#back-up) · [Move](#move-it-to-another-computer) · [Remove](#remove)
 
 ## Choose one
 
-| | Good for | You need | Receipt printer |
-| --- | --- | --- | --- |
-| [**Station on an Android device**](#station-on-an-android-device) | One device, or a few sharing one | Only the app | Epson TM-T88V by USB cable or network, or a Star TSP143IIIU by USB cable, which [isn't fully checked yet](../README.md#a-star-tsp143iiiu) |
-| [**Order Pad Station for Windows**](#windows) | A shop with a PC that stays on | Windows 10 (1809) or 11, 64-bit | Epson TM-T88V by network |
-| [**Order Pad Station for Linux**](#linux) | A small computer set aside for it | systemd, and a 64-bit Intel, AMD or ARM processor | The same |
-| [**Order Pad Station for Docker**](#docker) | Someone who already runs Docker | Docker with Compose | The same |
+| Where to run it | When to choose it | Printer |
+| --- | --- | --- |
+| [Station on an Android device](#station-on-an-android-device) | Start here for one device, or let others join while the host stays powered on. | Epson TM-T88V over USB or Ethernet. Star TSP143IIIU over USB with [limited testing](../README.md#a-star-tsp143iiiu). |
+| [Order Pad Station on Windows](#windows) | A dedicated PC running 64-bit Windows 10 (1809 or newer) or 11. | Network Epson TM-T88V |
+| [Order Pad Station on Linux](#linux) | A systemd host with a 64-bit Intel, AMD or ARM processor. | Network Epson TM-T88V |
+| [Order Pad Station in Docker](#docker) | A host that already runs Docker with Compose. | Network Epson TM-T88V |
 
-**Start with the Android device.** It needs nothing else, and it is what a new installation does. Choose
-Order Pad Station when several devices take orders and none of them should have to stay on for the
-others, or when the records should be kept off the devices.
+The standalone options keep records on a computer and let individual Android
+devices come and go. The [GL-MT3000 router](#the-gl-mt3000-router) is experimental.
+See [test coverage](VERIFICATION.md#standalone-order-pad-station) before choosing hardware.
 
-The three Order Pad Stations are one program, and devices can't tell them apart. Order Pad Station
-also runs on a [GL-MT3000 travel router](#the-gl-mt3000-router), as an experiment.
-
-Orders don't move from an Android device to Order Pad Station, or back. The device keeps its own, and shows
-them again when it goes back to being its own station.
+**Switching stations does not move orders.** An Android host keeps its own records
+when it joins a different station. They become visible again when it returns to
+standalone use. To relocate an existing computer station and keep its identity,
+[move it using a backup](#move-it-to-another-computer).
 
 ## Station on an Android device
 
-The app needs Android 10 or newer. It is used on a tablet and also fits a phone, upright or sideways.
-It hasn't been tried on a Chromebook.
+[Install Madres Order Pad](../README.md#install-and-update-the-app). A new installation
+starts with its own station. An update keeps the existing station selection.
 
-A new installation of the app opens on the order screen and is its own station. Devices that were
-signed in to a station before an update stay with it.
-
-**Choose the printer** in **Order tools > Printer**. Until then orders can be built but not
-printed, and no order number is used.
+Choose **Order tools → Printer**. You can build an order before selecting a
+printer. Printing and numbering start only after you choose one.
 
 | Connected by | Needs |
 | --- | --- |
@@ -56,38 +41,39 @@ printed, and no order number is used.
 
 ### Let other devices join
 
-It works like pairing a Bluetooth device, but over the Wi-Fi: both devices must be on the
-same network, or one on the other's hotspot.
+Connect both devices to the same local Wi-Fi or to one device's hotspot.
 
-1. On the device with the printer: **Order tools > Other devices > Let a device join**. For 5
-   minutes others can find it, and it shows a code.
-2. On the other device: **Order tools > Join another station**. Pick the first one from the
-   list and type the code.
+1. On the host, open **Order tools → Other devices → Let a device join**.
+2. On the second device, open **Order tools → Join another station**.
+3. Select the host by name and enter the code shown on its screen. Each code
+   admits one device and expires after five minutes. Repeat for each additional device.
 
 ![Order tools with a code to join, and one device that has](screenshots/17-let-a-device-join.png)
 
-Each code lets in one device, which then stays signed in. Some Wi-Fi networks keep devices from
-finding each other; then use **Enter an address instead** with the address shown under the
-code. Leave **Station check** empty there, as this code includes it.
+If the host is missing from the list, use **Enter an address instead**. Enter the
+address shown beneath the code. The code includes the station check, so leave
+**Station check** empty.
 
-- **The first device has to stay on**, in reach and preferably on power: it saves and prints for
-  all. A notification shows while it serves others. If it goes away, the others keep the order
-  being built and wait. They find it again by themselves if its address changed.
-- **Its orders are on that device only,** and can't be backed up. Uninstalling the app, or losing
-  the device, loses them.
-- Nothing moves between stations. An Android device that joins another one leaves its own orders behind,
-  and finds them again with **Sign out of this station**, then **Use this device by itself**.
-- An Android device never changes station by itself, or while a print is unsettled.
+Keep the host powered on and within Wi-Fi range. A notification indicates that
+it is serving other devices. If the host goes offline, each device keeps its draft
+and waits. Devices can rediscover the host if its address changes.
+
+**The host stores the only copy of its orders.** Android stations have no backup
+or automatic failover. Uninstalling the app or losing the device loses those orders.
+
+To return a client to its own station, resolve any pending print, choose
+**Sign out of this station**, then **Use this device by itself**.
 
 ## Order Pad Station
 
-For all of them: **the computer has to stay on during service, and not go to sleep.** It has to
-reach the printer, and devices have to reach it. [Set up the printer](../README.md#set-up-the-printer)
-first, and find its address: its status sheet shows it. To try a station without a printer, give
-`sim` as the address, and nothing is printed.
+Keep the computer powered on and awake throughout service. It needs access to the
+[network printer](../README.md#set-up-the-printer), and Android devices need access
+to the computer. Use the address on the Epson status sheet, or enter `sim` to practice
+without printing.
 
-Downloads are on the [releases page](https://github.com/castab/madres-order-pad-android/releases),
-once there are any.
+**Check availability first.** Use the [station releases](https://github.com/castab/madres-order-pad-android/releases)
+for packaged downloads. If the files are unavailable, [build from source](#build-it-from-source).
+The installation steps below assume you have the corresponding package or image.
 
 ### Windows
 
@@ -145,8 +131,8 @@ everything else. To install it without questions, add the answers:
    docker compose exec station orderpad-station access mint -no-print
    ```
 
-**To let devices find it by name** (optional, Linux only), rather than type its address: a station
-with a name announces itself on its network, but Docker's usual network keeps that inside. Put
+**Optional discovery on Linux.** Docker normally keeps the station’s announcements
+inside its network. To let devices find the station by name, put
 [`compose.host.yaml`](../server/compose.host.yaml) in the folder too and add `ORDERPAD_NAME=Kitchen`
 to `.env`. Then name both files each time:
 
@@ -161,29 +147,25 @@ has no direct access to the computer's network. On Windows, [the installer](#win
 
 ### The GL-MT3000 router
 
-An experiment: the station on the travel router itself, with no computer at all. It has only run on
-a virtual router so far. [Its guide](ROUTER.md) has the whole story, its settings included.
+The [experimental router deployment](ROUTER.md) runs the station directly on the
+travel router. Testing so far covers a virtual router only.
 
 ## Sign devices in
 
-A code signs in one device, once, within 5 minutes; the device then stays signed in until you sign
-it out. Making another code ends the one before. The first 8 characters are the **station check**,
-which the app compares with the station's key before it sends the rest.
+1. Open a pairing window on the host. For Android, [show a code](#let-other-devices-join).
+   For Order Pad Station, choose **Let a device join** or run `orderpad-station access mint`.
+   A connected client can also request a paper code under **Order tools → Print a sign-in code**.
+2. On the device joining, choose **Order tools → Join another station**.
+   Select the station by name while the code is active. If it is missing, use
+   **Enter an address instead** with an IP address or hostname. Port 8443 is the
+   default. Include other ports explicitly, for example `station.example.com:443`.
+3. Enter the full code. Its first eight characters identify the station, so leave
+   **Station check** empty. If the code expires, request another.
 
-**If the station has a name,** open **Order tools > Join another station** on the device. The
-station is in the list from when a code is made until the code is used, cancelled or too old. Tap it
-and type the code.
-
-**Otherwise,** tap **Enter an address instead** there. Type the station's address: an IP address or
-a hostname, with a port if it isn't 8443, such as `192.168.1.20` or `station.example.com:443`. Then
-the code; leave **Station check** empty.
-
-Every device signed in to the station shows a message when another one joins. If you don't know it,
-sign it out with `access revoke`.
-
-A signed-in device can also print codes for others: **Order tools > Print a sign-in code**. Those
-are only printed, never shown on its screen. Only an Android device that is
-[its own station](#let-other-devices-join) shows a code, for itself.
+Codes are single-use and valid for five minutes. Creating a new one cancels the
+previous one. Devices stay signed in until revoked or signed out. A join notification
+appears on each connected device. If you see an unfamiliar device on a standalone
+station, use [`access status` and `access revoke`](#look-after-it).
 
 ## Look after it
 
@@ -248,22 +230,23 @@ For a **different** station, sign out, then sign in to it with one of its codes.
 
 ### Update
 
-Nothing updates by itself. Update the station before the app: an older app keeps working with a newer
-station. Orders, devices and settings are kept.
+Update the standalone station manually **before** updating the Android app.
+Older app versions can use a newer station. An in-place update keeps orders,
+paired devices and settings. The built-in station updates with the Android app.
 
 | | How |
 | --- | --- |
 | Windows | Run the newer installer |
 | Linux | Run the same command as to install it |
-| Docker | `docker compose pull`, then `docker compose up -d` |
+| Docker | `docker compose pull`, then `docker compose up -d` for a published image. For a [local build](#build-it-from-source), rebuild instead |
 
 If an update changes the database, the station first writes a copy beside it, such as
 `station-before-v2.db`. An older station refuses the upgraded database.
 
 ### Back up
 
-The copy holds the orders and the station's **private key**: keep it somewhere private. It doesn't
-hold the settings.
+Store the backup securely. It contains the orders and the station's **private key**.
+Record the settings separately. Only standalone stations support this procedure.
 
 - **Windows and Linux:** choose **Back up** in the menu, or name a new folder:
   `orderpad-station backup FOLDER`.
@@ -279,10 +262,10 @@ hold the settings.
 
 ### Move it to another computer
 
-Back up, then stop the old station **right away**, so that no order ends up in only one of them. Take
-the `backup` folder to the new computer and put it into a station that is still empty: this replaces
-whatever that one holds. It is then the same station to the devices; on each, use
-[**Change address**](#the-network). The copy is the same for Windows, Linux and Docker.
+Pause orders, [back up](#back-up), then stop the old station immediately.
+Copy the `backup` folder to the destination. **Restore only to an empty station.**
+Restoring replaces its records and identity. Use the steps for the destination
+platform, then [change the address](#the-network) on each Android device.
 
 **Windows.** [Install it](#windows), then in PowerShell as administrator, in the folder that holds `backup`:
 
@@ -325,8 +308,8 @@ docker compose up -d
 
 ### Remove
 
-Each of these keeps the orders, and the same station comes back when you install it again. Deleting
-them is for good: back up first.
+Standard removal keeps orders and the station identity for reinstallation.
+**The last column permanently erases both.** [Back up](#back-up) before choosing it.
 
 | | Remove it | Delete the orders and key too |
 | --- | --- | --- |
@@ -339,8 +322,8 @@ On Linux, for example:
 
 ## Build it from source
 
-All of these need this repository and [Go](../README.md#prerequisites), except Docker, which brings its own.
-Nothing is installed or sent anywhere by building. Start in the repository folder.
+Start at the repository root with [Go installed](DEVELOPMENT.md#prerequisites).
+Docker supplies its own Go toolchain. The package builds below produce files locally.
 
 | | Build | Then use |
 | --- | --- | --- |
@@ -367,4 +350,4 @@ Run the second again after `git pull` to update. Wherever this guide starts, pul
 station with `docker compose`, name both files the same way, and `compose.host.yaml` after them if you use it.
 
 To run it straight from its source, without installing anything, see
-[Try it on this computer](../README.md#try-it-on-this-computer).
+[Try it on this computer](DEVELOPMENT.md#try-it-on-this-computer).

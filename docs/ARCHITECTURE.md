@@ -1,19 +1,20 @@
 # Architecture
 
-Two programs. The **station** owns everything that must be true once: the
-database, order numbers, the menu, Today's tally, the ticket layout and the
-printer. The **device** owns the order being built, and nothing else that lasts.
+The Android client owns the draft in progress. The station owns the shared menu,
+order numbers, saved orders, daily tally, ticket layout and printer. A client uses
+the same HTTPS API whether the station runs on the device itself or elsewhere.
 
-A **station** is the one place that keeps the orders and runs the receipt printer. Devices only
-talk to the station. They never need to know which database it uses or which printer it has.
-[STATION.md](STATION.md) is the guide to running one.
+For installation and pairing, use the [station guide](STATION.md). For print
+failures during service, use the [operator checklist](OPERATOR_CHECKLIST.md#when-something-goes-wrong).
+
+[Deployment](#where-things-run) · [API](#api) · [Queue](#the-queue) · [Print recovery](#never-print-twice) · [Network trust](#trust-on-a-shared-wi-fi) · [Retention](#records-and-retention)
 
 | Term | Means |
 | --- | --- |
 | **Station on an Android device** | The station [inside the app](#an-android-device-as-the-station), for that device and any that join it. In the code, the *host* |
 | **Order Pad Station**, or a **standalone** station | The same station as a program of its own, `orderpad-station`: a Windows or Linux service, in a container or on a router |
 
-Both are the same Go code, and devices talk to either over the same HTTPS. They differ in this:
+Both deployments share the Go implementation. The host platform determines printer access, storage drivers and pairing.
 
 | | On an Android device | Standalone |
 | --- | --- | --- |
@@ -168,24 +169,21 @@ On a host device each code works once and is replaced when used. It is cancelled
 
 ## Where things run
 
-Each part knows the next only by an address, so any of them can move:
-
-| Part | Runs | Is told |
+| Component | Location | Configuration |
 | --- | --- | --- |
-| Android app | On the device, installed by cable | The station's IP address or hostname, in the app |
-| Station | As a service on Windows or Linux (`server/deploy`), in a container (`server/Dockerfile`, `compose.yaml`), as a plain program, or in the app of one of the devices | The printer's IP address or hostname, and where to listen, in its settings. In the app: **Order tools** |
-| Database | Inside the station: an SQLite file in its data folder | Nothing |
-| Printer | On the network, or on the USB port of an Android device that is the station | Nothing |
+| Android app | Android device, distributed through [Google Play internal testing](ANDROID_RELEASES.md) | Built-in station by default, or a paired station identified by its address and pinned key |
+| Station | Android host, Windows or Linux service, container, local process or experimental router | Host selects a printer. A standalone station also has a listening address. |
+| Database | SQLite in the station's data directory | Managed by the station |
+| Printer | Local network or USB on the Android host | Only the station communicates with it |
 
-The database isn't a container of its own, because it isn't a service: a committed order must
-be on storage before the first byte goes to the printer, and SQLite does that without another
-program or connection that can fail in between.
+The station commits an order to local storage before sending any bytes to the
+printer. SQLite keeps that operation independent of a separate database server.
 
-The station's identity is its key, not its address. That is why the app can follow it to a new
-address without signing in again: **Change address** opens a pinned connection there, reads
-`/v1/health` without the token, and keeps the address only if the pinned key answered. It takes
-its turn with prints, and settles one still waiting for its answer at the new address. It
-also means that TLS has to reach the station itself, not end at a proxy in front of it.
+The station's key establishes its identity across address changes. **Change address**
+checks the pinned connection and reads `/v1/health` without sending a token. The
+device keeps the new address only if the original station answers. The check is
+serialized with printing and resolves any outstanding print at the new address.
+TLS must terminate at the station. An intermediate proxy must pass TCP through.
 
 ## API
 

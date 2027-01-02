@@ -13,7 +13,8 @@ need to know its database or printer. There are two kinds, from the same code:
 Use these names in text that people read, and "Android device", or "device" for short, rather than
 "tablet": it may be a phone. Keep "tablet" only for a fact about a real one.
 
-Read [README.md](README.md) for setup, running and what has been verified,
+Read [README.md](README.md) for app setup, [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for local builds and tests,
+[docs/VERIFICATION.md](docs/VERIFICATION.md) for recorded results,
 [docs/STATION.md](docs/STATION.md) for choosing and running a station,
 [docs/ROUTER.md](docs/ROUTER.md) for the router, and
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, API and
@@ -36,7 +37,7 @@ print protocol. Behavior was modeled on the web app
 | `server/Dockerfile`, `compose*.yaml` | Order Pad Station for Docker; settings in `.env` (see `.env.example`). `compose.build.yaml` builds it from source |
 | `server/deploy/windows`, `server/deploy/linux` | The installers and their builds. On Windows the program sets itself up: `service_windows.go` |
 | `.github/workflows` | The station's tests, and its releases from `station-v*` tags. `server/deploy/release-notes.md` is what a release says. `android-internal.yml` releases the app to Google Play from `android-v*` tags |
-| `android/tools/release` | What that workflow runs: checks, signing and Google Play. Setup and use: [docs/ANDROID_RELEASES.md](docs/ANDROID_RELEASES.md) |
+| `android/tools/release` | What that workflow runs: checks, signing and Google Play. See [docs/ANDROID_RELEASES.md](docs/ANDROID_RELEASES.md) for the release procedure. |
 | `server/deploy/build.ps1`, `openwrt`, `vm` | Only for the GL-MT3000: its build, OpenWrt scripts, and a virtual router to try them on |
 
 ## Check your work
@@ -69,8 +70,8 @@ In `android/` (JDK 17+, Go, the NDK named in `app/build.gradle.kts`, and `local.
 ```
 
 The last runs the screen tests on an emulator or device. To try the app against a
-station without a printer, run this in `server/`, then follow "Try it on this
-computer" in the README:
+station without a printer, start the simulator in `server/`. Continue with the
+[emulator connection steps](docs/DEVELOPMENT.md#connect-the-emulator-to-a-standalone-station).
 
 ```powershell
 go run ./cmd/orderpad-station serve -printer sim -listen 127.0.0.1:8443 -data data
@@ -97,7 +98,7 @@ go run ./cmd/orderpad-station serve -printer sim -listen 127.0.0.1:8443 -data da
 - Keep the names of the release's files: the installer and the docs download them by name.
 - Change the router or the real station, or delete station data, only when asked.
 - Release APKs and bundles need the owner's upload key, named in `android/keystore.properties`
-  or the environment (see the README), and fail without it. Never read or write that file, or
+  or the environment, and fail without it. Never read or write that file, or
   use the real key: `android/tools/CheckReleaseSigning.java` tests signing with throwaway keys.
   A build signed with another key can't update the installed app without uninstalling it.
 - The app's version code is the Git commit count, and devices don't take a lower one.
@@ -113,7 +114,8 @@ go run ./cmd/orderpad-station serve -printer sim -listen 127.0.0.1:8443 -data da
   a lost answer is settled by asking the station what happened.
 - No internet at run time, so no cloud services. The station's clock is not trusted:
   order times come from the device, and the business day starts at 4:00 AM.
-- The app is installed and updated by USB cable, or from Google Play's internal testing track. It knows a station that it joined only by its
+- Google Play internal testing delivers Android releases. Use a separate device or emulator for local builds.
+  The app knows a station that it joined only by its
   address and key, never what it runs on. The printer is that station's setting; only an Android device
   that is its own station chooses one.
 - An Android device never changes station by itself: signed out, it asks. It doesn't leave a station that
